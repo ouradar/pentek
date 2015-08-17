@@ -1,0 +1,42 @@
+UNAME := $(shell uname)
+
+CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -Os
+LDFLAGS = -lm -lpthread
+
+ifdef READYFLOW_71620_LINUX
+	numeral := $(shell echo $(WD_BASEDIR) | awk -F'/' '{print $$NF}' |  sed -r 's/.+([0-9]{4}).+/\1/')
+	TRXD_CFLAGS = -O0 -g -w -DLINUX -DP71620 -DP716x_LNX64_LE -fPIC -DRW_MULTI_THREAD -DREG_WIDTH_64BIT -D_REENTRANT -I $(READYFLOW_71620_LINUX)/x86_64/include -I $(READYFLOW_71620_LINUX)/include
+	TRXD_LDFLAGS = $(READYFLOW_71620_LINUX)/x86_64/lib/716xrf.lib -L $(READYFLOW_71620_LINUX)/x86_64/lib -L $(WD_BASEDIR)/lib -L $(WD_BASEDIR)/kplugin -lptk716x -lwdapi$(numeral) -lrt -lm -lpthread
+endif
+
+OBJS =
+
+PROGS = trxd
+
+ifeq ($(UNAME), Darwin)
+	CC = clang
+	CFLAGS += -D_DARWIN_C_SOURCE
+else
+	CC = gcc
+endif
+
+trxd: trxd.c $(OBJS)
+ifdef READYFLOW_71620_LINUX
+	$(CC) $(TRXD_CFLAGS) -o $@ $< $(TRXD_LDFLAGS)
+else
+	@echo Not a Transceiver ... skipping trxd
+endif
+
+
+all: $(PROGS)
+
+$(OBJS): %.o: %.c %.h rs_types.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+.c: $(MYLIBS)
+	$(CC) $(CFLAGS) -o $@ $@.c $(LDFLAGS)
+
+clean:
+	rm -f *.o *.a
+	rm -f $(MYLIB) $(PROGS)
+	rm -rf *.dSYM
