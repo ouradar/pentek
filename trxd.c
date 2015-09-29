@@ -123,6 +123,9 @@ int main(int argc, char **argv)
         NULL,                      // &p716xRegs
         &ifcCurrent
     };
+    
+    sprintf(rkGlobalParameters.program, "TRXD");
+    rkGlobalParameters.stream = stdout;
 
     // Initialize OS-dependent Resources
     PTKIFC_Init(&ifcCurrent);
@@ -136,7 +139,7 @@ int main(int argc, char **argv)
     }
     
     // find and open Pentek devices
-    printf ("            Scanning for modules\n");
+    RKLog("Scanning for modules\n");
     moduleResrc = PTKHLL_DeviceFindAndOpen(IDTable, &numDevices);
     if (numDevices == 0)
     {
@@ -405,6 +408,8 @@ int main(int argc, char **argv)
     /* Start the DAC DMA - the DMA engine is armed, wait for trigger */
     P716xDacDmaStart(&moduleResrc->p716xRegs, dacChan);
     
+    printf("[dacmode] Gate is generated...\n");
+
     /* Release data */
     P716xSetGateGenState(moduleResrc->p716xRegs.gateBGenerate,
                          P716x_GATE_ACTIVE);

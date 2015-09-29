@@ -96,3 +96,76 @@ static int  exitHandler (EXIT_HANDLE_RESRC *ehResrc);
 
 /* include the functions copied from the example code show_info.c */
 #include "devinfo.h"
+
+
+#include <stdarg.h>
+
+char *RKNow() {
+    static char timestr[32];
+    time_t utc;
+    /* Here is a nice reference: http://www.cplusplus.com/ref/ctime/time.html */
+    time(&utc);
+    strftime(timestr, 32, "%Y/%m/%d %T", localtime(&utc));
+    return timestr;
+}
+
+typedef struct RKGlobalParameterStruct {
+    char program[64];
+    char logfile[64];
+    char showColor;
+    FILE *stream;
+} RKGlobalParamters;
+
+RKGlobalParamters rkGlobalParameters = {{"program"}, {"messages.log"}, 0, 0};
+
+extern RKGlobalParamters rkGlobalParameters;
+
+int RKLog(const char *whatever, ...) {
+    va_list args;
+    int ret = 0;
+    FILE *logFileID = NULL;
+    
+    if (rkGlobalParameters.logfile[0] != 0)
+        logFileID = fopen(rkGlobalParameters.logfile, "a");
+    if (logFileID != NULL) {
+        if (whatever[0] != '.') {
+            if (whatever[0] == '-' || whatever[0] == '*') {
+                fprintf(logFileID, "%s\n", RKNow());
+            } else {
+                fprintf(logFileID, "%s : [%s] ", RKNow(), rkGlobalParameters.program);
+            }
+        }
+        va_start(args, whatever);
+        ret = vfprintf(logFileID, whatever, args);
+        if (whatever[strlen(whatever) - 1] != '\n')
+            fprintf(logFileID, "\n");
+        fclose(logFileID);
+    }
+    if (rkGlobalParameters.stream != NULL) {
+        va_start(args, whatever);
+        char msg[2048];
+        fprintf(rkGlobalParameters.stream, "%s : [%s] ", RKNow(), rkGlobalParameters.program);
+        vsprintf(msg, whatever, args);
+        int has_ok = (strstr(msg, " OK") != NULL);
+        int has_not_ok = (strstr(msg, "ERROR") != NULL);
+        int has_warning = (strstr(msg, "WARNING") != NULL);
+        if (rkGlobalParameters.showColor) {
+            if (has_ok) {
+                fprintf(rkGlobalParameters.stream, "\x1B[1;32m");
+            } else if (has_not_ok) {
+                fprintf(rkGlobalParameters.stream, "\x1B[1;31m");
+            } else if (has_warning) {
+                fprintf(rkGlobalParameters.stream, "\x1B[1;33m");
+            }
+        }
+        fprintf(rkGlobalParameters.stream, "%s", msg);
+        if (rkGlobalParameters.showColor && (has_ok || has_not_ok || has_warning)) {
+            fprintf(rkGlobalParameters.stream, "\x1B[0m");
+        }
+        if (whatever[strlen(whatever) - 1] != '\n') {
+            fprintf(rkGlobalParameters.stream, "\n");
+        }
+        va_end(args);
+    }
+    return ret;
+}
