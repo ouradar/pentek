@@ -194,7 +194,7 @@ int main(int argc, char **argv)
     printf("Allocating DMA data buffer ...\n");
     
     // allocate DMA data buffer
-    DWORD xferSize = 16384;
+    DWORD xferSize = 20000;
     bufStat = PTK716X_DMAAllocMem(dmaHandle, xferSize << 2, &dmaBuf, TRUE);
     
     if (bufStat != PTK716X_STATUS_OK) {
@@ -212,16 +212,31 @@ int main(int argc, char **argv)
     
     // generate channel-packed IQ data
     int ii = 0;
+    float m, t;
     int16_t *sample = (int16_t *)dmaBuf.usrBuf;
-    for (ii = 0; ii < 5; ii++) {
-        *sample++ = 32767.0f;
+    
+    // set the very first sample to be a sharp peak (for scope triggering)
+//    *sample++ = 0.0f;      // t = 0
+//    *sample++ = 32767.0f;  // t = 0
+//    *sample++ = 0.0f;      // t = 1
+//    *sample++ = 0.0f;      // t = 1
+//    *sample++ = 32767.0f;  // t = 2
+//    *sample++ = 0.0f;      // t = 2
+
+    *sample++ = 32767.0f;  // t = 0 channel A
+    *sample++ = 32767.0f;  // t = 0 channel B
+    const float phi = M_PI * (6398.0f * 0.0025f) * (2 * 0.0025f);
+    // emulate < 100% duty cycle
+    for (ii = 2; ii < 3200; ii += 2) {
+        t = (float)ii * 0.005f;
+        // channel 1
+        m = (float)(ii       ) * 0.0025f;
+        *sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t));
+        // channel 2
+        m = (float)(6400 - ii) * 0.0025f;
+        *sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t - phi));
     }
-    // emulate 1/16 duty cycle
-    for (; ii < xferSize >> 3; ii++) {
-        float t = (float)ii * 0.005f;
-        *sample++ = (int16_t)(10000.0f * sinf(M_PI * t * t));
-    }
-    for (; ii < xferSize; ii++) {
+    for (; ii < xferSize * 2; ii++) {
         *sample++ = 0;
     }
     
@@ -240,7 +255,7 @@ int main(int argc, char **argv)
     moduleResrc->p716xGlobalParams.sbusParams.gateBRecSource = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
     
     // if the test signal is used, set the frequency to 1.0MHz
-    moduleResrc->p716xGlobalParams.testSigParams.testBFreq = 2000000.0;
+    //moduleResrc->p716xGlobalParams.testSigParams.testBFreq = 1000000.0;
     
     
     // ------------------------- DAC parameters --------------------------
@@ -249,7 +264,7 @@ int main(int argc, char **argv)
     moduleResrc->p716xDacParams[dacChan].dataSource = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
     
     // DAC rate divider register
-    moduleResrc->p716xDacParams[dacChan].rateDivide = 2;
+    moduleResrc->p716xDacParams[dacChan].rateDivide = 1;
     
     // DAC Gate / Trigger control register
     moduleResrc->p716xDacParams[dacChan].triggerMode = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE;
@@ -257,7 +272,7 @@ int main(int argc, char **argv)
 
     
     // reset DAC5688 parameters
-    moduleResrc->dac5688Params.interpValue = DAC5688ConvertInterp(2);
+    moduleResrc->dac5688Params.interpValue = DAC5688ConvertInterp(1);
     
     moduleResrc->dac5688Params.inselMode = DAC5688_CONFIG1_INSELMODE_NORMAL;
 
@@ -292,7 +307,8 @@ int main(int argc, char **argv)
 
     // retrieve default DAC clock
     double clkFreq = moduleResrc->p716xBrdResrc.dacDefaultFreq;
-    printf("clkFreq = %.3f\n", clkFreq);
+    
+    RKLog("clkFreq = %s Hz\n", RKIntegerToCommaStyleString((int)(clkFreq)));
 
     DAC5688InitDac5688Regs((unsigned int *)(moduleResrc->p716xRegs.dacRegs[dacChan].serialAddr),
                            &(moduleResrc->dac5688Params),
@@ -348,7 +364,7 @@ int main(int argc, char **argv)
                          P716x_GATE_INACTIVE);
     
     /* Clear all DAC flags */
-    puts("[dacmode] Clear all DAC interrupt flags.");
+    RKLog("Clear all DAC interrupt flags.\n");
     P716xClearDacInterruptFlag(
                                moduleResrc->p716xRegs.dacRegs[dacChan].interruptFlag,
                                P716x_DAC_INTR_ALL);
@@ -396,7 +412,7 @@ int main(int argc, char **argv)
         return (exitHandler(&exitHdlResrc));
     }
     
-    printf("[dacmode] Interrupt is enabled.\n");
+    RKLog("Interrupt is enabled.\n");
     
     /* Create a DMA Complete semaphore for this DMA interrupt */
     if ((PTKIFC_SemaphoreCreate(&ifcCurrent, dacChan)) < 0)
@@ -408,7 +424,7 @@ int main(int argc, char **argv)
     /* Start the DAC DMA - the DMA engine is armed, wait for trigger */
     P716xDacDmaStart(&moduleResrc->p716xRegs, dacChan);
     
-    printf("[dacmode] Gate is generated...\n");
+    RKLog("Gate is generated.\n");
 
     /* Release data */
     P716xSetGateGenState(moduleResrc->p716xRegs.gateBGenerate,
@@ -426,6 +442,7 @@ int main(int argc, char **argv)
         {
             /* semaphore timeout */
             exitHdlResrc.exitCode = 11;
+            RKLog("Timeout waiting for semaphore.\n");
             return (exitHandler(&exitHdlResrc));
         }
         else

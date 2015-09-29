@@ -169,3 +169,39 @@ int RKLog(const char *whatever, ...) {
     }
     return ret;
 }
+
+
+/*************************************************
+ *
+ *  Integer to string with 3-digit grouping
+ */
+char *RKIntegerToCommaStyleString(long num) {
+    int idx, jdx, kdx;
+    static int ibuf = 0;
+    static char stringBuffer[8][32];
+
+    sprintf(stringBuffer[ibuf], "%ld", num);
+    if (num < 1000) {
+        kdx = ibuf;
+        ibuf = ibuf == 7 ? ibuf = 0 : ibuf + 1;
+        return stringBuffer[kdx];
+    } else {
+        kdx = (int)(strlen(stringBuffer[ibuf]) - 1) / 3;
+        idx = (int)(strlen(stringBuffer[ibuf]) + kdx);
+        jdx = 1;
+        stringBuffer[ibuf][idx] = '\0';
+        while (idx > 0) {
+            idx--;
+            stringBuffer[ibuf][idx] = stringBuffer[ibuf][idx - kdx];
+            if (jdx > 3) {
+                jdx = 0;
+                stringBuffer[ibuf][idx] = ',';
+                kdx--;
+            }
+            jdx++;
+        }
+    }
+    kdx = ibuf;
+    ibuf = ibuf == 7 ? ibuf = 0 : ibuf + 1;
+    return stringBuffer[kdx];
+}
