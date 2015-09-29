@@ -835,4 +835,45 @@ static void displayEEPromValues (MODULE_RESRC *moduleResrc)
     }
 }
 
+
+/************************************************************************
+ Function: dmaIntHandler
+ 
+ Description: This routine serves as the User Mode interrupt handler
+ for this example.
+ 
+ Inputs:      hDev        - 716x Device Handle
+ intSource   - Local interrupt source generating the
+ interrupt (0-21).  In this example, this
+ corresponds with dmaChannel.
+ pData       - Pointer to user defined data; here it points
+ to the exit handler structure
+ pIntResults - Pointer to the interrupt results structure
+ 
+ Returns:     none
+ 
+ Notes:       DMA interrupts are cleared by the Kernel Device Driver.
+ DMA interrupts are enabled when this routine is executed.
+ 
+ Notes:       1. End of Link interrupts are cleared by the Kernel Device
+ Driver.
+ 2. End of Link interrupts are enabled when this routine is
+ executed.
+ ************************************************************************/
+static void dmaIntHandler(PVOID               hDev,
+                          LONG                intSource,
+                          PVOID               pData,
+                          PTK716X_INT_RESULT *pIntResult)
+{
+    EXIT_HANDLE_RESRC *ehResrc = (EXIT_HANDLE_RESRC *)pData;
+    
+    /* Confirm interrupt */
+    if ((pIntResult->intFlag & P716x_DAC_INTR_LINK_END) ==
+        P716x_DAC_INTR_LINK_END )
+    {
+        PTKIFC_SemaphorePost(ehResrc->ifcArgs, *(ehResrc->channelPtr));
+    }
+}
+
+
 #endif /* devinfo */
