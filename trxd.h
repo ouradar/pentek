@@ -54,6 +54,7 @@ typedef struct MODULE_RESRC
  *     modResrcBase - base address of the module resource tables
  *     libStatPtr   - library status pointer
  *     intrStatPtr  - interrupt status pointer
+ *     bufStatPtr
  *     dmaHandlePtr - DMA handle pointer
  *     dmaDataBuf   - DMA buffer pointer
  *     p716xRegs    - register address table pointer
@@ -67,6 +68,7 @@ typedef struct EXIT_HANDLE_RESRC
     MODULE_RESRC         *modResrcBase;
     DWORD                *libStatPtr;
     DWORD                *intrStatPtr;
+    DWORD                *bufStatPtr;
     PTK716X_DMA_HANDLE  **dmaHandlePtr;
     PTK716X_DMA_BUFFER   *dmaDataBuf;
     P716x_REG_ADDR       *p716xRegs;
@@ -86,3 +88,5 @@ static int  exitHandler (EXIT_HANDLE_RESRC *ehResrc);
 /* include Pentek High-Level Library routines */
 #include "ptkhll.c"
 
+/* include the functions copied from the example code show_info.c */
+#include "devinfo.h"

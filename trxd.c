@@ -35,17 +35,17 @@ static int PTKHLL_DeviceInit (MODULE_RESRC *moduleResrc)
     }
     
     /* initialize register address and board resource tables */
-    P716xInitRegAddr (moduleResrc->BAR0Base,
-                      &moduleResrc->p716xRegs,
-                      &moduleResrc->p716xBrdResrc,
-                      moduleResrc->moduleId);
+    P716xInitRegAddr(moduleResrc->BAR0Base,
+                     &moduleResrc->p716xRegs,
+                     &moduleResrc->p716xBrdResrc,
+                     (unsigned int)moduleResrc->moduleId);
     
     /* as this is a DAC example program, verify this module has at least
      * one DAC; if not, don't allow it in the list
      */
     if (moduleResrc->p716xBrdResrc.numDAC == 0)
     {
-        return (1);
+        return 1;
     }
     
     /* reset all registers to default values */
@@ -68,9 +68,29 @@ static int PTKHLL_DeviceInit (MODULE_RESRC *moduleResrc)
     else
         DAC5688SetParamsDefaults(&moduleResrc->dac5688Params);
     
-    return (0);
+    return 0;
 }
 
+int loadWaveform(void)
+{
+    // Allocate DMA
+    
+    // Convert samples to the required format
+    
+    // Initiate DMA transfer
+    
+    // Setup DAC parameters
+    
+    // Setup DAC5688 chip parameters
+    
+    // Setup more registers for other parameters: PLL, interpolation, etc.
+    
+    // Retrieve DAC CLK
+    
+    
+    
+    return 0;
+}
 
 /**************************************************************************/
 
@@ -78,7 +98,7 @@ int main(int argc, char **argv)
 {
     IFC_ARGS             ifcCurrent;
     MODULE_RESRC        *moduleResrc   = NULL;
-    DWORD               *IDTable       = (DWORD *)&(P716xValidIdTable);
+    int                 *IDTable       = (int *)&P716xValidIdTable;
     DWORD                numDevices;
 
     PTK716X_DMA_HANDLE  *dmaHandle     = NULL;
@@ -93,20 +113,21 @@ int main(int argc, char **argv)
     EXIT_HANDLE_RESRC    exitHdlResrc  =
     {
         TRXD_EXIT_CODE_NO_ERROR,
-        NULL,                      /* &hDev */
-        NULL,                      /* &moduleResrc */
+        NULL,                      // &hDev
+        NULL,                      // &moduleResrc
         &libStat,
         &intrStat,
+        &bufStat,
         &dmaHandle,
         &dmaBuf,
-        NULL,                      /* &p716xRegs */
+        NULL,                      // &p716xRegs
         &ifcCurrent
     };
 
-    /* Initialize OS-dependent Resources */
+    // Initialize OS-dependent Resources
     PTKIFC_Init(&ifcCurrent);
     
-    /* initialize the PTK716X library */
+    // initialize the PTK716X library
     libStat = PTK716X_LibInit();
     if (libStat != PTK716X_STATUS_OK)
     {
@@ -114,25 +135,41 @@ int main(int argc, char **argv)
         return (exitHandler (&exitHdlResrc));
     }
     
-    /* find and open Pentek devices */
+    // find and open Pentek devices
     printf ("            Scanning for modules\n");
     moduleResrc = PTKHLL_DeviceFindAndOpen(IDTable, &numDevices);
-    if (numDevices == 0)       /* no module found */
+    if (numDevices == 0)
     {
+        // no module found
         exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_MODULE_FOUND;
         return (exitHandler(&exitHdlResrc));
         
     }
     
-    /* save module resource base address to exit handler */
+    // save module resource base address to exit handler
     exitHdlResrc.modResrcBase = moduleResrc;
 
+    // report BAR addresses
     PTKHLL_DisplayBarAddresses (PROGRAM_ID, moduleResrc);
 
-    /* exit */
+    // display PCIe information
+    displayPcieLinkStatus (moduleResrc);
+    
+    // display board information
+    displayBoardInfo (moduleResrc);
+    
+    // check for available channels
+    //displayChannels (moduleResrc);
+
+    // display EEPROM values
+    //displayEEPromValues (moduleResrc);
+
+    // reset all registers to default values
+    P716xResetRegs (&moduleResrc->p716xRegs);
+
+    // set the board to be master
+    
+    // done
     return (exitHandler(&(exitHdlResrc)));
     
 }
-
-
-

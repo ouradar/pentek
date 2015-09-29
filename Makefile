@@ -30,7 +30,7 @@ endif
 
 all: $(PROGS)
 
-$(OBJS): %.o: %.c %.h rs_types.h
+$(OBJS): %.o: %.c %.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 .c: $(MYLIBS)

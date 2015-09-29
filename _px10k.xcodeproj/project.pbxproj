@@ -28,6 +28,7 @@
 		B5C62AAA1B7E7A5C0050ADD2 /* Makefile */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.make; path = Makefile; sourceTree = "<group>"; usesTabs = 1; };
 		B5E986A91B82712600E9B158 /* trxd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = trxd; sourceTree = BUILT_PRODUCTS_DIR; };
 		B5E986B01B82777900E9B158 /* trxd.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = trxd.h; sourceTree = "<group>"; };
+		B5E986B21B828E2B00E9B158 /* devinfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = devinfo.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,6 +47,7 @@
 			children = (
 				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
 				B5C62AA81B7E79180050ADD2 /* README.md */,
+				B5E986B21B828E2B00E9B158 /* devinfo.h */,
 				B5E986B01B82777900E9B158 /* trxd.h */,
 				B5C62AA91B7E7A1A0050ADD2 /* trxd.c */,
 				B5E986AA1B82712600E9B158 /* Products */,
@@ -170,12 +172,17 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					../ReadyFlow/71620/linux/4.1/include,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.11;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 			};
@@ -211,11 +218,16 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					../ReadyFlow/71620/linux/4.1/include,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.11;
 				MTL_ENABLE_DEBUG_INFO = NO;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 			};
@@ -240,6 +252,7 @@
 				B5E986AE1B82712600E9B158 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
