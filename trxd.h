@@ -68,8 +68,10 @@ typedef struct EXIT_HANDLE_RESRC
     DWORD                *libStatPtr;
     DWORD                *intrStatPtr;
     DWORD                *bufStatPtr;
-    PTK716X_DMA_HANDLE  **dmaHandlePtr;
-    PTK716X_DMA_BUFFER   *dmaDataBuf;
+    PTK716X_DMA_HANDLE  **dmaTxHandlePtr;
+    PTK716X_DMA_BUFFER   *dmaTxBuf;
+    PTK716X_DMA_HANDLE  **dmaRxHandlePtr;
+    PTK716X_DMA_BUFFER   *dmaRxBuf[4];
     P716x_REG_ADDR       *p716xRegs;
     DWORD                *channelPtr;
     IFC_ARGS             *ifcArgs;

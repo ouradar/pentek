@@ -100,8 +100,10 @@ int main(int argc, char **argv)
     P716x_DAC_DMA_LLIST_DESCRIPTOR       dacDmaDescriptor;
 
     const DWORD          dacChan       = 0;
-    PTK716X_DMA_HANDLE  *dmaHandle     = NULL;
-    PTK716X_DMA_BUFFER   dmaBuf;
+    PTK716X_DMA_HANDLE  *dmaTxHandle   = NULL;
+    PTK716X_DMA_HANDLE  *dmaRxHandle   = NULL;
+    PTK716X_DMA_BUFFER   dmaTxBuf;
+    PTK716X_DMA_BUFFER   dmaRxBuf[4]   = {NULL, NULL, NULL, NULL};
 
     DWORD                libStat       = PTK716X_STATUS_UNDEFINED;
     DWORD                intrStat      = PTK716X_STATUS_OK;
@@ -113,15 +115,17 @@ int main(int argc, char **argv)
     EXIT_HANDLE_RESRC    exitHdlResrc  =
     {
         TRXD_EXIT_CODE_NO_ERROR,
-        NULL,                      // &hDev
-        NULL,                      // &moduleResrc
+        NULL,                            // &hDev
+        NULL,                            // &moduleResrc
         &libStat,
         &intrStat,
         &bufStat,
-        &dmaHandle,
-        &dmaBuf,
-        NULL,                      // &p716xRegs
-        &ifcCurrent
+        &dmaTxHandle,
+        &dmaTxBuf,
+        &dmaRxHandle,
+        {&dmaRxBuf[0], &dmaRxBuf[1], &dmaRxBuf[2], &dmaRxBuf[3]},
+        NULL,                            // &p716xRegs
+        (unsigned long *)&ifcCurrent
     };
     
     sprintf(rkGlobalParameters.program, "TRXD");
@@ -184,7 +188,7 @@ int main(int argc, char **argv)
     // set the board to be master
     
     // open the DMA channel, there is only one on this board
-    status = PTK716X_DMAOpen(moduleResrc->hDev,  dacChan, &dmaHandle);
+    status = PTK716X_DMAOpen(moduleResrc->hDev,  dacChan, &dmaTxHandle);
     if (status != PTK716X_STATUS_OK)
     {
         exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
@@ -195,7 +199,7 @@ int main(int argc, char **argv)
     
     // allocate DMA data buffer
     DWORD xferSize = 20000;
-    bufStat = PTK716X_DMAAllocMem(dmaHandle, xferSize << 2, &dmaBuf, TRUE);
+    bufStat = PTK716X_DMAAllocMem(dmaTxHandle, xferSize << 2, &dmaTxBuf, TRUE);
     
     if (bufStat != PTK716X_STATUS_OK) {
         fprintf(stderr, "Error allocating DMA data buffer.\n");
@@ -234,35 +238,25 @@ int main(int argc, char **argv)
 
     
     // reset DAC5688 parameters
-    //moduleResrc->dac5688Params.interpValue = DAC5688ConvertInterp(1);
-    moduleResrc->dac5688Params.interpValue = DAC5688_CONFIG1_INTERP_VALUE_1X;
-    
-    moduleResrc->dac5688Params.inselMode = DAC5688_CONFIG1_INSELMODE_NORMAL;
-
-    moduleResrc->dac5688Params.diffClkEna = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    moduleResrc->dac5688Params.clk1InEna  = DAC5688_CONFIG2_CLK1_IN_DISABLE;
-    moduleResrc->dac5688Params.clk1cInEna = DAC5688_CONFIG2_CLK1C_IN_DISABLE;
-    moduleResrc->dac5688Params.fir4Ena    = DAC5688_CONFIG2_FIR4_DISABLE;
-    //moduleResrc->dac5688Params.mixerEna   = DAC5688_CONFIG2_MIXER_DISABLE;
-    moduleResrc->dac5688Params.mixerEna   = DAC5688_CONFIG2_MIXER_ENABLE;
-    
-    // Set NCO Frequency to 350 MHz
-    moduleResrc->dac5688Params.ncoFrequency   = 50.0f * 1.0e6f;
-
-    // Input rate, max @ 250 MHz
-    moduleResrc->p716xGlobalParams.brdClkFreq = 200.0e6f;
+    moduleResrc->dac5688Params.interpValue    = DAC5688_CONFIG1_INTERP_VALUE_1X;
+    moduleResrc->dac5688Params.inselMode      = DAC5688_CONFIG1_INSELMODE_NORMAL;
+    moduleResrc->dac5688Params.diffClkEna     = DAC5688_CONFIG2_DIFFCLK_DISABLE;
+    moduleResrc->dac5688Params.clk1InEna      = DAC5688_CONFIG2_CLK1_IN_DISABLE;
+    moduleResrc->dac5688Params.clk1cInEna     = DAC5688_CONFIG2_CLK1C_IN_DISABLE;
+    moduleResrc->dac5688Params.fir4Ena        = DAC5688_CONFIG2_FIR4_DISABLE;
+    //moduleResrc->dac5688Params.mixerEna       = DAC5688_CONFIG2_MIXER_DISABLE;
+    moduleResrc->dac5688Params.mixerEna       = DAC5688_CONFIG2_MIXER_ENABLE;
+    //moduleResrc->dac5688Params.ncoFrequency   = 50.0f * 1.0e6f;
+    moduleResrc->dac5688Params.ncoFrequency   = 10.0f * 1.0e6f;                 // Set NCO Frequency to 350 MHz
+    moduleResrc->p716xGlobalParams.brdClkFreq = 200.0e6f;                       // Input rate, max @ 250 MHz
     moduleResrc->p716xBrdResrc.dacDefaultFreq = 800.0e6f;
-
-    // use software sync for all functions
     moduleResrc->dac5688Params.ncoSel         = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.ncoRegSel      = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel   = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    
-    moduleResrc->dac5688Params.fifoSel  = DAC5688_CONFIG23_SYNC_SIF_SIG; /* Software sync */
-    
-    moduleResrc->dac5688Params.pllEna   = DAC5688_CONFIG26_PLL_DISABLE;  /* Not using PLL */
-    moduleResrc->dac5688Params.io1p83p3 = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    moduleResrc->dac5688Params.fifoSel        = DAC5688_CONFIG23_SYNC_SIF_SIG;   // Software sync for all functions
+    moduleResrc->dac5688Params.pllEna         = DAC5688_CONFIG26_PLL_DISABLE;    // Not using PLL
+    moduleResrc->dac5688Params.io1p83p3       = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     
     // Initialize the registers with desired program parameters
     P716xInitGlobalRegs(&moduleResrc->p716xGlobalParams, &moduleResrc->p716xRegs);
@@ -277,8 +271,8 @@ int main(int argc, char **argv)
     }
 
     // retrieve default DAC clock
-    //double clkFreq = moduleResrc->p716xBrdResrc.dacDefaultFreq;
-    double clkFreq = moduleResrc->p716xGlobalParams.brdClkFreq;
+    double clkFreq = moduleResrc->p716xBrdResrc.dacDefaultFreq;
+    //double clkFreq = moduleResrc->p716xGlobalParams.brdClkFreq;
 
     // Apply the parameters
     DAC5688InitDac5688Regs((unsigned int *)(moduleResrc->p716xRegs.dacRegs[dacChan].serialAddr),
@@ -290,7 +284,7 @@ int main(int argc, char **argv)
     RKLog("clkFreq = %s Hz\n", RKIntegerToCommaStyleString((int)(clkFreq)));
 
     
-    printf("dmaBuf.usrBuf @ %p\n", dmaBuf.usrBuf);
+    printf("dmaBuf.usrBuf @ %p\n", dmaTxBuf.usrBuf);
     
     // set all data to a value so we know it can be set
     //memset(dmaBuf.usrBuf, 0x20, xferSize);
@@ -298,7 +292,7 @@ int main(int argc, char **argv)
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
-    int16_t *sample = (int16_t *)dmaBuf.usrBuf;
+    int16_t *sample = (int16_t *)dmaTxBuf.usrBuf;
     
     printf("sizeof(usrBuf) = %d\n", (int)xferSize << 2);
     
@@ -314,17 +308,22 @@ int main(int argc, char **argv)
     *sample++ = 32767;  // t = 0 channel B
     
     const float phi = M_PI * (6398.0f * 0.0025f) * (2 * 0.0025f);
+    
     // emulate < 100% duty cycle
     for (ii = 2; ii < 3200; ii += 2) {
         t = (float)ii * 0.005f;
         // channel 1
-        //m = (float)(ii       ) * 0.0025f;
-        m = 0.0f;
-        //*sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t));
-        *sample++ = (int16_t)(10000.0f);
+        m = (float)(ii       ) * 0.0025f;
+        *sample++ = (int16_t)(10000.0f * sinf(M_PI * m * t));
+        //*sample++ = (int16_t)(10000.0f);
+        
         // channel 2
+        
         //m = (float)(6400 - ii) * 0.0025f;
-        //*sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t - phi));
+        //*sample++ = (int16_t)(10000.0f * sinf(M_PI * m * t - phi));
+        
+        //*sample++ = (int16_t)(10000.0f * cosf(M_PI * m * t));
+        
         *sample++ = (int16_t)(10000.0f);
     }
     
@@ -337,7 +336,7 @@ int main(int argc, char **argv)
     printf("Total buffer width = %.2f us\n", (float)(ii / 2) / clkFreq * 1.0e6f);
 
     // flush the CPU caches (see documentation of WDC_DMASyncCpu())
-    PTK716X_DMASyncCpu(&dmaBuf);
+    PTK716X_DMASyncCpu(&dmaTxBuf);
 
     /* Is Clock B detected? */
     do
@@ -416,8 +415,8 @@ int main(int argc, char **argv)
     
     dacDmaDescriptor.linkCtrlWord  = P716xBuildDacDmaLListDescriptCword(&dacDmaCword);
     dacDmaDescriptor.xferLength    = (unsigned int)xferSize << 2;
-    dacDmaDescriptor.lswAddress    = (unsigned int)dmaBuf.kernBuf;
-    dacDmaDescriptor.mswAddress    = (unsigned int)(((unsigned long long)(dmaBuf.kernBuf)) >> 32);
+    dacDmaDescriptor.lswAddress    = (unsigned int)dmaTxBuf.kernBuf;
+    dacDmaDescriptor.mswAddress    = (unsigned int)(((unsigned long long)(dmaTxBuf.kernBuf)) >> 32);
     
     /* Program the DMA descriptor Ram */
     P716xInitDacDmaLListDescriptor(&(dacDmaDescriptor),
@@ -480,6 +479,9 @@ int main(int argc, char **argv)
                          moduleResrc->p716xRegs.gateBGenerate,
                          P716x_GATE_INACTIVE);
 
+    
+    // ADC parameters
+    
     exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_ERROR;
 
     // done
