@@ -70,8 +70,9 @@ typedef struct EXIT_HANDLE_RESRC
     DWORD                *bufStatPtr;
     PTK716X_DMA_HANDLE  **dmaTxHandlePtr;
     PTK716X_DMA_BUFFER   *dmaTxBuf;
-    PTK716X_DMA_HANDLE  **dmaRxHandlePtr;
-    PTK716X_DMA_BUFFER   *dmaRxBuf[4];
+    PTK716X_DMA_HANDLE  **dmaRxHandlePtr[3];
+    PTK716X_DMA_BUFFER   *dmaRxBuf[6];
+    PTK716X_DMA_BUFFER   *dmaMetaDataBuffer;
     P716x_REG_ADDR       *p716xRegs;
     DWORD                *channelPtr;
     IFC_ARGS             *ifcArgs;
@@ -86,6 +87,9 @@ enum {
     TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC,
     TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT,
     TRXD_EXIT_CODE_ERROR_CREATING_SEMAPHORE,
+    TRXD_EXIT_CODE_RX0_DMA_ALLOCATION_FAILED,
+    TRXD_EXIT_CODE_RX1_DMA_ALLOCATION_FAILED,
+    TRXD_EXIT_CODE_RX2_DMA_ALLOCATION_FAILED,
     TRXD_EXIT_CODE_UNKNOWN
 };
 

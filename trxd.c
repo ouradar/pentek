@@ -91,6 +91,8 @@ int loadWaveform(void)
 
 int main(int argc, char **argv)
 {
+    int i;
+
     IFC_ARGS             ifcCurrent;
     MODULE_RESRC        *moduleResrc   = NULL;
     int                 *IDTable       = (int *)&P716xValidIdTable;
@@ -99,16 +101,19 @@ int main(int argc, char **argv)
     P716x_DAC_DMA_DESCRIPT_CWORD_PARAMS  dacDmaCword;
     P716x_DAC_DMA_LLIST_DESCRIPTOR       dacDmaDescriptor;
 
-    const DWORD          dacChan       = 0;
-    PTK716X_DMA_HANDLE  *dmaTxHandle   = NULL;
-    PTK716X_DMA_HANDLE  *dmaRxHandle   = NULL;
-    PTK716X_DMA_BUFFER   dmaTxBuf;
-    PTK716X_DMA_BUFFER   dmaRxBuf[4]   = {NULL, NULL, NULL, NULL};
+    const DWORD          dacChan        = 0;
+    PTK716X_DMA_HANDLE  *dmaTxHandle    = NULL;
+    PTK716X_DMA_HANDLE  *dmaRxHandle[3] = {NULL, NULL};
+    PTK716X_DMA_BUFFER   dmaTxBuffer;
+    PTK716X_DMA_BUFFER   dmaRxBuffer[6];
+    PTK716X_DMA_BUFFER   dmaMetaDataBuffer;
 
-    DWORD                libStat       = PTK716X_STATUS_UNDEFINED;
-    DWORD                intrStat      = PTK716X_STATUS_OK;
-    DWORD                bufStat       = PTK716X_STATUS_OK;
-    DWORD                status        = PTK716X_STATUS_OK;
+    P716x_META_DATA     *metaData;
+
+    DWORD                libStat        = PTK716X_STATUS_UNDEFINED;
+    DWORD                intrStat       = PTK716X_STATUS_OK;
+    DWORD                bufStat        = PTK716X_STATUS_OK;
+    DWORD                status         = PTK716X_STATUS_OK;
 
 
     // To be customized ...
@@ -121,12 +126,21 @@ int main(int argc, char **argv)
         &intrStat,
         &bufStat,
         &dmaTxHandle,
-        &dmaTxBuf,
-        &dmaRxHandle,
-        {&dmaRxBuf[0], &dmaRxBuf[1], &dmaRxBuf[2], &dmaRxBuf[3]},
+        &dmaTxBuffer,
+        {&dmaRxHandle[0], &dmaRxHandle[1], &dmaRxHandle[2]},
+        {&dmaRxBuffer[0], &dmaRxBuffer[1], &dmaRxBuffer[2], &dmaRxBuffer[3], &dmaRxBuffer[4], &dmaRxBuffer[5]},
+        &dmaMetaDataBuffer,
         NULL,                            // &p716xRegs
         (unsigned long *)&ifcCurrent
     };
+    
+    // Set all buffers to NULL
+    dmaTxBuffer.usrBuf = NULL;
+    for (i=0; i<3; i++) {
+        dmaRxBuffer[i].usrBuf = NULL;
+        dmaRxBuffer[i + 3].usrBuf = NULL;
+    }
+    dmaMetaDataBuffer.usrBuf = NULL;
     
     sprintf(rkGlobalParameters.program, "TRXD");
     rkGlobalParameters.stream = stdout;
@@ -199,7 +213,7 @@ int main(int argc, char **argv)
     
     // allocate DMA data buffer
     DWORD xferSize = 20000;
-    bufStat = PTK716X_DMAAllocMem(dmaTxHandle, xferSize << 2, &dmaTxBuf, TRUE);
+    bufStat = PTK716X_DMAAllocMem(dmaTxHandle, xferSize << 2, &dmaTxBuffer, TRUE);
     
     if (bufStat != PTK716X_STATUS_OK) {
         fprintf(stderr, "Error allocating DMA data buffer.\n");
@@ -284,7 +298,7 @@ int main(int argc, char **argv)
     RKLog("clkFreq = %s Hz\n", RKIntegerToCommaStyleString((int)(clkFreq)));
 
     
-    printf("dmaBuf.usrBuf @ %p\n", dmaTxBuf.usrBuf);
+    printf("dmaBuf.usrBuf @ %p\n", dmaTxBuffer.usrBuf);
     
     // set all data to a value so we know it can be set
     //memset(dmaBuf.usrBuf, 0x20, xferSize);
@@ -292,7 +306,7 @@ int main(int argc, char **argv)
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
-    int16_t *sample = (int16_t *)dmaTxBuf.usrBuf;
+    int16_t *sample = (int16_t *)dmaTxBuffer.usrBuf;
     
     printf("sizeof(usrBuf) = %d\n", (int)xferSize << 2);
     
@@ -336,7 +350,7 @@ int main(int argc, char **argv)
     printf("Total buffer width = %.2f us\n", (float)(ii / 2) / clkFreq * 1.0e6f);
 
     // flush the CPU caches (see documentation of WDC_DMASyncCpu())
-    PTK716X_DMASyncCpu(&dmaTxBuf);
+    PTK716X_DMASyncCpu(&dmaTxBuffer);
 
     /* Is Clock B detected? */
     do
@@ -415,8 +429,8 @@ int main(int argc, char **argv)
     
     dacDmaDescriptor.linkCtrlWord  = P716xBuildDacDmaLListDescriptCword(&dacDmaCword);
     dacDmaDescriptor.xferLength    = (unsigned int)xferSize << 2;
-    dacDmaDescriptor.lswAddress    = (unsigned int)dmaTxBuf.kernBuf;
-    dacDmaDescriptor.mswAddress    = (unsigned int)(((unsigned long long)(dmaTxBuf.kernBuf)) >> 32);
+    dacDmaDescriptor.lswAddress    = (unsigned int)dmaTxBuffer.kernBuf;
+    dacDmaDescriptor.mswAddress    = (unsigned int)(((unsigned long long)(dmaTxBuffer.kernBuf)) >> 32);
     
     /* Program the DMA descriptor Ram */
     P716xInitDacDmaLListDescriptor(&(dacDmaDescriptor),
@@ -480,7 +494,28 @@ int main(int argc, char **argv)
                          P716x_GATE_INACTIVE);
 
     
-    // ADC parameters
+    // ADC parameters --------------------------------------------------------------------
+    
+    DWORD                  dwStatus;
+
+    for ( i = 0; i < 2; i++ )
+    {
+        // Open a DMA channel for input[i]
+        dwStatus = PTK716X_DMAOpen(moduleResrc->hDev, 0, &dmaRxHandle[i]);
+        if (dwStatus != PTK716X_STATUS_OK)
+        {
+            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION_FAILED + i;
+            return (exitHandler(&exitHdlResrc));
+        }
+    }
+    bufStat = PTK716X_DMAAllocMem(dmaRxHandle, P716x_META_DATA_BUF_SIZE, &dmaMetaDataBuffer, 1);
+    if (bufStat != PTK716X_STATUS_OK)
+    {
+        exitHdlResrc.exitCode = 5;
+        return (exitHandler(&exitHdlResrc));
+    }
+    metaData = (P716x_META_DATA *)dmaMetaDataBuffer.usrBuf;
+
     
     exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_ERROR;
 
