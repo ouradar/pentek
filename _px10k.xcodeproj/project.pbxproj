@@ -88,7 +88,7 @@
 		B5C62AA21B7E78FD0050ADD2 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastUpgradeCheck = 0700;
+				LastUpgradeCheck = 0710;
 				TargetAttributes = {
 					B5E986A81B82712600E9B158 = {
 						CreatedOnToolsVersion = 7.0;
@@ -127,6 +127,8 @@
 		B5C62AA61B7E78FD0050ADD2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
 			};
 			name = Debug;
 		};

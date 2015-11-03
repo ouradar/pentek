@@ -171,12 +171,12 @@ int main(int argc, char **argv)
            moduleResrc->p716xBrdResrc.numDAC);
     
     /* initialize register address and board resource tables */
-//    P716xInitRegAddr (moduleResrc->BAR0Base,
-//                      &moduleResrc->p716xRegs,
-//                      &moduleResrc->p716xBrdResrc,
-//                      (unsigned int)moduleResrc->moduleId);
-//    
-//    printf("    p716xRegs @ %p\np716xBrdResrc @ %p\n", &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc);
+    P716xInitRegAddr (moduleResrc->BAR0Base,
+                      &moduleResrc->p716xRegs,
+                      &moduleResrc->p716xBrdResrc,
+                      (unsigned int)moduleResrc->moduleId);
+    
+    printf("    p716xRegs @ %p\np716xBrdResrc @ %p\n", &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc);
     
     // reset all registers to default values
     P716xResetRegs (&moduleResrc->p716xRegs);
@@ -204,44 +204,6 @@ int main(int argc, char **argv)
     } else {
         printf("DMA data buffer allocated.\n");
     }
-    
-    printf("dmaBuf.usrBuf @ %p\n", dmaBuf.usrBuf);
-
-    // set all data to a value so we know it can be set
-    //memset(dmaBuf.usrBuf, 0x20, xferSize);
-    
-    // generate channel-packed IQ data
-    int ii = 0;
-    float m, t;
-    int16_t *sample = (int16_t *)dmaBuf.usrBuf;
-    
-    // set the very first sample to be a sharp peak (for scope triggering)
-//    *sample++ = 0.0f;      // t = 0
-//    *sample++ = 32767.0f;  // t = 0
-//    *sample++ = 0.0f;      // t = 1
-//    *sample++ = 0.0f;      // t = 1
-//    *sample++ = 32767.0f;  // t = 2
-//    *sample++ = 0.0f;      // t = 2
-
-    *sample++ = 32767.0f;  // t = 0 channel A
-    *sample++ = 32767.0f;  // t = 0 channel B
-    const float phi = M_PI * (6398.0f * 0.0025f) * (2 * 0.0025f);
-    // emulate < 100% duty cycle
-    for (ii = 2; ii < 3200; ii += 2) {
-        t = (float)ii * 0.005f;
-        // channel 1
-        m = (float)(ii       ) * 0.0025f;
-        *sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t));
-        // channel 2
-        m = (float)(6400 - ii) * 0.0025f;
-        *sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t - phi));
-    }
-    for (; ii < xferSize * 2; ii++) {
-        *sample++ = 0;
-    }
-    
-    // flush the CPU caches (see documentation of WDC_DMASyncCpu())
-    PTK716X_DMASyncCpu(&dmaBuf);
     
     // ------------------------- timing ----------------------------------
     
@@ -272,7 +234,8 @@ int main(int argc, char **argv)
 
     
     // reset DAC5688 parameters
-    moduleResrc->dac5688Params.interpValue = DAC5688ConvertInterp(1);
+    //moduleResrc->dac5688Params.interpValue = DAC5688ConvertInterp(1);
+    moduleResrc->dac5688Params.interpValue = DAC5688_CONFIG1_INTERP_VALUE_1X;
     
     moduleResrc->dac5688Params.inselMode = DAC5688_CONFIG1_INSELMODE_NORMAL;
 
@@ -280,9 +243,17 @@ int main(int argc, char **argv)
     moduleResrc->dac5688Params.clk1InEna  = DAC5688_CONFIG2_CLK1_IN_DISABLE;
     moduleResrc->dac5688Params.clk1cInEna = DAC5688_CONFIG2_CLK1C_IN_DISABLE;
     moduleResrc->dac5688Params.fir4Ena    = DAC5688_CONFIG2_FIR4_DISABLE;
-    moduleResrc->dac5688Params.mixerEna   = DAC5688_CONFIG2_MIXER_DISABLE;
+    //moduleResrc->dac5688Params.mixerEna   = DAC5688_CONFIG2_MIXER_DISABLE;
+    moduleResrc->dac5688Params.mixerEna   = DAC5688_CONFIG2_MIXER_ENABLE;
     
-    /* use software sync for all functions */
+    // Set NCO Frequency to 350 MHz
+    moduleResrc->dac5688Params.ncoFrequency   = 50.0f * 1.0e6f;
+
+    // Input rate, max @ 250 MHz
+    moduleResrc->p716xGlobalParams.brdClkFreq = 200.0e6f;
+    moduleResrc->p716xBrdResrc.dacDefaultFreq = 800.0e6f;
+
+    // use software sync for all functions
     moduleResrc->dac5688Params.ncoSel         = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.ncoRegSel      = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel   = DAC5688_CONFIG22_SYNC_SIF_SIG;
@@ -306,14 +277,67 @@ int main(int argc, char **argv)
     }
 
     // retrieve default DAC clock
-    double clkFreq = moduleResrc->p716xBrdResrc.dacDefaultFreq;
-    
-    RKLog("clkFreq = %s Hz\n", RKIntegerToCommaStyleString((int)(clkFreq)));
+    //double clkFreq = moduleResrc->p716xBrdResrc.dacDefaultFreq;
+    double clkFreq = moduleResrc->p716xGlobalParams.brdClkFreq;
 
+    // Apply the parameters
     DAC5688InitDac5688Regs((unsigned int *)(moduleResrc->p716xRegs.dacRegs[dacChan].serialAddr),
                            &(moduleResrc->dac5688Params),
                            clkFreq);
     DAC5688GenerateSifSync((unsigned int *)(moduleResrc->p716xRegs.dacRegs[dacChan].serialAddr));
+
+    
+    RKLog("clkFreq = %s Hz\n", RKIntegerToCommaStyleString((int)(clkFreq)));
+
+    
+    printf("dmaBuf.usrBuf @ %p\n", dmaBuf.usrBuf);
+    
+    // set all data to a value so we know it can be set
+    //memset(dmaBuf.usrBuf, 0x20, xferSize);
+    
+    // generate channel-packed IQ data
+    int ii = 0;
+    float m, t;
+    int16_t *sample = (int16_t *)dmaBuf.usrBuf;
+    
+    printf("sizeof(usrBuf) = %d\n", (int)xferSize << 2);
+    
+    // set the very first sample to be a sharp peak (for scope triggering)
+    //    *sample++ = 0;      // t = 0
+    //    *sample++ = 32767;  // t = 0
+    //    *sample++ = 0;      // t = 1
+    //    *sample++ = 0;      // t = 1
+    //    *sample++ = 32767;  // t = 2
+    //    *sample++ = 0;      // t = 2
+    
+    *sample++ = 32767;  // t = 0 channel A
+    *sample++ = 32767;  // t = 0 channel B
+    
+    const float phi = M_PI * (6398.0f * 0.0025f) * (2 * 0.0025f);
+    // emulate < 100% duty cycle
+    for (ii = 2; ii < 3200; ii += 2) {
+        t = (float)ii * 0.005f;
+        // channel 1
+        //m = (float)(ii       ) * 0.0025f;
+        m = 0.0f;
+        //*sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t));
+        *sample++ = (int16_t)(10000.0f);
+        // channel 2
+        //m = (float)(6400 - ii) * 0.0025f;
+        //*sample++ = (int16_t)(20000.0f * sinf(M_PI * m * t - phi));
+        *sample++ = (int16_t)(10000.0f);
+    }
+    
+    printf("Expected pulsewidth = %.2f us\n", (float)(ii / 2) / clkFreq * 1.0e6f);
+    
+    for (; ii < xferSize; ii++) {
+        *sample++ = 0;
+    }
+    
+    printf("Total buffer width = %.2f us\n", (float)(ii / 2) / clkFreq * 1.0e6f);
+
+    // flush the CPU caches (see documentation of WDC_DMASyncCpu())
+    PTK716X_DMASyncCpu(&dmaBuf);
 
     /* Is Clock B detected? */
     do
