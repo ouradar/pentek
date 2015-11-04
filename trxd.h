@@ -5,10 +5,16 @@
 #include <stdint.h>
 #include <string.h>
 #include <pthread.h>
+#include <time.h>
 
-#include <716x.h>                      /* 716x-family general header */
+#include <716x.h>                      // 716x-family general header
+#include <716xddc.h>                   // DDC header file
 
 /* program defines ------------------------------------------------------ */
+
+#define TRXD_REF_CLK_FREQ          10.0e6
+#define TRXD_DAC_CLK_FREQ          800.0e6
+#define TRXD_DDC_CLK_FREQ          200.0e6
 
 /* PROGRAM_ID - this character string is used for output file names and
  * output messages.
@@ -28,20 +34,24 @@ char *PROGRAM_ID = "TRXD";
  */
 typedef struct MODULE_RESRC
 {
-    DWORD                 moduleId;
-    DWORD                 family;
-    PVOID                 hDev;
-    DWORD                 slot;
-    BAR_ADDR              BAR0Base;
-    BAR_ADDR              BAR2Base;
-    BAR_ADDR              BAR4Base;
-    P716x_REG_ADDR        p716xRegs;
-    P716x_BOARD_RESOURCE  p716xBrdResrc;
-    DWORD                 geoAddr;
+    DWORD                  moduleId;
+    DWORD                  family;
+    PVOID                  hDev;
+    DWORD                  slot;
+    BAR_ADDR               BAR0Base;
+    BAR_ADDR               BAR2Base;
+    BAR_ADDR               BAR4Base;
+    P716x_REG_ADDR         p716xRegs;
+    P716x_BOARD_RESOURCE   p716xBrdResrc;
+    DWORD                  geoAddr;
 
-    P716x_GLOBAL_PARAMS   p716xGlobalParams;
-    P716x_DAC_CHAN_PARAMS p716xDacParams[P716x_MAX_DAC_CHANS];
-    DAC5688_PARAMS        dac5688Params;
+    P716x_GLOBAL_PARAMS    p716xGlobalParams;
+    
+    P716x_DAC_CHAN_PARAMS  p716xDacParams[P716x_MAX_DAC_CHANS];
+    DAC5688_PARAMS         dac5688Params;
+
+    P716x_ADC_CHAN_PARAMS  p716xAdcParams;
+    P716x_DDC_CHAN_PARAMS  p716xDdcParams;
 
     void                 *nextDev;
 } MODULE_RESRC;
@@ -83,6 +93,7 @@ enum {
     TRXD_EXIT_CODE_LIBRARY_ERROR,
     TRXD_EXIT_CODE_NO_MODULE_FOUND,
     TRXD_EXIT_CODE_DMA_DATA_ALLOCATION_FAILED,
+    TRXD_EXIT_CODE_CDC_CALC_FAILED,
     TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL,
     TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC,
     TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT,
@@ -90,6 +101,7 @@ enum {
     TRXD_EXIT_CODE_RX0_DMA_ALLOCATION_FAILED,
     TRXD_EXIT_CODE_RX1_DMA_ALLOCATION_FAILED,
     TRXD_EXIT_CODE_RX2_DMA_ALLOCATION_FAILED,
+    TRXD_EXIT_CODE_META_DATA_BUFFER_ALLOCATION_FAILED,
     TRXD_EXIT_CODE_UNKNOWN
 };
 
