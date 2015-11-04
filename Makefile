@@ -20,7 +20,7 @@ else
 	CC = gcc
 endif
 
-trxd: trxd.c $(OBJS)
+trxd: trxd.c
 ifdef READYFLOW_71620_LINUX
 	$(CC) $(TRXD_CFLAGS) -o $@ $< $(TRXD_LDFLAGS)
 else

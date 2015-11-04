@@ -351,22 +351,6 @@ int main( int argc, char **argv )
     // flush the CPU caches (see documentation of WDC_DMASyncCpu())
     PTK716X_DMASyncCpu( &dmaTxBuffer );
 
-    // Is Clock B detected?
-    do
-    {
-        status = P716xGetClkCtrlStatCdcStatus( moduleResrc->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
-        BaseboardDelayuS( 5 );
-    }
-    while ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED );
-    
-    // Is DAC clock detected?
-    do
-    {
-        status = P716xGetDacInterruptStatus( moduleResrc->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-        BaseboardDelayuS( 5 );
-    }
-    while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-
     // Clear Trigger
     P716xSetDacGateTrigCtrlTrigClearState( moduleResrc->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );
     
@@ -466,7 +450,12 @@ int main( int argc, char **argv )
     metaData = ( P716x_META_DATA * )dmaMetaDataBuffer.usrBuf;
 
 
+    pthread_t tid;
 
+    int ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )moduleResrc );
+    if ( ret ) {
+        RKLog( "Error setting up sync bus monitor.\n" );
+    }
 
     // fire --------------------------------------------------------------------
     
