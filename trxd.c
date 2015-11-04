@@ -215,7 +215,7 @@ int main( int argc, char **argv )
     if ( status != PTK716X_STATUS_OK )
     {
         RKLog( "Error deriving CDC parameters.  status = %d\n", status );
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC_FAILED;
+        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
         return exitHandler( &exitHdlResrc );
     }
 
@@ -240,7 +240,7 @@ int main( int argc, char **argv )
     if ( bufStat != PTK716X_STATUS_OK )
     {
         RKLog( "Error allocating DMA data buffer.\n" );
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION_FAILED;
+        exitHdlResrc.exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
         return exitHandler( &exitHdlResrc );
     }
     else
@@ -431,18 +431,49 @@ int main( int argc, char **argv )
     // Create a DMA Complete semaphore for this DMA interrupt
     if ( ( PTKIFC_SemaphoreCreate( &ifcCurrent, dacChan ) ) < 0 )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_CREATING_SEMAPHORE;
+        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_SEMAPHORE_ALLOCATION;
+        RKLog( "Error allocating semaphore.\n" );
         return exitHandler(&exitHdlResrc);
     }
 
     // Start the DAC DMA - the DMA engine is armed, wait for trigger
     P716xDacDmaStart( &moduleResrc->p716xRegs, dacChan );
     
-    RKLog( "Gate is generated.\n" );
 
-    // Release data
+
+    
+    // ADC parameters --------------------------------------------------------------------
+    
+    for ( i = 0; i < 2; i++ )
+    {
+        // Open a DMA channel for input[i]
+        status = PTK716X_DMAOpen( moduleResrc->hDev, 0, &dmaRxHandle[ i ] );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
+            RKLog( "Error opening DMA channel %d\n", i );
+            return exitHandler( &exitHdlResrc );
+        }
+    }
+    
+    status = PTK716X_DMAAllocMem( dmaRxHandle[ 0 ], P716x_META_DATA_BUF_SIZE, &dmaMetaDataBuffer, 1 );
+    if ( status != PTK716X_STATUS_OK )
+    {
+        exitHdlResrc.exitCode = TRXD_EXIT_CODE_META_DATA_BUFFER_ALLOCATION;
+        RKLog( "Error allocating meta data buffer.\n" );
+        return exitHandler( &exitHdlResrc );
+    }
+    metaData = ( P716x_META_DATA * )dmaMetaDataBuffer.usrBuf;
+
+
+
+
+    // fire --------------------------------------------------------------------
+    
     P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-
+    
+    RKLog( "Gate is generated.\n" );
+    
     int loopCount = 10000;
     while ( !( PTKIFC_Kbhit() ) && loopCount )
     {
@@ -460,31 +491,9 @@ int main( int argc, char **argv )
             loopCount--;
         }
     }
-
-    /* Turn gate off after the desired LOOP_COUNT is reached */
+    
+    // Turn gate off after the desired LOOP_COUNT is reached
     P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-
-    
-    // ADC parameters --------------------------------------------------------------------
-    
-    for ( i = 0; i < 2; i++ )
-    {
-        // Open a DMA channel for input[i]
-        status = PTK716X_DMAOpen( moduleResrc->hDev, 0, &dmaRxHandle[ i ] );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION_FAILED + i;
-            return exitHandler( &exitHdlResrc );
-        }
-    }
-    status = PTK716X_DMAAllocMem( dmaRxHandle, P716x_META_DATA_BUF_SIZE, &dmaMetaDataBuffer, 1 );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_META_DATA_BUFFER_ALLOCATION_FAILED;
-        return exitHandler( &exitHdlResrc );
-    }
-    metaData = ( P716x_META_DATA * )dmaMetaDataBuffer.usrBuf;
-
 
     exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_ERROR;
 
