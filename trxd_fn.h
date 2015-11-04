@@ -25,7 +25,7 @@ void *boardBusMonitor( void *input )
         status = P716xGetClkCtrlStatCdcStatus( moduleResrc->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
         if ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED )
         {
-            RKLog( "Clock no detected.\n" );
+            RKLog( "Ref clock not detected.\n" );
         }
         
         status = P716xGetDacInterruptStatus( moduleResrc->p716xRegs.dacRegs[ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
@@ -34,7 +34,6 @@ void *boardBusMonitor( void *input )
             RKLog( "DAC clock not detected.\n" );
         }
         
-        printf( "checked.\n" );
         sleep(1);
     }
     

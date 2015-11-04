@@ -20,6 +20,10 @@ static int exitHandler( EXIT_HANDLE_RESRC *ehResrc )
 
 /**************************************************************************/
 
+//
+// NOTE: This function will be called by PTKHLL_DeviceFindAndOpen()
+//
+
 static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
 {
     int count;
@@ -161,6 +165,7 @@ int main( int argc, char **argv )
     
     // find and open Pentek devices
     RKLog( "Scanning for modules\n" );
+    printf( "\n" );
     moduleResrc = PTKHLL_DeviceFindAndOpen( IDTable, &numDevices );
     if ( numDevices == 0 )
     {
@@ -169,18 +174,14 @@ int main( int argc, char **argv )
         return exitHandler( &exitHdlResrc );
     }
     
+    // other parameters that I added
+    moduleResrc->active = 1;
+    
     // copy some module resource parameters to the exit handler resource
     exitHdlResrc.modResrcBase = moduleResrc;
     exitHdlResrc.hDevPtr      = &moduleResrc->hDev;
     exitHdlResrc.p716xRegs    = &moduleResrc->p716xRegs;
 
-    // initialize register address and board resource tables
-    if ( PTKHLL_DeviceInit( moduleResrc ) )
-    {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_MODULE_FOUND;
-        return exitHandler( &exitHdlResrc );
-    }
-    
     printf( "\n" );
     RKLog( "p716xRegs @ %p   p716xBrdResrc @ %p   moduleId = %lu",
             &moduleResrc->p716xRegs,
@@ -263,23 +264,21 @@ int main( int argc, char **argv )
     RKLog("DEBUG : moduleResrc->p716xBrdResrc.dacDefaultFreq = %s Hz\n", RKIntegerToCommaStyleString((long)moduleResrc->p716xBrdResrc.dacDefaultFreq));
     
     // set DAC5688 parameters
-    moduleResrc->dac5688Params.interpValue    = DAC5688_CONFIG1_INTERP_VALUE_1X;
     moduleResrc->dac5688Params.inselMode      = DAC5688_CONFIG1_INSELMODE_NORMAL;
+    moduleResrc->dac5688Params.interpValue    = DAC5688_CONFIG1_INTERP_VALUE_1X;    // Interpolation factor
     moduleResrc->dac5688Params.diffClkEna     = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    moduleResrc->dac5688Params.clk1InEna      = DAC5688_CONFIG2_CLK1_IN_DISABLE;
-    moduleResrc->dac5688Params.clk1cInEna     = DAC5688_CONFIG2_CLK1C_IN_DISABLE;
+    moduleResrc->dac5688Params.clk1InEna      = DAC5688_CONFIG2_CLK1_IN_DISABLE;    // Disable DAC5688's internal clock
+    moduleResrc->dac5688Params.clk1cInEna     = DAC5688_CONFIG2_CLK1C_IN_DISABLE;   // Disable DAC5688's internal clock
     moduleResrc->dac5688Params.fir4Ena        = DAC5688_CONFIG2_FIR4_DISABLE;
-    //moduleResrc->dac5688Params.mixerEna       = DAC5688_CONFIG2_MIXER_DISABLE;
-    moduleResrc->dac5688Params.mixerEna       = DAC5688_CONFIG2_MIXER_ENABLE;
-    //moduleResrc->dac5688Params.ncoFrequency   = 50.0f * 1.0e6f;
-    moduleResrc->dac5688Params.ncoFrequency   = 10.0f * 1.0e6f;                 // Set NCO Frequency to our IF (Hz)
-    moduleResrc->p716xBrdResrc.dacDefaultFreq = TRXD_DAC_CLK_FREQ;
+    moduleResrc->dac5688Params.mixerEna       = DAC5688_CONFIG2_MIXER_ENABLE;       // Enable the DUC mixing
+    moduleResrc->dac5688Params.ncoFrequency   = 10.0f * 1.0e6f;                     // Set NCO Frequency to our IF (Hz)
+    moduleResrc->p716xBrdResrc.dacDefaultFreq = TRXD_DAC_CLK_FREQ;                  // Maximum DAC clock 800 MHz
     moduleResrc->dac5688Params.ncoSel         = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.ncoRegSel      = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel   = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    moduleResrc->dac5688Params.fifoSel        = DAC5688_CONFIG23_SYNC_SIF_SIG;   // Software sync for all functions
-    moduleResrc->dac5688Params.pllEna         = DAC5688_CONFIG26_PLL_DISABLE;    // Not using PLL
+    moduleResrc->dac5688Params.fifoSel        = DAC5688_CONFIG23_SYNC_SIF_SIG;      // Software sync for all functions
+    moduleResrc->dac5688Params.pllEna         = DAC5688_CONFIG26_PLL_DISABLE;       // Not using PLL
     moduleResrc->dac5688Params.io1p83p3       = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     
     // Initialize the registers with desired program parameters: CDC, sync bus, etc.
@@ -415,7 +414,7 @@ int main( int argc, char **argv )
     // Create a DMA Complete semaphore for this DMA interrupt
     if ( ( PTKIFC_SemaphoreCreate( &ifcCurrent, dacChan ) ) < 0 )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_SEMAPHORE_ALLOCATION;
+        exitHdlResrc.exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
         RKLog( "Error allocating semaphore.\n" );
         return exitHandler(&exitHdlResrc);
     }
@@ -471,7 +470,7 @@ int main( int argc, char **argv )
         if ( status != PTK716X_STATUS_OK )
         {
             // semaphore timeout
-            exitHdlResrc.exitCode = 11;
+            exitHdlResrc.exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
             RKLog( "Timeout waiting for semaphore.\n" );
             return exitHandler( &exitHdlResrc );
         }
