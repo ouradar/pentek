@@ -34,22 +34,30 @@ static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     // set BAR4 to NULL, for 78110 or Onyx modules
     if ( ( moduleResrc->moduleId == P78110_MODULE_ID ) || ( ( moduleResrc->moduleId & 0x000FFF00 ) == 0x71700 ) )
     {
-        moduleResrc->BAR4Base = (BAR_ADDR) NULL;
+        moduleResrc->BAR4Base = ( BAR_ADDR )NULL;
     }
     
     // initialize register address and board resource tables
-    P716xInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc, (unsigned int)moduleResrc->moduleId );
+    P716xInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc, ( unsigned int )moduleResrc->moduleId );
     
     // reset all registers to default values
     P716xResetRegs( &moduleResrc->p716xRegs );
     
-    // load golobal parameter table with default values
+    // load global parameter table with default values
     P716xSetGlobalDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xGlobalParams );
+    
+    // initialize CDC registers address and board resource tables
+    P716xCdcInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs );
+    
+    P716xCdcResetRegs( &moduleResrc->p716xRegs );
+    
+    // load
+    P716xCdcSetDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xCdcParams );
     
     // load DAC parameter tables with default values
     for ( count = 0; count < P716x_MAX_DAC_CHANS; count++ )
     {
-        P716xSetDacDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xDacParams[count] );
+        P716xSetDacDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xDacParams[ count ] );
     }
     
     // load DAC5688 parameter tables with default values;
@@ -102,7 +110,7 @@ int main( int argc, char **argv )
 
     IFC_ARGS             ifcCurrent;
     MODULE_RESRC        *moduleResrc   = NULL;
-    int                 *IDTable       = (int *)&P716xValidIdTable;
+    int                 *IDTable       = ( int * )&P716xValidIdTable;
     DWORD                numDevices;
 
     P716x_DAC_DMA_DESCRIPT_CWORD_PARAMS  dacDmaCword;
@@ -110,7 +118,7 @@ int main( int argc, char **argv )
 
     const DWORD          dacChan          = 0;
     PTK716X_DMA_HANDLE  *dmaTxHandle      = NULL;
-    PTK716X_DMA_HANDLE  *dmaRxHandle[ 3 ] = {NULL, NULL};
+    PTK716X_DMA_HANDLE  *dmaRxHandle[ 3 ] = { NULL, NULL };
     PTK716X_DMA_BUFFER   dmaTxBuffer;
     PTK716X_DMA_BUFFER   dmaRxBuffer[ 6 ];
     PTK716X_DMA_BUFFER   dmaMetaDataBuffer;
@@ -134,11 +142,11 @@ int main( int argc, char **argv )
         &bufStat,
         &dmaTxHandle,
         &dmaTxBuffer,
-        {&dmaRxHandle[0], &dmaRxHandle[1], &dmaRxHandle[2]},
-        {&dmaRxBuffer[0], &dmaRxBuffer[1], &dmaRxBuffer[2], &dmaRxBuffer[3], &dmaRxBuffer[4], &dmaRxBuffer[5]},
+        { &dmaRxHandle[ 0 ], &dmaRxHandle[ 1 ], &dmaRxHandle[ 2 ] },
+        { &dmaRxBuffer[ 0 ], &dmaRxBuffer[ 1 ], &dmaRxBuffer[ 2 ], &dmaRxBuffer[ 3 ], &dmaRxBuffer[ 4 ], &dmaRxBuffer[ 5 ] },
         &dmaMetaDataBuffer,
         NULL,                            // &p716xRegs
-        (unsigned long *)&ifcCurrent
+        ( unsigned long * )&ifcCurrent
     };
     
     // Set all buffers to NULL
@@ -157,7 +165,7 @@ int main( int argc, char **argv )
     
     // initialize the PTK716X library
     libStat = PTK716X_LibInit();
-    if (libStat != PTK716X_STATUS_OK)
+    if ( libStat != PTK716X_STATUS_OK )
     {
         exitHdlResrc.exitCode = TRXD_EXIT_CODE_LIBRARY_ERROR;
         return exitHandler( &exitHdlResrc );
@@ -200,13 +208,22 @@ int main( int argc, char **argv )
 
     // ------------------------- timing ----------------------------------
     
+//    P716x_CDC_PARAMS cdcParams;
+//    cdcParams.cdc7005Params.
+    
+//    P716xCdcInitRegs( moduleResrc->p, <#P716x_REG_ADDR *P716xRegs#>)
+    
     RKLog( "Board clock = %s Hz", RKIntegerToCommaStyleString( (long)moduleResrc->p716xGlobalParams.brdClkFreq ) );
     
-    
+    moduleResrc->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_DISABLE;
     moduleResrc->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
-    moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_DAC;        // select DAC Clock as source for FPGA Clock B
-    moduleResrc->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;          // use on-board gate register
     
+   // moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_DAC;        // select DAC Clock as source for FPGA Clock B
+    moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
+    moduleResrc->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;          // use on-board gate register
+
+    moduleResrc->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
+
     moduleResrc->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
     moduleResrc->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
     moduleResrc->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
@@ -291,7 +308,7 @@ int main( int argc, char **argv )
         return exitHandler( &exitHdlResrc );
     }
 
-    RKLog( "DEBUG : moduleResrc->p716xBrdResrc.dacDefaultFreq = %s Hz\n", RKIntegerToCommaStyleString( (long)moduleResrc->p716xBrdResrc.dacDefaultFreq ) );
+    RKLog( "DEBUG : moduleResrc->p716xBrdResrc.dacDefaultFreq = %s Hz\n", RKIntegerToCommaStyleString( ( long )moduleResrc->p716xBrdResrc.dacDefaultFreq ) );
 
     // Apply the parameters
     DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_DAC_CLK_FREQ );

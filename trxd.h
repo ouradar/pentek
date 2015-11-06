@@ -51,6 +51,8 @@ typedef struct MODULE_RESRC
 
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
     
+    P716x_CDC_PARAMS       p716xCdcParams;
+    
     P716x_DAC_CHAN_PARAMS  p716xDacParams[P716x_MAX_DAC_CHANS];
     DAC5688_PARAMS         dac5688Params;
 
