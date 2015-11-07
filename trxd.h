@@ -19,6 +19,7 @@
 #define TRXD_REF_CLK_FREQ          10.0e6          // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_DAC_CLK_FREQ          800.0e6
 #define TRXD_DDC_CLK_FREQ          200.0e6
+#define TRXD_IF_FREQ               250.0e5
 
 /* PROGRAM_ID - this character string is used for output file names and
  * output messages.
@@ -53,22 +54,23 @@ typedef struct MODULE_RESRC
     
     P716x_CDC_PARAMS       p716xCdcParams;
     
-    P716x_DAC_CHAN_PARAMS  p716xDacParams[P716x_MAX_DAC_CHANS];
+    P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
+    PTK716X_DMA_HANDLE    *txDmaHandle;
+    PTK716X_DMA_BUFFER     txDmaBuf;
+    DWORD                  txBufSize;
 
-    PTK716X_DMA_HANDLE    *dmaTxHandle;
-    PTK716X_DMA_BUFFER     dmaTxBuf;
+    P716x_ADC_CHAN_PARAMS  p716xAdcParams[ 3 ];
+    P716x_DDC_CHAN_PARAMS  p716xDdcParams[ 3 ];
+    PTK716X_DMA_HANDLE    *rxDmaHandle[ 3 ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ 3 ][ 2 ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ 3 ];
+    DWORD                  rxBufSize;
 
-    P716x_ADC_CHAN_PARAMS  p716xAdcParams;
-    P716x_DDC_CHAN_PARAMS  p716xDdcParams;
-
-    PTK716X_DMA_HANDLE   *dmaRxHandle[3];
-    PTK716X_DMA_BUFFER    dmaRxBuf[6];
-    PTK716X_DMA_BUFFER    dmaMdBuf;
-
-    void                   *nextDev;
+    void                  *nextDev;
     
     int                    active;
+    int                    exitCode;
 } MODULE_RESRC;
 
 /* EXIT_HANDLE_RESRC - exit handler resource table, contains information
@@ -110,7 +112,9 @@ enum {
     TRXD_EXIT_CODE_RX0_DMA_ALLOCATION,
     TRXD_EXIT_CODE_RX1_DMA_ALLOCATION,
     TRXD_EXIT_CODE_RX2_DMA_ALLOCATION,
-    TRXD_EXIT_CODE_META_DATA_BUFFER_ALLOCATION,
+    TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX1_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX2_META_DATA_ALLOCATION,
     TRXD_EXIT_CODE_UNKNOWN
 };
 
