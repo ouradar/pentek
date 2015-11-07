@@ -16,7 +16,7 @@
 
 /* program defines ------------------------------------------------------ */
 
-#define TRXD_REF_CLK_FREQ          10.0e6
+#define TRXD_REF_CLK_FREQ          10.0e6          // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_DAC_CLK_FREQ          800.0e6
 #define TRXD_DDC_CLK_FREQ          200.0e6
 
@@ -56,8 +56,15 @@ typedef struct MODULE_RESRC
     P716x_DAC_CHAN_PARAMS  p716xDacParams[P716x_MAX_DAC_CHANS];
     DAC5688_PARAMS         dac5688Params;
 
+    PTK716X_DMA_HANDLE    *dmaTxHandle;
+    PTK716X_DMA_BUFFER     dmaTxBuf;
+
     P716x_ADC_CHAN_PARAMS  p716xAdcParams;
     P716x_DDC_CHAN_PARAMS  p716xDdcParams;
+
+    PTK716X_DMA_HANDLE   *dmaRxHandle[3];
+    PTK716X_DMA_BUFFER    dmaRxBuf[6];
+    PTK716X_DMA_BUFFER    dmaMdBuf;
 
     void                   *nextDev;
     
@@ -81,17 +88,10 @@ typedef struct MODULE_RESRC
 typedef struct EXIT_HANDLE_RESRC
 {
     int                   exitCode;
-    PVOID                *hDevPtr;
-    MODULE_RESRC         *modResrcBase;
+    MODULE_RESRC         *modResrc;
     DWORD                *libStatPtr;
     DWORD                *intrStatPtr;
     DWORD                *bufStatPtr;
-    PTK716X_DMA_HANDLE  **dmaTxHandlePtr;
-    PTK716X_DMA_BUFFER   *dmaTxBuf;
-    PTK716X_DMA_HANDLE  **dmaRxHandlePtr[3];
-    PTK716X_DMA_BUFFER   *dmaRxBuf[6];
-    PTK716X_DMA_BUFFER   *dmaMetaDataBuffer;
-    P716x_REG_ADDR       *p716xRegs;
     DWORD                *channelPtr;
     IFC_ARGS             *ifcArgs;
 } EXIT_HANDLE_RESRC;

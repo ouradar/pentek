@@ -34,6 +34,12 @@ void *boardBusMonitor( void *input )
             RKLog( "DAC clock not detected.\n" );
         }
         
+        status = P716xCdcGetCtrlStatCdcLock( moduleResrc->p716xRegs.CDCControlStatus );
+        if ( status != P716x_CDC_CTRL_STAT_CDC_LOCK_LOCKED )
+        {
+            RKLog( "CDC is not locked.\n" );
+        }
+
         sleep(1);
     }
     
