@@ -209,22 +209,11 @@ int main( int argc, char **argv )
     
     // other parameters that I added
     moduleResrc->active = 1;
-    moduleResrc->ddcDecimation = 2;
     moduleResrc->txBufSize = 10000;
     moduleResrc->rxBufSize = 10000;
+    moduleResrc->ddcDecimation = moduleResrc->p716xBrdResrc.DDCDecMin;
 
     // To be customized ...
-    //    typedef struct EXIT_HANDLE_RESRC
-    //    {
-    //        int                   exitCode;
-    //        MODULE_RESRC         *modResrc;
-    //        DWORD                *libStatPtr;
-    //        DWORD                *intrStatPtr;
-    //        DWORD                *bufStatPtr;
-    //        DWORD                *channelPtr;
-    //        IFC_ARGS             *ifcArgs;
-    //    } EXIT_HANDLE_RESRC;
-    
     EXIT_HANDLE_RESRC    exitHdlResrc =
     {
         TRXD_EXIT_CODE_NO_ERROR,
@@ -495,6 +484,7 @@ int main( int argc, char **argv )
     // Toggle sync to synchronize all DDC channels
     P716xPulseGenerate( moduleResrc->p716xRegs.syncAGenerate );
 
+    RKLog( "DDC synchronized.\n" );
     
     loadWaveform( moduleResrc );
     
