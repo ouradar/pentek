@@ -16,10 +16,11 @@
 
 /* program defines ------------------------------------------------------ */
 
-#define TRXD_REF_CLK_FREQ          10.0e6          // This can only be 10.0 MHz or 5.0 MHz for 7x621
+#define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
+#define TRXD_ADC_CLK_FREQ          200.0e6
 #define TRXD_DAC_CLK_FREQ          800.0e6
-#define TRXD_DDC_CLK_FREQ          200.0e6
-#define TRXD_IF_FREQ               250.0e5
+#define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
+#define TRXD_IF_FREQ               350.0e6
 
 /* PROGRAM_ID - this character string is used for output file names and
  * output messages.
@@ -47,9 +48,8 @@ typedef struct MODULE_RESRC
     BAR_ADDR               BAR2Base;
     BAR_ADDR               BAR4Base;
     P716x_REG_ADDR         p716xRegs;
+    P716x_DDC_REG_ADDR     p716xDdcRegs;
     P716x_BOARD_RESOURCE   p716xBrdResrc;
-    DWORD                  geoAddr;
-
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
     
 //    P716x_CDC_PARAMS       p716xCdcParams;
@@ -66,6 +66,7 @@ typedef struct MODULE_RESRC
     PTK716X_DMA_BUFFER     rxDmaBuf[ 3 ][ 2 ];
     PTK716X_DMA_BUFFER     mdDmaBuf[ 3 ];
     DWORD                  rxBufSize;
+    unsigned int           ddcDecimation;
 
     void                  *nextDev;
     
@@ -113,6 +114,9 @@ enum {
     TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION,
     TRXD_EXIT_CODE_RX1_META_DATA_ALLOCATION,
     TRXD_EXIT_CODE_RX2_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX_PARAMS,
+    TRXD_EXIT_CODE_DDC_FILTER_STAGE1,
+    TRXD_EXIT_CODE_DDC_FILTER_STAGE2,
     TRXD_EXIT_CODE_UNKNOWN
 };
 
