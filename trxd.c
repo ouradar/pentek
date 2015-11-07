@@ -123,9 +123,9 @@ int loadWaveform( MODULE_RESRC *moduleResrc )
     {
         t = ( float )ii * 0.005f;
         // channel 1
-        m = ( float )( ii        ) * 0.0025f;
-        *sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t ) );
-        //*sample++ = ( int16_t )10000.0f;
+        //m = ( float )( ii        ) * 0.0025f;
+        //*sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t ) );
+        *sample++ = ( int16_t )10000.0f;
         
         // channel 2
         
@@ -373,10 +373,10 @@ int main( int argc, char **argv )
 
     // set DAC5688 parameters
     moduleResrc->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
-    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_1X;             // Interpolation factor
+    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;             // Interpolation factor
     moduleResrc->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    moduleResrc->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable DAC5688's internal clock
-    moduleResrc->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable DAC5688's internal clock
+    moduleResrc->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
+    moduleResrc->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            //
     moduleResrc->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;
     moduleResrc->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     moduleResrc->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
@@ -385,9 +385,12 @@ int main( int argc, char **argv )
     moduleResrc->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;               // Software sync for all functions
-    //moduleResrc->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Not using PLL
-    //moduleResrc->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_4;
+    moduleResrc->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Not using PLL
     moduleResrc->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    moduleResrc->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;
+    moduleResrc->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
+    moduleResrc->dac5688Params.pllGain         = 0x10;
+    moduleResrc->dac5688Params.pllRange        = 0x01;
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
@@ -449,7 +452,8 @@ int main( int argc, char **argv )
     // Apply the parameters
     const int dacChan = 0;
     
-    DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_DAC_CLK_FREQ );
+    //DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_DAC_CLK_FREQ );
+    DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_BRD_CLK_FREQ );
     DAC5688GenerateSifSync( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ));
 
     
