@@ -480,6 +480,15 @@ int main( int argc, char **argv )
         }
     }
     
+    // Create threads for each input channel
+    // Create semaphore for exclusive access
+    
+    // Pulse the gate
+    
+    // Eventually, wait for all threads to finish
+    // Use moduleResrc->active
+    
+    
     
     // Toggle sync to synchronize all DDC channels
     P716xPulseGenerate( moduleResrc->p716xRegs.syncAGenerate );
@@ -598,7 +607,7 @@ int main( int argc, char **argv )
     
     RKLog( "Gate is generated.\n" );
     
-    int loopCount = 10000;
+    int loopCount = 100;
     while ( !( PTKIFC_Kbhit() ) && loopCount )
     {
         // When all the interrupts are handled, the semphore will be posted in the ISR

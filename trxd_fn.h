@@ -40,10 +40,10 @@ void *boardBusMonitor( void *input )
             RKLog( "CDC is not locked.\n" );
         }
 
-        sleep(1);
+        sleep( 1 );
     }
     
-    return (void *)NULL;
+    return ( void * )NULL;
 }
 
 #endif /* trxd_fn_h */
