@@ -46,13 +46,13 @@ static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     
     // ------------ Bill said not needed ------------------- ( pending 2015/11/7 )
     
-    // initialize CDC registers address and board resource tables
-    P716xCdcInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs );
-    
-    P716xCdcResetRegs( &moduleResrc->p716xRegs );
-    
-    // load
-    P716xCdcSetDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xCdcParams );
+//    // initialize CDC registers address and board resource tables
+//    P716xCdcInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs );
+//    
+//    P716xCdcResetRegs( &moduleResrc->p716xRegs );
+//    
+//    // load
+//    P716xCdcSetDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xCdcParams );
     
     // -----------------------------------------------------
     
@@ -119,9 +119,9 @@ int loadWaveform( MODULE_RESRC *moduleResrc )
     {
         t = ( float )ii * 0.005f;
         // channel 1
-        //m = ( float )( ii        ) * 0.0025f;
-        //*sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t ) );
-        *sample++ = ( int16_t )10000.0f;
+        m = ( float )( ii        ) * 0.0025f;
+        *sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t ) );
+        //*sample++ = ( int16_t )10000.0f;
         
         // channel 2
         
@@ -286,6 +286,14 @@ int main( int argc, char **argv )
             return exitHandler( &exitHdlResrc );
         }
         
+        status = PTK716X_DMAAllocMem( moduleResrc->rxDmaHandle[ i ], moduleResrc->rxBufSize, &moduleResrc->rxDmaBuf[ i ][ 1 ], TRUE );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
+            RKLog( "Error allocating receive DMA buffer %d\n", i );
+            return exitHandler( &exitHdlResrc );
+        }
+
         // Metadata for input[ i ]
         status = PTK716X_DMAAllocMem( moduleResrc->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &moduleResrc->mdDmaBuf[ i ], TRUE );
         if ( status != PTK716X_STATUS_OK )
@@ -300,12 +308,13 @@ int main( int argc, char **argv )
 
     // ------------------------- timing ----------------------------------
     
-    RKLog( "Board clock = %s Hz", RKIntegerToCommaStyleString( (long)moduleResrc->p716xGlobalParams.brdClkFreq ) );
-    
-    moduleResrc->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_DISABLE;
+    moduleResrc->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     moduleResrc->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
+
+//    moduleResrc->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_DISABLE;
+//    moduleResrc->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_EXT_CLK;
     
-   // moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_DAC;        // select DAC Clock as source for FPGA Clock B
+//    moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_DAC;        // select DAC Clock as source for FPGA Clock B
     moduleResrc->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
     moduleResrc->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;          // use on-board gate register
 
@@ -316,13 +325,21 @@ int main( int argc, char **argv )
     moduleResrc->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
     moduleResrc->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
 
-    status = P716xCdcCalcDividers( &moduleResrc->p716xRegs, &moduleResrc->p716xGlobalParams.cdcParams, moduleResrc->p716xGlobalParams.brdClkFreq, TRXD_REF_CLK_FREQ );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
-        return exitHandler( &exitHdlResrc );
-    }
+//    status = P716xCdcCalcDividers( &moduleResrc->p716xRegs, &moduleResrc->p716xGlobalParams.cdcParams, moduleResrc->p716xGlobalParams.brdClkFreq, TRXD_REF_CLK_FREQ );
+//    if ( status != PTK716X_STATUS_OK )
+//    {
+//        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
+//        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
+//        return exitHandler( &exitHdlResrc );
+//    }
+    
+//    status = P716xCdcCalcDividers( &moduleResrc->p716xRegs, &moduleResrc->p716xGlobalParams.cdcParams, moduleResrc->p716xGlobalParams.clockBFreq, TRXD_REF_CLK_FREQ );
+//    if ( status != PTK716X_STATUS_OK )
+//    {
+//        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
+//        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
+//        return exitHandler( &exitHdlResrc );
+//    }
 
 
 //    unsigned int divDAC = P716xCdcDetermineClockDivider( &moduleResrc->p716xRegs, TRXD_DAC_CLK_FREQ, moduleResrc->p716xGlobalParams.brdClkFreq, 0 );
@@ -332,67 +349,68 @@ int main( int argc, char **argv )
     RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)\n",
           moduleResrc->p716xBrdResrc.numDAC, moduleResrc->p716xBrdResrc.numDDC, moduleResrc->p716xBrdResrc.DDCDecMin );
     
-
+    RKLog( "Ext. Ref @ %s Hz\n",
+          RKIntegerToCommaStyleString(moduleResrc->p716xGlobalParams.extRefClkFreq));
+    
+    RKLog( "Board @ %s Hz   Clock A @ %s Hz   Clock B @ %s Hz\n",
+          RKIntegerToCommaStyleString(moduleResrc->p716xGlobalParams.brdClkFreq),
+          RKIntegerToCommaStyleString(moduleResrc->p716xGlobalParams.clockAFreq),
+          RKIntegerToCommaStyleString(moduleResrc->p716xGlobalParams.clockBFreq));
 
     // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
     
-    // DAC data control register
-    moduleResrc->p716xDacParams.dataSource = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
+    // DAC frequency to the maximum for maximum fidelity
+    moduleResrc->p716xBrdResrc.dacDefaultFreq  = TRXD_DAC_CLK_FREQ;                            // Maximum DAC clock 800 MHz
 
-    // DAC rate divider register
+    // DAC data control register
+    moduleResrc->p716xDacParams.dataSource     = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
     moduleResrc->p716xDacParams.rateDivide     = 1;
     
     // DAC Gate / Trigger control register
     moduleResrc->p716xDacParams.triggerMode    = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE;
     moduleResrc->p716xDacParams.gateTrigEnable = P716x_DAC_GATE_TRIG_CTRL_GATE_TRIG_ENABLE;
-    
-    // DAC frequency to the maximum for maximum fidelity
-    moduleResrc->p716xBrdResrc.dacDefaultFreq  = TRXD_DAC_CLK_FREQ;                       // Maximum DAC clock 800 MHz
 
     // set DAC5688 parameters
     moduleResrc->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
-    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_1X;        // Interpolation factor
+    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_1X;             // Interpolation factor
     moduleResrc->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    moduleResrc->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;        // Disable DAC5688's internal clock
-    moduleResrc->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;       // Disable DAC5688's internal clock
+    moduleResrc->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable DAC5688's internal clock
+    moduleResrc->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable DAC5688's internal clock
     moduleResrc->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
-    moduleResrc->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;           // Enable the DUC mixing
-    moduleResrc->dac5688Params.ncoFrequency    = 10.0f * 1.0e6f;                         // Set NCO Frequency to our IF (Hz)
+    moduleResrc->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                // Enable the DUC mixing
+    moduleResrc->dac5688Params.ncoFrequency    = 10.0f * 1.0e6f;                              // Set NCO Frequency to our IF (Hz)
     moduleResrc->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;          // Software sync for all functions
-    moduleResrc->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;           // Not using PLL
+    moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;               // Software sync for all functions
+    moduleResrc->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Not using PLL
     moduleResrc->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
-    for ( i = 0; i < 3; i++ ) {
-        moduleResrc->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
-        moduleResrc->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
-        moduleResrc->p716xAdcParams[ i ].rateDivide          = 1;
-        moduleResrc->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;          // set channel data select to the DDC
-        moduleResrc->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;      // set channel data select to the DDC
-
-        moduleResrc->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
-        moduleResrc->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
-        moduleResrc->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
-        moduleResrc->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        moduleResrc->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
-        
-        moduleResrc->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
-
-        status = PTKHLL_VerifyRamPath( 0, &moduleResrc->p716xRegs, &moduleResrc->p716xAdcParams[ i ] );
-        if ( status == 0 )
-        {
-            RKLog( "INFO : No onboard RAM available for channel %d.\n", i );
-        }
-    }
+//    for ( i = 0; i < 3; i++ ) {
+//        moduleResrc->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
+//        moduleResrc->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
+//        moduleResrc->p716xAdcParams[ i ].rateDivide          = 1;
+//        moduleResrc->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;          // set channel data select to the DDC
+//        moduleResrc->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;      // set channel data select to the DDC
+//
+//        moduleResrc->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
+//        moduleResrc->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
+//        moduleResrc->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
+//        moduleResrc->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
+//        moduleResrc->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
+//        
+//        moduleResrc->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+//
+//        status = PTKHLL_VerifyRamPath( 0, &moduleResrc->p716xRegs, &moduleResrc->p716xAdcParams[ i ] );
+//        if ( status == 0 )
+//        {
+//            RKLog( "INFO : No onboard RAM available for channel %d.\n", i );
+//        }
+//    }
     
-
-    
-    RKLog("dmaBuf.usrBuf @ %p\n", moduleResrc->txDmaBuf.usrBuf);
     
     
     loadWaveform( moduleResrc );
@@ -501,12 +519,12 @@ int main( int argc, char **argv )
     
     
 
-    pthread_t tid;
-
-    int ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )moduleResrc );
-    if ( ret ) {
-        RKLog( "Error setting up sync bus monitor.\n" );
-    }
+//    pthread_t tid;
+//
+//    int ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )moduleResrc );
+//    if ( ret ) {
+//        RKLog( "Error setting up sync bus monitor.\n" );
+//    }
     
     
     
@@ -539,8 +557,6 @@ int main( int argc, char **argv )
     
     // Turn gate off after the desired LOOP_COUNT is reached
     P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-
-    exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_ERROR;
 
     // done
     return (exitHandler(&(exitHdlResrc)));
