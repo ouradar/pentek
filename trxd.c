@@ -289,7 +289,7 @@ int main( int argc, char **argv )
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Open a DMA channel for input[ i ]
-        unsigned int dmaChannel = 1 + i;       // 1 was used for TX
+        unsigned int dmaChannel = 4 + i;       // 0 - 3 are reserved for TX
         status = PTK716X_DMAOpen( MOD->hDev, dmaChannel, &MOD->rxDmaHandle[ i ] );
         if ( status != PTK716X_STATUS_OK )
         {
@@ -535,8 +535,8 @@ int main( int argc, char **argv )
 
     RKLog( "DDC synchronized.\n" );
     
-    
-    P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  trigLlistDef;
+
+    P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
     P716x_ADC_DMA_LLIST_DESCRIPTOR        dmaDescriptor[ NUM_DMA_BUFS ];
 
     // Setting up the channel triggering
@@ -547,13 +547,13 @@ int main( int argc, char **argv )
         P716xSetAdcGateTrigCtrlTriggerMode(       MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
         
-        trigLlistDef.delay = 4;
-        trigLlistDef.repeat = 0;
-        trigLlistDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
-        trigLlistDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
+        rxLListDef.delay = 4;
+        rxLListDef.repeat = 0;
+        rxLListDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
+        rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
  
         // Apply the link list definition, set the link list start index to 0
-        P716xInitAdcTrigCtrlLListLink( &trigLlistDef, &MOD->p716xRegs, i, 0 );
+        P716xInitAdcTrigCtrlLListLink( &rxLListDef, &MOD->p716xRegs, i, 0 );
         P716xSetAdcTrigLinkedListStart( MOD->p716xRegs.adcRegs[ i ].trigCtrlLListStart, 0 );
 
         // Return the trigger clear bit to 0, release trigger linked list state machine from reset
@@ -651,7 +651,13 @@ int main( int argc, char **argv )
     }
  
 
-    
+ 
+    // Setup link list for transmit
+    P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
+    txLListDef.delay     = 1;
+    txLListDef.length    = MOD->txBufSize - 1;
+    txLListDef.repeat    = 1;
+    txLListDef.ramOffset = 0;
     
     
 
