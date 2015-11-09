@@ -860,6 +860,7 @@ static void displayEEPromValues (MODULE_RESRC *moduleResrc)
  2. End of Link interrupts are enabled when this routine is
  executed.
  ************************************************************************/
+/*
 static void dmaIntHandler(PVOID               hDev,
                           LONG                intSource,
                           PVOID               pData,
@@ -867,13 +868,13 @@ static void dmaIntHandler(PVOID               hDev,
 {
     EXIT_HANDLE_RESRC *ehResrc = (EXIT_HANDLE_RESRC *)pData;
     
-    /* Confirm interrupt */
+    // Confirm interrupt
     if ((pIntResult->intFlag & P716x_DAC_INTR_LINK_END) ==
         P716x_DAC_INTR_LINK_END )
     {
         PTKIFC_SemaphorePost(ehResrc->ifcArgs, *(ehResrc->channelPtr));
     }
 }
-
+*/
 
 #endif /* devinfo */

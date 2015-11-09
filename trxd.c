@@ -1,21 +1,20 @@
 #include "trxd.h"
 
-static int exitHandler( EXIT_HANDLE_RESRC *ehResrc )
+static int  exitHandler( MODULE_RESRC *moduleResrc )
 {
-    /* check if library was initialized */
-    if ( *ehResrc->libStatPtr == PTK716X_STATUS_OK )
-    {
-        /* close any open devices */
-        PTKHLL_DeviceClose( ehResrc->modResrc );
-        
-        /* library was initialized, uninit now */
-        PTK716X_LibUninit();
-        
-        /* Release all OS-dependent resources */
-        PTKIFC_UnInit( ( ehResrc->ifcArgs ) );
-    }
+    // Abort DMA
+    P716xDacDmaAbort( &moduleResrc->p716xRegs, ( unsigned int )moduleResrc->dacChan );
     
-    return( ( ehResrc->exitCode ) );
+    // Close any open devices
+    PTKHLL_DeviceClose( moduleResrc );
+    
+    // Library was initialized, uninit now
+    PTK716X_LibUninit();
+    
+    // Release all OS-dependent resources
+    PTKIFC_UnInit( ( moduleResrc->ifcArgs ) );
+    
+    return( ( moduleResrc->exitCode ) );
 }
 
 /**************************************************************************/
@@ -126,17 +125,17 @@ int loadWaveform( MODULE_RESRC *moduleResrc )
         t = ( float )ii * 0.0001f;
         // channel 1
         m = ( float )( ii        ) * chirpRate;
-        *sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
-        //*sample++ = ( int16_t )10000.0f;
+        //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
+        *sample++ = ( int16_t )10000.0f;
         
         // channel 2
         
         m = ( float )( 2 * pwn - ii ) * chirpRate;
-        *sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t - phi ) );
+        //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t - phi ) );
         
         //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
         
-        //*sample++ = ( int16_t )0.0f;
+        *sample++ = ( int16_t )10000.0f;
     }
     
     RKLog( "Expected pulsewidth = %.2f us\n", ( float )ii * 0.5e6f / moduleResrc->p716xGlobalParams.brdClkFreq );
@@ -153,6 +152,28 @@ int loadWaveform( MODULE_RESRC *moduleResrc )
     return 0;
 }
 
+void ducDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult )
+{
+//    P716x_DAC_REG_ADDR *dacRegs = ( P716x_DAC_REG_ADDR * )userData;
+    
+    MODULE_RESRC *moduleResrc = ( MODULE_RESRC *)userData;
+    
+    P716x_DAC_REG_ADDR *dacRegs = &moduleResrc->p716xRegs.dacRegs[ 0 ];
+    
+    // Confirm this is a DUC DMA interrupt
+    if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
+    {
+        if ( --loopCount <= 0 )
+        {
+            P716xMaskDacInterrupt( dacRegs->interruptEnable, P716x_DAC_INTR_LINK_END );
+            
+            // Post semaphore for main program
+            PTKIFC_SemaphorePost( moduleResrc->ifcArgs, moduleResrc->dacChan );
+        }
+    }
+}
+
+
 /**************************************************************************/
 
 int main( int argc, char **argv )
@@ -168,11 +189,12 @@ int main( int argc, char **argv )
     P716x_DAC_DMA_LLIST_DESCRIPTOR       dacDmaDescriptor;
 
     DWORD                libStat          = PTK716X_STATUS_UNDEFINED;
-    DWORD                intrStat         = PTK716X_STATUS_OK;
-    DWORD                bufStat          = PTK716X_STATUS_OK;
     DWORD                status           = PTK716X_STATUS_OK;
 
     int                  ret;
+
+    
+    loopCount = 1000;
 
     // Set all buffers to NULL
 //    dmaTxBuffer.usrBuf = NULL;
@@ -192,8 +214,7 @@ int main( int argc, char **argv )
     libStat = PTK716X_LibInit();
     if ( libStat != PTK716X_STATUS_OK )
     {
-        //exitHdlResrc.exitCode = TRXD_EXIT_CODE_LIBRARY_ERROR;
-        //return exitHandler( &exitHdlResrc );
+        RKLog( "Error initializing the library." );
         return EXIT_FAILURE;
     }
     
@@ -205,27 +226,20 @@ int main( int argc, char **argv )
     {
         // no module found
         RKLog( "Could not find any transceiver modules.\n" );
-        //exitHdlResrc.exitCode = TRXD_EXIT_CODE_NO_MODULE_FOUND;
         return EXIT_FAILURE;
     }
     
+    // Copy over the library stat, ifc, etc.
+    moduleResrc->exitCode = TRXD_EXIT_CODE_NO_ERROR;
+    moduleResrc->ifcArgs = &ifcCurrent;
+    
     // other parameters that I added
     moduleResrc->active = TRUE;
+    moduleResrc->dacChan = 0;
+    moduleResrc->loopCount = 100000;
     moduleResrc->txBufSize = 400000;
     moduleResrc->rxBufSize = 400000;
     moduleResrc->ddcDecimation = moduleResrc->p716xBrdResrc.DDCDecMin;
-
-    // To be customized ...
-    EXIT_HANDLE_RESRC    exitHdlResrc =
-    {
-        TRXD_EXIT_CODE_NO_ERROR,
-        moduleResrc,                     // &moduleResrc
-        &libStat,
-        &intrStat,
-        &bufStat,
-        NULL,                            // &ifcArg
-        ( IFC_ARGS * )&ifcCurrent
-    };
 
     printf( "\n" );
     RKLog( "p716xRegs @ %p   p716xBrdResrc @ %p   moduleId = %lu",
@@ -244,9 +258,9 @@ int main( int argc, char **argv )
     status = PTK716X_DMAOpen( moduleResrc->hDev, dmaChannel, &moduleResrc->txDmaHandle );
     if ( status != PTK716X_STATUS_OK )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
+        moduleResrc->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
         RKLog( "Error opening DMA channel for TX\n" );
-        return exitHandler( &exitHdlResrc );
+        return exitHandler( moduleResrc );
     }
     
     // Allocate the DMA data buffer
@@ -254,9 +268,9 @@ int main( int argc, char **argv )
     
     if ( status != PTK716X_STATUS_OK )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
+        moduleResrc->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
         RKLog( "Error allocating transmit DMA buffer.\n" );
-        return exitHandler( &exitHdlResrc );
+        return exitHandler( moduleResrc );
     }
     
     for ( i = 0; i < 3; i++ )
@@ -266,34 +280,34 @@ int main( int argc, char **argv )
         status = PTK716X_DMAOpen( moduleResrc->hDev, dmaChannel, &moduleResrc->rxDmaHandle[ i ] );
         if ( status != PTK716X_STATUS_OK )
         {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
             RKLog( "Error opening DMA channel for RX %d\n", i );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
         
         status = PTK716X_DMAAllocMem( moduleResrc->rxDmaHandle[ i ], moduleResrc->rxBufSize, &moduleResrc->rxDmaBuf[ i ][ 0 ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
             RKLog( "Error allocating receive DMA buffer %d\n", i );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
         
         status = PTK716X_DMAAllocMem( moduleResrc->rxDmaHandle[ i ], moduleResrc->rxBufSize, &moduleResrc->rxDmaBuf[ i ][ 1 ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
             RKLog( "Error allocating receive DMA buffer %d\n", i );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
 
         // Metadata for input[ i ]
         status = PTK716X_DMAAllocMem( moduleResrc->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &moduleResrc->mdDmaBuf[ i ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION + i;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION + i;
             RKLog( "Error allocating metadata DMA buffer %d.\n", i );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
     }
     
@@ -327,16 +341,16 @@ int main( int argc, char **argv )
 //    if ( status != PTK716X_STATUS_OK )
 //    {
 //        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
-//        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
-//        return exitHandler( &exitHdlResrc );
+//        moduleResrc->exitCode = TRXD_EXIT_CODE_CDC_CALC;
+//        return exitHandler( moduleResrc );
 //    }
     
 //    status = P716xCdcCalcDividers( &moduleResrc->p716xRegs, &moduleResrc->p716xGlobalParams.cdcParams, moduleResrc->p716xGlobalParams.clockBFreq, TRXD_REF_CLK_FREQ );
 //    if ( status != PTK716X_STATUS_OK )
 //    {
 //        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
-//        exitHdlResrc.exitCode = TRXD_EXIT_CODE_CDC_CALC;
-//        return exitHandler( &exitHdlResrc );
+//        moduleResrc->exitCode = TRXD_EXIT_CODE_CDC_CALC;
+//        return exitHandler( moduleResrc );
 //    }
 
 
@@ -370,7 +384,7 @@ int main( int argc, char **argv )
     moduleResrc->p716xDacParams.rateDivide     = 1;
     
     // DAC Gate / Trigger control register
-    moduleResrc->p716xDacParams.triggerMode    = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE;
+    moduleResrc->p716xDacParams.triggerMode    = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG;
     moduleResrc->p716xDacParams.gateTrigEnable = P716x_DAC_GATE_TRIG_CTRL_GATE_TRIG_ENABLE;
 
     // set DAC5688 parameters
@@ -382,13 +396,11 @@ int main( int argc, char **argv )
     moduleResrc->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;
     moduleResrc->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     moduleResrc->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-//    moduleResrc->dac5688Params.serDacdata      = 0;
-    moduleResrc->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
+    moduleResrc->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;               // Software sync for all functions
     moduleResrc->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;               // Software sync for all functions
-    //moduleResrc->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;
     moduleResrc->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
     moduleResrc->dac5688Params.pllGain         = 0x10;
@@ -449,12 +461,12 @@ int main( int argc, char **argv )
     status = P716xInitDacRegs( &moduleResrc->p716xDacParams, &moduleResrc->p716xRegs, 0 );
     if ( status != PTK716X_STATUS_OK )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC;
-        return exitHandler( &exitHdlResrc );
+        moduleResrc->exitCode = TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC;
+        return exitHandler( moduleResrc );
     }
     
     // Apply the parameters
-    const int dacChan = 0;
+    const int dacChan = moduleResrc->dacChan;
     
     //DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_DAC_CLK_FREQ );
     DAC5688InitDac5688Regs( ( unsigned int * )( moduleResrc->p716xRegs.dacRegs[ dacChan ].serialAddr ), &moduleResrc->dac5688Params, TRXD_BRD_CLK_FREQ );
@@ -466,24 +478,24 @@ int main( int argc, char **argv )
         status = P716xInitAdcRegs( &moduleResrc->p716xAdcParams[ i ], &moduleResrc->p716xRegs, i );
         if ( status ) {
             RKLog( "Error applying ADC parameters for cahnnel %d.\n", i );
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_RX_PARAMS;
-            return exitHandler( &exitHdlResrc );
+            moduleResrc->exitCode = TRXD_EXIT_CODE_RX_PARAMS;
+            return exitHandler( moduleResrc );
         }
         P716xInitDdcRegs( &moduleResrc->p716xDdcParams[ i ], &moduleResrc->p716xDdcRegs, i, moduleResrc->p716xGlobalParams.brdClkFreq );
     
         status = PTKHLL_DdcLoadFilter( moduleResrc->moduleId, i, P716x_DDC_STAGE1, &moduleResrc->p716xDdcRegs, &moduleResrc->p716xDdcParams[ i ] );
         if ( status != PTK716X_STATUS_OK ) {
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
             RKLog( "Error setting stage 1 DDC filter.\n" );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
 
         if ( moduleResrc->p716xDdcParams[ i ].firStage2 == P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE ) {
             status = PTKHLL_DdcLoadFilter( moduleResrc->moduleId, i, P716x_DDC_STAGE2, &moduleResrc->p716xDdcRegs, &moduleResrc->p716xDdcParams[ i ] );
             if ( status != PTK716X_STATUS_OK ) {
-                exitHdlResrc.exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
+                moduleResrc->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
                 RKLog( "Error setting stage 2 DDC filter.\n" );
-                return exitHandler( &exitHdlResrc );
+                return exitHandler( moduleResrc );
             }
         }
     }
@@ -575,24 +587,49 @@ int main( int argc, char **argv )
     dacDmaDescriptor.mswAddress    = ( unsigned int )( ( ( unsigned long long )( moduleResrc->txDmaBuf.kernBuf ) ) >> 32 );
     
     // Program the DMA descriptor RAM
-    P716xInitDacDmaLListDescriptor(&dacDmaDescriptor, &moduleResrc->p716xRegs, dacChan, 0);
+    P716xInitDacDmaLListDescriptor( &dacDmaDescriptor, &moduleResrc->p716xRegs, dacChan, 0 );
     
-    // Connect and Enable Interrupt
-    intrStat = PTK716X_intEnable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_LINK_END, &exitHdlResrc, dmaIntHandler);
-    if ( intrStat != PTK716X_STATUS_OK )
+    unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
+
+    
+    if ( INTERRUPT_ENABLED )
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        return exitHandler( &exitHdlResrc );
+        // Connect and Enable Interrupt
+        //intrStat = PTK716X_intEnable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_LINK_END, &moduleResrc, dmaIntHandler );
+        status = PTK716X_intEnable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_LINK_END, moduleResrc, ducDmaIntHandler );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            moduleResrc->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+            return exitHandler( moduleResrc );
+        }
+        
+        RKLog( "Interrupt is enabled.\n" );
+        
+        // Create a DMA Complete semaphore for this DMA interrupt
+        if ( ( PTKIFC_SemaphoreCreate( &ifcCurrent, dacChan ) ) < 0 )
+        {
+            moduleResrc->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
+            RKLog( "Error allocating semaphore.\n" );
+            return exitHandler( moduleResrc );
+        }
     }
-    
-    RKLog( "Interrupt is enabled.\n" );
-    
-    // Create a DMA Complete semaphore for this DMA interrupt
-    if ( ( PTKIFC_SemaphoreCreate( &ifcCurrent, dacChan ) ) < 0 )
+    else
     {
-        exitHdlResrc.exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-        RKLog( "Error allocating semaphore.\n" );
-        return exitHandler(&exitHdlResrc);
+        // This is the interrupt flag we are looking for
+        intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
+        
+        RKLog( "Polling of flag 0x%x will be performed.\n", intrFlagPoll );
+        
+        // Before data is released, confirm that the flag is not set
+        status = P716xReadPcieInterruptFlag( moduleResrc->p716xRegs.pcieInterruptFlag, intrFlagPoll );
+        if ( status != 0 )
+        {
+            while ( TRUE )
+                BaseboardDelayuS( 10 );
+        }
+        
+        P716xSetDacInterruptEnable( moduleResrc->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END );
+
     }
 
     // Start the DAC DMA - the DMA engine is armed, wait for trigger
@@ -619,12 +656,14 @@ int main( int argc, char **argv )
     
 
     // fire the gate --------------------------------------------------------------------
-    
+
     P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-    
+
+    /*
+
     RKLog( "Gate is generated.\n" );
-    
-    int loopCount = 100;
+
+    int loopCount = 1000;
     while ( !( PTKIFC_Kbhit() ) && loopCount )
     {
         // When all the interrupts are handled, the semphore will be posted in the ISR
@@ -632,20 +671,116 @@ int main( int argc, char **argv )
         if ( status != PTK716X_STATUS_OK )
         {
             // semaphore timeout
-            exitHdlResrc.exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
+            moduleResrc->exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
             RKLog( "Timeout waiting for semaphore.\n" );
-            return exitHandler( &exitHdlResrc );
+            return exitHandler( moduleResrc );
         }
         else
         {
             loopCount--;
         }
     }
-    
+
     // Turn gate off after the desired LOOP_COUNT is reached
     P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
 
+     */
+
+    /*--------------------------------------------------------
+     
+    // Arm trigger
+    P716xSetDacGateTrigCtrlTrigClearState( moduleResrc->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_DEASSERT );
+    
+    
+    // Trigger
+    P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE);
+    
+    
+    // main loop
+    int loopCount = 1000;
+    while ( !( PTKIFC_Kbhit() ) && loopCount )
+    {
+        // Trigger off - get ready for setting the next trigger
+        P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+        
+        status = PTKIFC_SemaphoreWait( &ifcCurrent , dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            // semaphore wait timed out
+            moduleResrc->exitCode = 10;
+            return exitHandler( moduleResrc );
+        }
+        
+        loopCount--;
+        
+        // Trigger
+        P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE);
+    }
+    
+    // Mask the interrupt
+    P716xMaskDacInterrupt( moduleResrc->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_TRIG_CMPLT );
+    
+    // Turn gate off
+    P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+    */
+     
+
+    
+    if ( INTERRUPT_ENABLED )
+    {
+        // When all the interrupts are handled, the semphore will be posted in the ISR
+        status = PTKIFC_SemaphoreWait( &ifcCurrent, dacChan, IFC_WAIT_STATE_MILSEC( loopCount * 5000 ) );
+        
+        if ( status != PTK716X_STATUS_OK )
+        {
+            // if we finished due to timeout, return error code
+            moduleResrc->exitCode = 10;
+            return exitHandler( moduleResrc );
+        }
+        else
+        {
+            P716xDacDmaAbort( &moduleResrc->p716xRegs, dacChan );
+            
+            RKLog( "Semaphore is received\n" );
+            
+            // Turn gate off
+            P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+        }
+    }
+    else /* Polling */
+    {
+        while (loopCount--)
+        {
+            BaseboardDelayuS(10);
+            
+            // Flag should be set after data is released
+            do
+            {
+                status = P716xReadPcieInterruptFlag( moduleResrc->p716xRegs.pcieInterruptFlag, intrFlagPoll );
+            } while ( status != intrFlagPoll );
+            
+            // Mask the interrupt
+            P716xMaskDacInterrupt( moduleResrc->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END );
+            
+            // Clear upper level Flag
+            P716xClearPcieInterruptFlag( moduleResrc->p716xRegs.pcieInterruptFlag, intrFlagPoll );
+            
+            // Clear End of Link Flag
+            P716xClearDacInterruptFlag( moduleResrc->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_LINK_END );
+            
+            // Unmask the interrupt so the flags can be set again
+            P716xUnmaskDacInterrupt( moduleResrc->p716xRegs.dacRegs[dacChan].interruptEnable, P716x_DAC_INTR_LINK_END );
+            
+        }  // end while()
+        
+        P716xDacDmaAbort( &moduleResrc->p716xRegs, dacChan );
+        
+        // Turn gate off after the desired loop count is reached
+        P716xSetGateGenState( moduleResrc->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+    }
+    
+    
     // done
-    return (exitHandler(&(exitHdlResrc)));
+    return (exitHandler(&(moduleResrc)));
     
 }

@@ -20,13 +20,19 @@
 //#define TRXD_ADC_CLK_FREQ          200.0e6
 //#define TRXD_DAC_CLK_FREQ          800.0e6
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
-//#define TRXD_IF_FREQ                50.0e6
-#define TRXD_IF_FREQ                 4.0e6
+//#define TRXD_IF_FREQ               250.0e6
+#define TRXD_IF_FREQ                 50.0e6
+
+#define INTERRUPT_ENABLED            0
 
 /* PROGRAM_ID - this character string is used for output file names and
  * output messages.
  */
-char *PROGRAM_ID = "TRXD";
+char PROGRAM_ID[] = "TRXD";
+
+// Global variables, to be eliminated
+int loopCount;
+
 
 /* MODULE_RESOURCES - structure type defination; contains module ID, BAR
  * addresses, etc., as follows:
@@ -72,33 +78,13 @@ typedef struct MODULE_RESRC
     void                  *nextDev;
     
     int                    active;
-    int                    exitCode;
-} MODULE_RESRC;
+    int                    dacChan;
+    int                    loopCount;
 
-/* EXIT_HANDLE_RESRC - exit handler resource table, contains information
- * needed by the exit handler to clean up before exit.
- *     exitCode     - exit code
- *     hDevPtr      - device handle pointer
- *     modResrcBase - base address of the module resource tables
- *     libStatPtr   - library status pointer
- *     intrStatPtr  - interrupt status pointer
- *     bufStatPtr
- *     dmaHandlePtr - DMA handle pointer
- *     dmaDataBuf   - DMA buffer pointer
- *     p716xRegs    - register address table pointer
- *     channelPtr   - channel number pointer
- *     ifcArgs      - OS-dependent resource structure pointer
- */
-typedef struct EXIT_HANDLE_RESRC
-{
-    int                   exitCode;
-    MODULE_RESRC         *modResrc;
-    DWORD                *libStatPtr;
-    DWORD                *intrStatPtr;
-    DWORD                *bufStatPtr;
-    DWORD                *channelPtr;
-    IFC_ARGS             *ifcArgs;
-} EXIT_HANDLE_RESRC;
+    int                    exitCode;
+    
+    IFC_ARGS              *ifcArgs;
+} MODULE_RESRC;
 
 enum {
     TRXD_EXIT_CODE_NO_ERROR,
@@ -122,8 +108,9 @@ enum {
 };
 
 // function declarations
-static int  PTKHLL_DeviceInit (MODULE_RESRC *moduleResrc);
-static int  exitHandler (EXIT_HANDLE_RESRC *ehResrc);
+static int  PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
+//static int  exitHandler (EXIT_HANDLE_RESRC *ehResrc);
+static int  exitHandler( MODULE_RESRC *moduleResrc );
 
 // include Pentek High-Level Library routines
 #include "ptkhll.c"
