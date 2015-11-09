@@ -116,35 +116,37 @@ int loadWaveform( MODULE_RESRC *moduleResrc )
     *sample++ = 32767;  // t = 0 channel A
     *sample++ = 32767;  // t = 0 channel B
     
-    //const float phi = M_PI * (6398.0f * 0.0025f) * (2 * 0.0025f);
+    const int pwn = 3200;
+    const float phi = M_PI * ((pwn - 2) * 0.0001f) * (2 * 0.001f);
     
     // emulate < 100% duty cycle
-    for ( ii = 2; ii < 3200; ii += 2 )
+    const float chirpRate = 0.001f;
+    for ( ii = 2; ii < pwn; ii += 2 )
     {
-        t = ( float )ii * 0.005f;
+        t = ( float )ii * 0.0001f;
         // channel 1
-        //m = ( float )( ii        ) * 0.0025f;
-        //*sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t ) );
-        *sample++ = ( int16_t )10000.0f;
+        m = ( float )( ii        ) * chirpRate;
+        *sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
+        //*sample++ = ( int16_t )10000.0f;
         
         // channel 2
         
-        //m = ( float )( 6400 - ii ) * 0.0025f;
-        //*sample++ = ( int16_t )( 10000.0f * sinf( M_PI * m * t - phi ) );
+        m = ( float )( 2 * pwn - ii ) * chirpRate;
+        *sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t - phi ) );
         
         //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
         
-        *sample++ = ( int16_t )10000.0f;
+        //*sample++ = ( int16_t )0.0f;
     }
     
-    RKLog( "Expected pulsewidth = %.2f us\n", ( float )( ii / 2 ) / moduleResrc->p716xGlobalParams.brdClkFreq * 1.0e6f );
+    RKLog( "Expected pulsewidth = %.2f us\n", ( float )ii * 0.5e6f / moduleResrc->p716xGlobalParams.brdClkFreq );
     
     for ( ; ii < moduleResrc->txBufSize; ii++ )
     {
         *sample++ = 0;
     }
     
-    RKLog( "Total buffer width = %.2f us\n", ( float )( ii / 2 ) / moduleResrc->p716xGlobalParams.brdClkFreq * 1.0e6f );
+    RKLog( "Total buffer width = %.2f ms\n", ( float )moduleResrc->txBufSize * 0.5e3f / moduleResrc->p716xGlobalParams.brdClkFreq );
 
     
     
@@ -170,7 +172,7 @@ int main( int argc, char **argv )
     DWORD                bufStat          = PTK716X_STATUS_OK;
     DWORD                status           = PTK716X_STATUS_OK;
 
-    unsigned int         ret;
+    int                  ret;
 
     // Set all buffers to NULL
 //    dmaTxBuffer.usrBuf = NULL;
@@ -208,9 +210,9 @@ int main( int argc, char **argv )
     }
     
     // other parameters that I added
-    moduleResrc->active = 1;
-    moduleResrc->txBufSize = 10000;
-    moduleResrc->rxBufSize = 10000;
+    moduleResrc->active = TRUE;
+    moduleResrc->txBufSize = 400000;
+    moduleResrc->rxBufSize = 400000;
     moduleResrc->ddcDecimation = moduleResrc->p716xBrdResrc.DDCDecMin;
 
     // To be customized ...
@@ -373,24 +375,26 @@ int main( int argc, char **argv )
 
     // set DAC5688 parameters
     moduleResrc->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
-    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;             // Interpolation factor
+    moduleResrc->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation factor, 200 Mbps x 4 --> 800 Msps DAC output
     moduleResrc->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
     moduleResrc->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
     moduleResrc->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            //
     moduleResrc->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;
     moduleResrc->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     moduleResrc->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
+//    moduleResrc->dac5688Params.serDacdata      = 0;
     moduleResrc->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
     moduleResrc->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;               // Software sync for all functions
-    moduleResrc->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Not using PLL
-    moduleResrc->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    //moduleResrc->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     moduleResrc->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;
     moduleResrc->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
     moduleResrc->dac5688Params.pllGain         = 0x10;
     moduleResrc->dac5688Params.pllRange        = 0x01;
+    moduleResrc->dac5688Params.dacACoarseGain  = 0xF0L;
+    moduleResrc->dac5688Params.dacBCoarseGain  = 0xF0L;
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
@@ -504,10 +508,19 @@ int main( int argc, char **argv )
 
     
     
-    RKLog( "DAC PLL M = %s\n",
+    RKLog( "DAC PLL M = %s  N = %s\n",
           moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_1 ? "1" :
           ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_2 ? "2" :
-           ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" : "8 or higher" ) ) );
+           ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" :
+            ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_8 ? "8" :
+             ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_16 ? "16" :
+              ( moduleResrc->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_32 ? "32" : "Invalid" ) ) ) ) ),
+          moduleResrc->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_1 ? "1" :
+          ( moduleResrc->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_2 ? "2" :
+           ( moduleResrc->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_4 ? "4" :
+            ( moduleResrc->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_8 ? "8" : "Invalid" ) ) )
+          );
+
     
 
     // flush the CPU caches (see documentation of WDC_DMASyncCpu())
@@ -593,12 +606,12 @@ int main( int argc, char **argv )
     
     
 
-//    pthread_t tid;
-//
-//    int ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )moduleResrc );
-//    if ( ret ) {
-//        RKLog( "Error setting up sync bus monitor.\n" );
-//    }
+    pthread_t tid;
+
+    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )moduleResrc );
+    if ( ret ) {
+        RKLog( "Error setting up sync bus monitor.\n" );
+    }
     
     
     
