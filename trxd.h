@@ -21,7 +21,7 @@
 //#define TRXD_DAC_CLK_FREQ          800.0e6
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
 //#define TRXD_IF_FREQ               250.0e6
-#define TRXD_IF_FREQ                 150.0e6
+#define TRXD_IF_FREQ                 100.0e6
 
 #define INTERRUPT_ENABLED            1
 #define NUM_RX                       3

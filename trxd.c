@@ -5,7 +5,9 @@ static int  exitHandler( MODULE_RESRC *moduleResrc )
     // Abort DMA
     P716xDacDmaAbort( &moduleResrc->p716xRegs, ( unsigned int )moduleResrc->dacChan );
     
-    // Dealloc the DMA
+    // Close and Dealloc the DMA
+//    PTK716X_DMAFreeMem()
+    //    PTK716X_DMAClose()
     
     // Close any open devices
     PTKHLL_DeviceClose( moduleResrc );
@@ -417,7 +419,7 @@ int main( int argc, char **argv )
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
-    for ( i = 0; i < 3; i++ )
+    for ( i = 0; i < NUM_RX; i++ )
     {
         MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
         MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
@@ -466,7 +468,9 @@ int main( int argc, char **argv )
     // Apply the global parameters: CDC, SBUS, ADC, DDC, DAC, etc.
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
-    // Make the default DAC parameters
+    
+    
+    // Apply the DAC parameters
     status = P716xInitDacRegs( &MOD->p716xDacParams, &MOD->p716xRegs, P716x_DAC1 );
     if ( status != PTK716X_STATUS_OK )
     {
@@ -474,9 +478,10 @@ int main( int argc, char **argv )
         return exitHandler( MOD );
     }
     
-    // Apply the DAC parameters
+    // Apply the DAC5688 parameters
     DAC5688InitDac5688Regs( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ), &MOD->dac5688Params, TRXD_BRD_CLK_FREQ );
 
+    
     // Sync
     DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
     
@@ -800,6 +805,8 @@ int main( int argc, char **argv )
 
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
+    //P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+    
     /*
 
     RKLog( "Gate is generated.\n" );
