@@ -21,7 +21,7 @@
 //#define TRXD_DAC_CLK_FREQ          800.0e6
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
 //#define TRXD_IF_FREQ               250.0e6
-#define TRXD_IF_FREQ                 50.0e6
+#define TRXD_IF_FREQ                 60.0e6
 
 #define INTERRUPT_ENABLED            0
 
@@ -29,9 +29,6 @@
  * output messages.
  */
 char PROGRAM_ID[] = "TRXD";
-
-// Global variables, to be eliminated
-int loopCount;
 
 
 /* MODULE_RESOURCES - structure type defination; contains module ID, BAR
