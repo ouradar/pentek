@@ -24,6 +24,8 @@
 #define TRXD_IF_FREQ                 150.0e6
 
 #define INTERRUPT_ENABLED            1
+#define NUM_RX                       3
+#define NUM_DMA_BUFS                 4
 
 /* PROGRAM_ID - this character string is used for output file names and
  * output messages.
@@ -62,14 +64,14 @@ typedef struct MODULE_RESRC
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
     PTK716X_DMA_BUFFER     txDmaBuf;
-    DWORD                  txBufSize;
+    unsigned int           txBufSize;
 
-    P716x_ADC_CHAN_PARAMS  p716xAdcParams[ 3 ];
-    P716x_DDC_CHAN_PARAMS  p716xDdcParams[ 3 ];
-    PTK716X_DMA_HANDLE    *rxDmaHandle[ 3 ];
-    PTK716X_DMA_BUFFER     rxDmaBuf[ 3 ][ 2 ];
-    PTK716X_DMA_BUFFER     mdDmaBuf[ 3 ];
-    DWORD                  rxBufSize;
+    P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
+    P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
+    PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ];
+    unsigned int           rxBufSize;
     unsigned int           ddcDecimation;
 
     void                  *nextDev;
