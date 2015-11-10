@@ -171,6 +171,8 @@ void ducDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
     
     P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ M->dacChan ];
     
+    printf( "ducDmaIntHandler\n" );
+    
     // Confirm this is a DUC DMA interrupt
     if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
     {
@@ -396,7 +398,7 @@ int main( int argc, char **argv )
 
     // set DAC5688 parameters
     MOD->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
-    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation factor, 200 Mbps x 4 --> 800 Msps DAC output
+    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;             // Interpolation factor, 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
@@ -409,10 +411,10 @@ int main( int argc, char **argv )
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Disable the PLL
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
-    MOD->dac5688Params.pllGain         = 0x10;
+    MOD->dac5688Params.pllGain         = 0x01;
     MOD->dac5688Params.pllRange        = 0x01;
     MOD->dac5688Params.dacACoarseGain  = 0xF0L;
     MOD->dac5688Params.dacBCoarseGain  = 0xF0L;
@@ -750,17 +752,17 @@ int main( int argc, char **argv )
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-            RKLog( "TX interrupt enabling error" );
+            RKLog( "DAC interrupt enabling error" );
             return exitHandler( MOD );
         }
         
-        RKLog( "Interrupt is enabled.\n" );
+        RKLog( "DAC interrupt enabled." );
         
         // Create a DMA Complete semaphore for this DMA interrupt
         if ( ( PTKIFC_SemaphoreCreate( &ifcArgs, dacChan ) ) < 0 )
         {
             MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-            RKLog( "Error creating semaphore for DAC.\n" );
+            RKLog( "Error creating semaphore for DAC." );
             return exitHandler( MOD );
         }
     }
@@ -769,13 +771,13 @@ int main( int argc, char **argv )
         // This is the interrupt flag we are looking for
         intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
         
-        RKLog( "Polling of flag 0x%x will be performed.\n", intrFlagPoll );
+        RKLog( "Polling of flag 0x%x will be performed.", intrFlagPoll );
         
         // Before data is released, confirm that the flag is not set
         status = P716xReadPcieInterruptFlag( MOD->p716xRegs.pcieInterruptFlag, intrFlagPoll );
         if ( status != 0 )
         {
-            RKLog( "Going into an infinite loop?\n ");
+            RKLog( "Going into an infinite loop?");
             while ( TRUE )
                 BaseboardDelayuS( 10 );
         }
@@ -881,7 +883,7 @@ int main( int argc, char **argv )
     if ( INTERRUPT_ENABLED )
     {
         // When all the interrupts are handled, the semphore will be posted in the ISR
-        status = PTKIFC_SemaphoreWait( &ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
+        status = PTKIFC_SemaphoreWait( &ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 25000 ) );
         
         if ( status != PTK716X_STATUS_OK )
         {
