@@ -68,6 +68,7 @@ static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     
     // load DAC5688 parameter tables with default values;
     DAC5688SetParamsDefaults( &moduleResrc->dac5688Params );
+
     
     // Set all buffers to NULL
     moduleResrc->txDmaBuf.usrBuf = NULL;
@@ -334,6 +335,7 @@ int main( int argc, char **argv )
         return exitHandler( MOD );
     }
 
+    MOD->p716xGlobalParams.extRefClkFreq               = TRXD_REF_CLK_FREQ;
     MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockBFreq                  = TRXD_DAC_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
@@ -367,7 +369,7 @@ int main( int argc, char **argv )
 //    unsigned int divDAC = P716xCdcDetermineClockDivider( &MOD->p716xRegs, 800.0e6, MOD->p716xGlobalParams.brdClkFreq, 0 );
 //    unsigned int divDDC = P716xCdcDetermineClockDivider( &MOD->p716xRegs, 200.0e6, MOD->p716xGlobalParams.brdClkFreq, 0 );
 //    RKLog( "divDAC = %lu   divDDC = %lu\n", divDAC, divDDC );
-    
+
     RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)\n",
           MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     
@@ -417,7 +419,7 @@ int main( int argc, char **argv )
 //    MOD->dac5688Params.pllRange        = 0x0B;
     MOD->dac5688Params.dacACoarseGain  = 0xF0L;
     MOD->dac5688Params.dacBCoarseGain  = 0xF0L;
-    
+
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
     for ( i = 0; i < NUM_RX; i++ )
@@ -470,7 +472,7 @@ int main( int argc, char **argv )
     
 
     // -------------------------------------------------- init --------------------------------------------------
-
+    
     // Apply the global parameters: CDC, SBUS, ADC, DDC, DAC, etc.
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
