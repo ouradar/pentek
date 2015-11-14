@@ -399,7 +399,7 @@ int main( int argc, char **argv )
 
     // set DAC5688 parameters
     MOD->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
-    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;             // Interpolation factor, 200 Mbps x 2 --> 400 Msps DAC output
+    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;            // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
@@ -412,19 +412,22 @@ int main( int argc, char **argv )
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
-    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                // Disable the PLL
+    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
+    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_32;             // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_8;
-    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllGain         = 0x03;                                       // 800-MHz DAC setup
     MOD->dac5688Params.pllRange        = 0x09;                                       // 800-MHz DAC setup
+//    MOD->dac5688Params.pllLpfReset     = DAC5688_CONFIG30_PLL_LPF_RESET_SET;
 
-    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation factor, 200 Mbps x 4 --> 800 Msps DAC output
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;            // M / N = 2 --> 400 Msps output
-    MOD->dac5688Params.pllGain         = 0x01;                                       // 400-MHz DAC setup
-    MOD->dac5688Params.pllRange        = 0x02;                                       // 400-MHz DAC setup
+    if ( TRXD_DAC_CLK_FREQ == 400.0e6 ) {
+        MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;             // Interpolation: 200 Mbps x 2 --> 400 Msps DAC output
+        MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;            // M / N = 2 --> 400 Msps output
+        MOD->dac5688Params.pllGain         = 0x01;                                       // 400-MHz DAC setup
+        MOD->dac5688Params.pllRange        = 0x02;                                       // 400-MHz DAC setup
+    }
 
-    RKLog( "DAC5688 coarseGain = A 0x%x   B 0x%x", MOD->dac5688Params.dacACoarseGain, MOD->dac5688Params.dacBCoarseGain );
+    RKLog( "DAC5688 Coarse gain = A:0x%02X   B:0x%02X", MOD->dac5688Params.dacACoarseGain, MOD->dac5688Params.dacBCoarseGain );
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
