@@ -327,13 +327,13 @@ int main( int argc, char **argv )
 
     // -------------------------------------------------- timing --------------------------------------------------
     
-    status = P716xCdcCalcDividers( &MOD->p716xRegs, &MOD->p716xGlobalParams.cdcParams, MOD->p716xGlobalParams.brdClkFreq, TRXD_REF_CLK_FREQ );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
-        MOD->exitCode = TRXD_EXIT_CODE_CDC_CALC;
-        return exitHandler( MOD );
-    }
+//    status = P716xCdcCalcDividers( &MOD->p716xRegs, &MOD->p716xGlobalParams.cdcParams, MOD->p716xGlobalParams.brdClkFreq, TRXD_REF_CLK_FREQ );
+//    if ( status != PTK716X_STATUS_OK )
+//    {
+//        RKLog( "Error deriving CDC parameters.  status = %d\n", status );
+//        MOD->exitCode = TRXD_EXIT_CODE_CDC_CALC;
+//        return exitHandler( MOD );
+//    }
 
     MOD->p716xGlobalParams.extRefClkFreq               = TRXD_REF_CLK_FREQ;
     MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
@@ -345,7 +345,7 @@ int main( int argc, char **argv )
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
     //MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_EXT_CLK;        // use external 10-MHz clock as reference
 
-    MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
+    MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     //MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_ADC1;
     MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
     MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
@@ -392,7 +392,7 @@ int main( int argc, char **argv )
     // DAC data control register
     MOD->p716xDacParams.dataSource     = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
     MOD->p716xDacParams.rateDivide     = 1;
-    
+
     // DAC Gate / Trigger control register
     MOD->p716xDacParams.triggerMode    = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG;
     MOD->p716xDacParams.gateTrigEnable = P716x_DAC_GATE_TRIG_CTRL_GATE_TRIG_ENABLE;
@@ -400,9 +400,9 @@ int main( int argc, char **argv )
     // set DAC5688 parameters
     MOD->dac5688Params.inselMode       = DAC5688_CONFIG1_INSELMODE_NORMAL;
     MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation factor, 200 Mbps x 4 --> 800 Msps DAC output
-//    MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-//    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
-//    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
+    MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
+    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
+    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
@@ -411,9 +411,9 @@ int main( int argc, char **argv )
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
-    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Disable the PLL
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
+    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_DISABLE;                // Disable the PLL
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
 //    MOD->dac5688Params.pllGain         = 0x11;
 //    MOD->dac5688Params.pllRange        = 0x0B;

@@ -25,19 +25,21 @@ void *boardBusMonitor( void *input )
         status = P716xGetClkCtrlStatCdcStatus( moduleResrc->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
         if ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED )
         {
-            RKLog( "Ref clock not detected.\n" );
+            RKLog( "Ref clock not detected." );
         }
         
         status = P716xGetDacInterruptStatus( moduleResrc->p716xRegs.dacRegs[ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
         {
-            RKLog( "DAC clock not detected.\n" );
+            RKLog( "DAC clock not detected." );
         }
         
-        status = P716xCdcGetCtrlStatCdcLock( moduleResrc->p716xRegs.CDCControlStatus );
-        if ( status != P716x_CDC_CTRL_STAT_CDC_LOCK_LOCKED )
-        {
-            RKLog( "CDC is not locked.\n" );
+        P716x_REG_READ( moduleResrc->p716xRegs.clockControlStatus, status );
+        if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 ) {
+            RKLog( "CDC Clock A not locked." );
+        }
+        if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) {
+            RKLog( "CDC Clock B not locked." );
         }
 
         sleep( 1 );
