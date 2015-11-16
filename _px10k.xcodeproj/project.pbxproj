@@ -132,13 +132,39 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_TESTABILITY = YES;
+				HEADER_SEARCH_PATHS = (
+					../ReadyFlow/71620/linux/4.1/include,
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+				);
 				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+					"-I",
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"-I",
+					../ReadyFlow/71620/linux/4.1/include,
+				);
 			};
 			name = Debug;
 		};
 		B5C62AA71B7E78FD0050ADD2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				HEADER_SEARCH_PATHS = (
+					../ReadyFlow/71620/linux/4.1/include,
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+				);
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+					"-I",
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"-I",
+					../ReadyFlow/71620/linux/4.1/include,
+				);
 			};
 			name = Release;
 		};
