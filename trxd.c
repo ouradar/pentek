@@ -379,11 +379,11 @@ int main( int argc, char **argv )
           RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ),
           RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
     
-    RKLog( "DAC Default @ %s Hz\n",
-          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.dacDefaultFreq ) );
-    
-    RKLog( "ADC Default @ %s Hz\n",
-          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.adcDefaultFreq ) );
+//    RKLog( "DAC Default @ %s Hz\n",
+//          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.dacDefaultFreq ) );
+//    
+//    RKLog( "ADC Default @ %s Hz\n",
+//          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.adcDefaultFreq ) );
 
     // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
     
@@ -406,7 +406,7 @@ int main( int argc, char **argv )
 //    MOD->dac5688Params.clkDivSyncSel   = DAC5688_CONFIG5_CLK_SYNC_DIV_SEL_SET;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_CLEAR;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-    MOD->dac5688Params.ncoPhase        = 0.0;
+    MOD->dac5688Params.ncoPhase        = M_PI_2;
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;               // Software sync for all functions
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
@@ -426,8 +426,12 @@ int main( int argc, char **argv )
         MOD->dac5688Params.pllGain         = 0x01;                                       // 400-MHz DAC setup
         MOD->dac5688Params.pllRange        = 0x02;                                       // 400-MHz DAC setup
     }
+    RKLog( "DAC at %s Sps", RKIntegerToCommaStyleString( ( long ) TRXD_DAC_CLK_FREQ ) );
 
+    unsigned int tmpVal;
+    DAC5688CalcDacNcoFreqValue(TRXD_IF_FREQ, TRXD_DAC_CLK_FREQ, &MOD->dac5688Params, &tmpVal);
     
+    RKLog( "tmpVal = %d", tmpVal );
 
     RKLog( "DAC5688 Coarse gain = A:0x%02X   B:0x%02X", MOD->dac5688Params.dacACoarseGain, MOD->dac5688Params.dacBCoarseGain );
     
