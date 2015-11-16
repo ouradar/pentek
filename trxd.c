@@ -414,10 +414,10 @@ int main( int argc, char **argv )
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;             // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;              // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
-    MOD->dac5688Params.pllGain         = 0x03;                                       // 800-MHz DAC setup
-    MOD->dac5688Params.pllRange        = 0x08;                                       // 800-MHz DAC setup
+    MOD->dac5688Params.pllGain         = 0x03;                                        // 800-MHz DAC setup
+    MOD->dac5688Params.pllRange        = 0x08;                                        // 800-MHz DAC setup
 //    MOD->dac5688Params.pllLpfReset     = DAC5688_CONFIG30_PLL_LPF_RESET_SET;
 
     if ( TRXD_DAC_CLK_FREQ == 400.0e6 ) {
@@ -831,7 +831,13 @@ int main( int argc, char **argv )
     
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
+    sleep( 1 );
     
+    FILE *fid = fopen( "dac5866-reg.txt", "w" );
+    DAC5688RegDump( ( unsigned int * )MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, fid );
+    fclose( fid );
+    
+
     if ( INTERRUPT_ENABLED )
     {
         while ( ! PTKIFC_Kbhit() )
