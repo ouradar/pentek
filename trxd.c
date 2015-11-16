@@ -368,16 +368,19 @@ int main( int argc, char **argv )
 //    unsigned int divDDC = P716xCdcDetermineClockDivider( &MOD->p716xRegs, 200.0e6, MOD->p716xGlobalParams.brdClkFreq, 0 );
 //    RKLog( "divDAC = %lu   divDDC = %lu\n", divDAC, divDDC );
 
-    RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)\n",
+    RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)",
           MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     
-    RKLog( "Ext. Ref @ %s Hz\n",
+    RKLog( "Ext. Ref @ %s Hz",
           RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
     
-    RKLog( "Board @ %s Hz   Clock A @ %s Hz   Clock B @ %s Hz\n",
-          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ),
-          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ),
-          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
+    RKLog( "Board @ %s Hz",
+          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
+    
+//    RKLog( "Board @ %s Hz   Clock A @ %s Hz   Clock B @ %s Hz\n",
+//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ),
+//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ),
+//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
     
 //    RKLog( "DAC Default @ %s Hz\n",
 //          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.dacDefaultFreq ) );
@@ -412,10 +415,13 @@ int main( int argc, char **argv )
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - s4567
+    MOD->dac5688Params.dacBCoarseGain  = 0x07;                                        // CONFIG27 - coarse_daca - s0123
+
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;              // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
-    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // 800-MHz DAC setup
-    MOD->dac5688Params.pllRange        = 0x08;                                        // 800-MHz DAC setup
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;              // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - s45
+    MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - s0123
 
     if ( TRXD_DAC_CLK_FREQ == 400.0e6 ) {
         MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;            // Interpolation: 200 Mbps x 2 --> 400 Msps DAC output
