@@ -402,11 +402,9 @@ int main( int argc, char **argv )
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
-//    MOD->dac5688Params.clkDivSyncEna   = DAC5688_CONFIG5_CLK_SYNC_DIV_ENABLE;
-//    MOD->dac5688Params.clkDivSyncSel   = DAC5688_CONFIG5_CLK_SYNC_DIV_SEL_SET;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_CLEAR;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-    MOD->dac5688Params.ncoPhase        = M_PI_2;
+    MOD->dac5688Params.ncoPhase        = 0.0;
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;               // Software sync for all functions
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
@@ -416,9 +414,8 @@ int main( int argc, char **argv )
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;              // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;
-    MOD->dac5688Params.pllGain         = 0x03;                                        // 800-MHz DAC setup
+    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // 800-MHz DAC setup
     MOD->dac5688Params.pllRange        = 0x08;                                        // 800-MHz DAC setup
-//    MOD->dac5688Params.pllLpfReset     = DAC5688_CONFIG30_PLL_LPF_RESET_SET;
 
     if ( TRXD_DAC_CLK_FREQ == 400.0e6 ) {
         MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;            // Interpolation: 200 Mbps x 2 --> 400 Msps DAC output
@@ -813,17 +810,6 @@ int main( int argc, char **argv )
 
 
     
-
-    
-    
-    
-
-    pthread_t tid;
-
-    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
-    if ( ret ) {
-        RKLog( "Error setting up sync bus monitor.\n" );
-    }
     
     
     
@@ -832,12 +818,29 @@ int main( int argc, char **argv )
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
     sleep( 1 );
+
+    
+    #ifdef DEBUG_HEAVY
     
     FILE *fid = fopen( "dac5866-reg.txt", "w" );
     DAC5688RegDump( ( unsigned int * )MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, fid );
     fclose( fid );
     
+    #endif
+    
+ 
+    // -------------------------------------------------- spin a thread for health monitoring --------------------------------------------------
+    
+    pthread_t tid;
+    
+    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
+    if ( ret ) {
+        RKLog( "Error setting up sync bus monitor.\n" );
+    }
 
+    
+    // --------------------------------------------------   --------------------------------------------------
+    
     if ( INTERRUPT_ENABLED )
     {
         while ( ! PTKIFC_Kbhit() )

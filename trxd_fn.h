@@ -42,6 +42,12 @@ void *boardBusMonitor( void *input )
             RKLog( "CDC Clock B not locked." );
         }
 
+        // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
+        unsigned char pllLock = DAC5688_REG_READ( ( unsigned int * )moduleResrc->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
+        if ( ! pllLock ) {
+            RKLog( "PLL on DAC5688 is not locked." );
+        }
+
         sleep( 1 );
     }
     
