@@ -14,8 +14,6 @@
 #include <716x.h>                      // 716x-family general header
 #include <716xddc.h>                   // DDC header file
 
-/* program defines ------------------------------------------------------ */
-
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_DAC_CLK_FREQ          800.0e6         // Maximum DAC5688 output 800 Msps
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
@@ -25,25 +23,11 @@
 #define NUM_RX                       3
 #define NUM_DMA_BUFS                 4
 
-//#define DAC5688_CONFIG30_PLL_GAIN_0          0x00
-
-/* PROGRAM_ID - this character string is used for output file names and
- * output messages.
- */
+// PROGRAM_ID - this character string is used for output file names and output messages.
 const char PROGRAM_ID[] = "TRXD";
 
 
-/* MODULE_RESOURCES - structure type defination; contains module ID, BAR
- * addresses, etc., as follows:
- *     moduleId      - actual module ID
- *     family        - either PTK_MOD_TYPE_COBALT or PTK_MOD_TYPE_ONYX
- *     hDev          - device handle
- *     BAR0Base      - BAR 0 base address
- *     BAR2Base      - BAR 2 base address
- *     BAR4Base      - BAR 4 base address
- *     p716xRegs     - pointer to the module address table
- *     p716xBrdResrc - pointer to the board resource table
- */
+// MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
 typedef struct MODULE_RESRC
 {
     DWORD                  moduleId;
@@ -57,8 +41,6 @@ typedef struct MODULE_RESRC
     P716x_DDC_REG_ADDR     p716xDdcRegs;
     P716x_BOARD_RESOURCE   p716xBrdResrc;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
-    
-//    P716x_CDC_PARAMS       p716xCdcParams;
     
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
