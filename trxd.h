@@ -76,6 +76,7 @@ typedef struct MODULE_RESRC
 
     void                  *nextDev;
     
+    int                    verb;
     int                    active;
     int                    dacChan;
     int                    loopCount;

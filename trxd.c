@@ -250,7 +250,8 @@ int main( int argc, char **argv )
     MOD->ifcArgs = &ifcArgs;
     
     // other parameters that I added
-    MOD->active = TRUE;
+    MOD->verb = 1;
+    MOD->active = 1;
     MOD->dacChan = 0;
     MOD->loopCount = 5000;
     MOD->txBufSize = 400000;
@@ -262,12 +263,24 @@ int main( int argc, char **argv )
     
     printf( "\n" );
     
-    RKLog( "p716xRegs @ %p   p716xBrdResrc @ %p   moduleId = %lu", &MOD->p716xRegs, &MOD->p716xBrdResrc, MOD->moduleId );
+    if ( MOD->verb > 1 )
+    {
+        RKLog( "p716xRegs @ %p   p716xBrdResrc @ %p   moduleId = %lu",
+              &MOD->p716xRegs, &MOD->p716xBrdResrc, MOD->moduleId );
+        
+        RKLog( "DAC Default @ %s Hz    ADC Default @ %s Hz",
+              RKIntegerToCommaStyleString( MOD->p716xBrdResrc.dacDefaultFreq ), RKIntegerToCommaStyleString( MOD->p716xBrdResrc.adcDefaultFreq ) );
+
+        RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)",
+              MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
+    }
     
     // ------------------------- alloc --------------------------
-    
-    RKLog( "Allocating DMA data buffers ...\n" );
-    
+
+    if ( MOD->verb )
+    {
+        RKLog( "Allocating DMA data buffers ...\n" );
+    }
     
     // Open a DMA channel for input
     unsigned int dmaChannel = 0;
@@ -322,8 +335,10 @@ int main( int argc, char **argv )
         }
     }
 
-    RKLog( "DMA data buffers allocated.\n" );
-
+    if ( MOD->verb )
+    {
+        RKLog( "DMA data buffers allocated.\n" );
+    }
 
     // -------------------------------------------------- timing --------------------------------------------------
     
@@ -344,13 +359,11 @@ int main( int argc, char **argv )
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
 
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
-    //MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_ADC1;
     MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
     MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
     MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
     
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-    //MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_DAC;
     MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
     MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
     MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
@@ -368,26 +381,15 @@ int main( int argc, char **argv )
 //    unsigned int divDDC = P716xCdcDetermineClockDivider( &MOD->p716xRegs, 200.0e6, MOD->p716xGlobalParams.brdClkFreq, 0 );
 //    RKLog( "divDAC = %lu   divDDC = %lu\n", divDAC, divDDC );
 
-    RKLog( "numDAC = %d   numDDC = %d (DecMin = %d)",
-          MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
+    if ( MOD->verb )
+    {
+        RKLog( "  Ref @ %11s Hz",
+              RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
+        
+        RKLog( "Board @ %11s Hz",
+              RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
+    }
     
-    RKLog( "Ext. Ref @ %s Hz",
-          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
-    
-    RKLog( "Board @ %s Hz",
-          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
-    
-//    RKLog( "Board @ %s Hz   Clock A @ %s Hz   Clock B @ %s Hz\n",
-//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ),
-//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ),
-//          RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
-    
-//    RKLog( "DAC Default @ %s Hz\n",
-//          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.dacDefaultFreq ) );
-//    
-//    RKLog( "ADC Default @ %s Hz\n",
-//          RKIntegerToCommaStyleString( MOD->p716xBrdResrc.adcDefaultFreq ) );
-
     // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
     
     // DAC data control register
@@ -407,7 +409,7 @@ int main( int argc, char **argv )
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_CLEAR;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-    MOD->dac5688Params.ncoPhase        = 0.0;
+    MOD->dac5688Params.ncoPhase        = M_PI_2;
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;               // Software sync for all functions
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
@@ -417,26 +419,18 @@ int main( int argc, char **argv )
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - s4567
     MOD->dac5688Params.dacBCoarseGain  = 0x07;                                        // CONFIG27 - coarse_daca - s0123
-
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;              // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;              // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - s45
     MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - s0123
 
-    if ( TRXD_DAC_CLK_FREQ == 400.0e6 ) {
-        MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_2X;            // Interpolation: 200 Mbps x 2 --> 400 Msps DAC output
-        MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_4;             // M / N = 2 --> 400 Msps output
-        MOD->dac5688Params.pllGain         = 0x01;                                       // 400-MHz DAC setup
-        MOD->dac5688Params.pllRange        = 0x02;                                       // 400-MHz DAC setup
+    if ( MOD->verb )
+    {
+        RKLog( "  DAC @ %11s Hz", RKIntegerToCommaStyleString( ( long ) TRXD_DAC_CLK_FREQ ) );
+        
+        RKLog( "DAC5688 coarse gain : [ A = 0x%02X  B = 0x%02X ]",
+              MOD->dac5688Params.dacACoarseGain >> 4, MOD->dac5688Params.dacBCoarseGain & 0x0F );
     }
-    RKLog( "DAC at %s Sps", RKIntegerToCommaStyleString( ( long ) TRXD_DAC_CLK_FREQ ) );
-
-    unsigned int tmpVal;
-    DAC5688CalcDacNcoFreqValue(TRXD_IF_FREQ, TRXD_DAC_CLK_FREQ, &MOD->dac5688Params, &tmpVal);
-    
-    RKLog( "tmpVal = %d", tmpVal );
-
-    RKLog( "DAC5688 Coarse gain = A:0x%02X   B:0x%02X", MOD->dac5688Params.dacACoarseGain, MOD->dac5688Params.dacBCoarseGain );
     
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
@@ -506,10 +500,17 @@ int main( int argc, char **argv )
     ret = DAC5688InitDac5688Regs( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ), &MOD->dac5688Params, TRXD_DAC_CLK_FREQ );
     if ( ret )
     {
-        RKLog( "DAC5688InitDac5688Regs() returned %d (Calculated frequency register value %s)\n", ret,
-              ret == 1 ? "> 32-bits" :
-              ( ret == 2 ? "violates the Nyquist limit" :
-               ( ret == 3 ? "> 32-bits and violates the Nyquist limit" : "is unexplainable" ) ) );
+        unsigned int ncoRegVal;
+        DAC5688CalcDacNcoFreqValue(TRXD_IF_FREQ, TRXD_DAC_CLK_FREQ, &MOD->dac5688Params, &ncoRegVal);
+        
+        if ( MOD->verb > 1 || ( ret > 1 && ncoRegVal > ( 1 << 31 ) ) || ret > 3 ) {
+            RKLog( "ncoRegVal = %s", RKIntegerToCommaStyleString( ncoRegVal ) );
+            
+            RKLog( "DAC5688InitDac5688Regs() returned %d (Calculated frequency register value %s)\n", ret,
+                  ret == 1 ? "> 32-bits" :
+                  ( ret == 2 ? "violates the Nyquist limit" :
+                   ( ret == 3 ? "> 32-bits and violates the Nyquist limit" : "is unexplainable" ) ) );
+        }
     }
     
     // Sync
@@ -563,8 +564,10 @@ int main( int argc, char **argv )
     // Toggle sync to synchronize all DDC channels
     P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
 
-    RKLog( "DDC synchronized.\n" );
-    
+    if ( MOD->verb )
+    {
+        RKLog( "DDC synchronized.\n" );
+    }
 
     P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
     P716x_ADC_DMA_LLIST_DESCRIPTOR        dmaDescriptor[ NUM_DMA_BUFS ];
@@ -701,20 +704,21 @@ int main( int argc, char **argv )
     
 
     
-    
-    RKLog( "DAC PLL M = %s  N = %s\n",
-          MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_1 ? "1" :
-          ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_2 ? "2" :
-           ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" :
-            ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_8 ? "8" :
-             ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_16 ? "16" :
-              ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_32 ? "32" : "Invalid" ) ) ) ) ),
-          MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_1 ? "1" :
-          ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_2 ? "2" :
-           ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_4 ? "4" :
-            ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_8 ? "8" : "Invalid" ) ) )
-          );
-
+    if ( MOD->verb > 1 )
+    {
+        RKLog( "DAC PLL : [ M = %s  N = %s ]\n",
+              MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_1 ? "1" :
+              ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_2 ? "2" :
+               ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" :
+                ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_8 ? "8" :
+                 ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_16 ? "16" :
+                  ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_32 ? "32" : "Invalid" ) ) ) ) ),
+              MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_1 ? "1" :
+              ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_2 ? "2" :
+               ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_4 ? "4" :
+                ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_8 ? "8" : "Invalid" ) ) )
+              );
+    }
     
 
 
