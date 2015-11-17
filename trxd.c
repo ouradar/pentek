@@ -1,7 +1,6 @@
 #include "trxd.h"
 
 
-
 int loadWaveform( MODULE_RESRC *MOD )
 {
     // Allocate DMA?
@@ -122,7 +121,9 @@ int main( int argc, char **argv )
     
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
-   BaseboardDelayuS( 500000 );
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
+
+    BaseboardDelayuS( 200000 );
 
     
     #ifdef DEBUG_HEAVY
@@ -191,6 +192,8 @@ int main( int argc, char **argv )
     
     
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
 
     // done
     RKLog( "All done." );
