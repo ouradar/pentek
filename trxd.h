@@ -19,7 +19,7 @@
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
 #define TRXD_IF_FREQ               400.0e6
 
-#define INTERRUPT_ENABLED            0             // Can't seem to get interrupt working across the fiber bridge
+#define INTERRUPT_ENABLED            1             // Can't seem to get interrupt working across the fiber bridge
 #define NUM_RX                       3
 #define NUM_DMA_BUFS                 4
 
@@ -99,6 +99,6 @@ static int  PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
 #include "devinfo.h"
 
 // include some outside functions
-#include "trxd_fn.h"
+#include "trxd_fn.c"
 
 #endif

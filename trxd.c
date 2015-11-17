@@ -149,7 +149,7 @@ int main( int argc, char **argv )
     
     if ( INTERRUPT_ENABLED )
     {
-        while ( ! PTKIFC_Kbhit() )
+        while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
         {
             // When all the interrupts are handled, the semphore will be posted in the ISR
             status = PTKIFC_SemaphoreWait( MOD->ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
@@ -162,7 +162,7 @@ int main( int argc, char **argv )
         }
         
     }
-    else                           /* polling; not interrupt drived */
+    else                           // polling; not interrupt driven
     {
         while( ! PTKIFC_Kbhit() )
         {
