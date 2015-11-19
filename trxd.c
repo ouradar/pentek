@@ -106,7 +106,7 @@ int main( int argc, char **argv )
     
     // Copy out some parameters for convenient coding
     const int dacChan = MOD->dacChan;
-    const unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
+//    const unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
     
     // Start the DAC DMA - the DMA engine is armed, wait for trigger
     RKLog( "Starting DAC DMA ..." );
@@ -115,7 +115,7 @@ int main( int argc, char **argv )
     int i;
 
     for ( i = 0; i < NUM_RX; i++ ) {
-        RKLog( "Starting ADC DMA %d ...", i );
+        RKLog( "Starting ADC DMA[%d] ...", i );
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 << i );
     }
 

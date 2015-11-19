@@ -20,7 +20,7 @@ static int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
 static int moduleAlloc( MODULE_RESRC **MOD );
 static int moduleInit( MODULE_RESRC *MOD );
 
-void ducDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
-void ddcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
+void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
+void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
 
 #endif /* trxd_fn_h */
