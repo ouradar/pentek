@@ -1,3 +1,3 @@
 #!/bin/bash
 
-wc -l rk* trxd*
+wc -l rk*.[ch] trxd*.[ch]
