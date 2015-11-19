@@ -792,6 +792,6 @@ void ddcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     int sem = ( int )dmaChannel;
 
-    printf( " - ddcDmaIntHandler %d\n", sem );
-    PTKIFC_SemaphorePost( M->ifcArgs, sem );
+    printf( " - ddcDmaIntHandler %d  %lu\n", sem, intResult->intCounter );
+//    PTKIFC_SemaphorePost( M->ifcArgs, sem );
 }
