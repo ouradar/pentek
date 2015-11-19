@@ -111,10 +111,16 @@ int main( int argc, char **argv )
     // Start the DAC DMA - the DMA engine is armed, wait for trigger
     RKLog( "Starting DAC DMA ..." );
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 + dacChan );
-    
 
+    int i;
 
-    
+    for ( i = 0; i < NUM_RX; i++ ) {
+        RKLog( "Starting ADC DMA %d ...", i );
+        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 << i );
+    }
+
+    BaseboardDelayuS( 200000 );
+
     
     
     // fire the gate --------------------------------------------------------------------
@@ -123,7 +129,6 @@ int main( int argc, char **argv )
 
     P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
-    BaseboardDelayuS( 200000 );
 
     
     #ifdef DEBUG_HEAVY
@@ -148,55 +153,23 @@ int main( int argc, char **argv )
     
     // --------------------------------------------------   --------------------------------------------------
     
-    if ( INTERRUPT_ENABLED )
+    while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
     {
-        while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
+        // When all the interrupts are handled, the semphore will be posted in the ISR
+        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
+        if ( status != PTK716X_STATUS_OK )
         {
-            // When all the interrupts are handled, the semphore will be posted in the ISR
-            status = PTKIFC_SemaphoreWait( MOD->ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
-            if ( status != PTK716X_STATUS_OK )
-            {
-                // semaphore timeout
-                MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
-                return exitHandler( MOD );
-            }
-        }
-        
-    }
-    else                           // polling; not interrupt driven
-    {
-        while( ! PTKIFC_Kbhit() )
-        {
-            BaseboardDelayuS( 10 );
-            
-            // flag should be set after data is released
-            do
-            {
-                status = P716xReadPcieInterruptFlag( MOD->p716xRegs.pcieInterruptFlag, intrFlagPoll );
-                BaseboardDelayuS( 5000 );
-            } while ( status != intrFlagPoll );
-            
-            // Mask the interrupt
-            P716xMaskDacInterrupt( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END );
-            
-            // Clear upper level Flag
-            P716xClearPcieInterruptFlag( MOD->p716xRegs.pcieInterruptFlag, intrFlagPoll );
-            
-            // Clear End of Link Flag
-            P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_LINK_END );
-            
-            // Unmask the interrupt so the flags can be set again
-            P716xUnmaskDacInterrupt( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END );
+            // semaphore timeout
+            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
+            return exitHandler( MOD );
         }
     }
-    
     
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
 
     P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
 
     // done
-    RKLog( "All done." );
     return exitHandler( MOD );
     
 }
