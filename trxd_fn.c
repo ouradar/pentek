@@ -79,7 +79,6 @@ static int exitHandler( MODULE_RESRC *moduleResrc )
     // Destroy all semaphores
     // ...
     
-    
     // Close any open devices
     PTKHLL_DeviceClose( moduleResrc );
     
@@ -656,6 +655,8 @@ static int moduleInit( MODULE_RESRC *MOD )
     
     // Setup link list for transmit
     P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
+    
+    // Populate some parameters
     txLListDef.delay     = 1;
     txLListDef.length    = MOD->txBufSize - 1;
     txLListDef.repeat    = 1;
