@@ -1,7 +1,27 @@
-PX-10,000 Transceiver software
+PX-10,000 Transceiver Software
 ==============================
 
-The main program to operate the Pentek 78621
+The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA.
 
-3-Ch receive, 2-Ch transmit
+### Key Specifications ###
+- Three 200-MHz 16-bit ADC (Min. x2 decimation, Max. BW = 100 MHz)
+- Two 800-MHz 16-bit DAC (Max. BW = 200 MHz)
+- One DUC (digial upconversion)
+- Reference clock at 5 MHz or 10 MHz
+- PCI Express Gen. 1 & 2
+- Self triggering / gating
+
+Theory of Operations
+--------------------
+
+
+Main Program
+------------
+
+Dependency
+----------
+
+
+Compilation
+-----------
 
