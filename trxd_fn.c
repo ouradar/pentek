@@ -60,34 +60,39 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     DWORD status;
     
     // Abort Tx DMA
-    RKLog( "Aborting TX ..." );
     status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
     if ( status != PTK716X_STATUS_OK ) {
-        RKLog( "Error disaling interrupt for DAC." );
+        RKLog( "Error disabling interrupt of DAC." );
     }
-    P716xDacDmaAbort( &moduleResrc->p716xRegs, ( unsigned int )moduleResrc->dacChan );
+    RKLog( "DAC interrupt aborted." );
+
+    P716xDacDmaAbort( &moduleResrc->p716xRegs, P716x_DAC1 );
+    
+    // Free the DAC DMA buffer
     if ( moduleResrc->txDmaBuf.usrBuf != NULL ) {
         PTK716X_DMAFreeMem( moduleResrc->txDmaHandle, &moduleResrc->txDmaBuf );
+    }
+    if ( moduleResrc->verb )
+    {
+        RKLog( "Closing DAC DMA ..." );
     }
     PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->txDmaHandle );
 
     for ( i = 0; i < NUM_RX; i++ )
     {
+        // Abort Rx DMA
         status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END );
         if ( status != PTK716X_STATUS_OK ) {
-            RKLog( "Error disaling interrupt for ADC[%d].", i );
+            RKLog( "Error disabling interrupt of ADC[%d].", i );
         }
-        // Abort Rx DMA
-        if ( moduleResrc->verb )
-        {
-            RKLog( "Aborting ADC[%d] ...", i );
-        }
+        RKLog( "ADC[%d] interrupt aborted.", i );
+
         P716xAdcDmaAbort( &moduleResrc->p716xRegs, P716x_ADC1 + i );
     }
     
     BaseboardDelayuS( 100 );
     
-    // Free
+    // Free the ADC DMA buffers
     for ( i = 0; i < NUM_RX; i++ )
     {
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
@@ -110,7 +115,7 @@ int exitHandler( MODULE_RESRC *moduleResrc )
         }
         if ( moduleResrc->verb )
         {
-            RKLog( "Closing ADC DMA[%d] ...", i );
+            RKLog( "Closing ADC[%d] DMA ...", i );
         }
         PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->rxDmaHandle[ i ] );
     }
@@ -118,6 +123,8 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     PTKIFC_MutexDestroy( moduleResrc->ifcArgs, 0 );
     // Destroy all semaphores
     // ...
+    PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 0 );
+    
     
     if ( moduleResrc->verb )
     {
@@ -239,7 +246,6 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->dacChan = 0;
     MOD->loopCount = 5000;
     MOD->txBufSize = 400000;
     MOD->rxBufSize = 400000;
@@ -361,6 +367,9 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         return exitHandler( MOD );
     }
     
+    // De-assert Gate A & GAte B
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
+    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
     
     return 0;
 }
@@ -381,9 +390,7 @@ int moduleInit( MODULE_RESRC *MOD )
     unsigned int ret;
     
     // Copy out some parameters for convenient coding
-    const int dacChan = MOD->dacChan;
-    const unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
-    //const unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
+    const int dacChan = 0;
     
     // -------------------------------------------------- timing --------------------------------------------------
     
@@ -490,6 +497,12 @@ int moduleInit( MODULE_RESRC *MOD )
     // Flush the CPU caches
     PTK716X_DMASyncCpu( &MOD->txDmaBuf );
     
+    // Clear the Trigger; Set into Gate/Trig mode; Activate; Reset the DMA
+    P716xSetDacGateTrigCtrlTrigClearState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );
+    P716xSetDacGateTrigCtrlTriggerMode(    MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE );
+    P716xSetDacGateTrigCtrlTrigClearState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_DEASSERT );
+    P716xSetDacDmaCtrlDmaResetState(       MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
+    
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
     
     for ( i = 0; i < NUM_RX; i++ )
@@ -588,12 +601,12 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Toggle sync to synchronize all DDC channels
-    //P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
+    //P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
     if ( MOD->verb )
     {
-        RKLog( "DDC synchronized.\n" );
+        RKLog( "Bus B synchronized.\n" );
     }
     
     // Receiver link list & descriptors
@@ -608,7 +621,7 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTriggerMode(       MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
         
-        rxLListDef.delay = 4;
+        rxLListDef.delay = 6;
         rxLListDef.repeat = 0;
         rxLListDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
@@ -621,30 +634,24 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RUN );
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RUN );
         
+        if ( NUM_DMA_BUFS == 1 )
+        {
+            RKLog( "I am not programmed to execute single-descriptor operations." );
+            return exitHandler( MOD );
+        }
+
         // Setup and apply the descriptor
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
         {
+            // First descriptor
             if ( k == 0 )
             {
-                // First descriptor
-                if ( NUM_DMA_BUFS == 1 )
-                {
-                    // Single descriptor setup
-                    dmaDescriptor[ k ].linkCtrlWord
-                    = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-                    | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                    | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
-                    | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
-                }
-                // Multiple descriptor setup
-                else
-                {
-                    dmaDescriptor[ k ].linkCtrlWord
-                    = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-                    | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                    | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
-                }
+                dmaDescriptor[ k ].linkCtrlWord
+                = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
+            // Middle descriptors
             else if ( k != ( NUM_DMA_BUFS - 1 ) )
             {
                 dmaDescriptor[ k ].linkCtrlWord
@@ -652,6 +659,7 @@ int moduleInit( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
+            // Last descriptor
             else
             {
                 dmaDescriptor[ k ].linkCtrlWord
@@ -659,6 +667,11 @@ int moduleInit( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
+            }
+            
+            if ( MOD->verb > 1 )
+            {
+                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x", k, dmaDescriptor[ k ].linkCtrlWord );
             }
             
             dmaDescriptor[ k ].xferLength = MOD->rxBufSize;
@@ -670,12 +683,9 @@ int moduleInit( MODULE_RESRC *MOD )
         
         // Reset the DMA linked list engine and FIFO
         P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
-        
+
         // Put Input DMA FIFO in reset
         P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RESET );
-        
-        // Entering exclusive access
-        PTKIFC_MutexLock( MOD->ifcArgs, 0, ( unsigned long )IFC_WAIT_STATE_FOREVER );
 
         // Enable the DMA interrupt
         status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )( MOD->ifcArgs ), adcDmaIntHandler );
@@ -685,19 +695,15 @@ int moduleInit( MODULE_RESRC *MOD )
             RKLog( "RX interrupt enabling error" );
             return exitHandler( MOD );
         }
-        
         RKLog( "ADC[%d] interrupt enabled.", i );
 
-        // Exiting exclusive access
-        PTKIFC_MutexUnlock( MOD->ifcArgs, 0 );
-
         // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
-        if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 1 + i ) < 0 )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-            RKLog( "Error creating semaphore for ADC[%d].\n", i );
-            return exitHandler( MOD );
-        }
+//        if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 1 + i ) < 0 )
+//        {
+//            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
+//            RKLog( "Error creating semaphore for ADC[%d].\n", i );
+//            return exitHandler( MOD );
+//        }
         
         // Flush the CPU caches, ADC input FIFOs
         PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
@@ -713,7 +719,7 @@ int moduleInit( MODULE_RESRC *MOD )
         PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
         
         // Start the DMA
-        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
+        //P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
     
     
@@ -735,29 +741,12 @@ int moduleInit( MODULE_RESRC *MOD )
     //loadWaveform( MOD );
     
     
-    
-    
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     
-    // Clear Trigger
-    P716xSetDacGateTrigCtrlTrigClearState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );
-    
-    // for this example, select Gate mode
-    P716xSetDacGateTrigCtrlTriggerMode( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE );
-    //P716xSetDacGateTrigCtrlTriggerMode( moduleResrc->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
-    
-    // return trigger clear bit to Run mode
-    P716xSetDacGateTrigCtrlTrigClearState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_DEASSERT );
-    
-    // Reset DMA controller & FIFO
-    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
-
     // Release DMA controller & FIFO
     P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
     
-    // De-assert Gate B
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
     
     //RKLog( "Clear all DAC interrupt flags.\n" );
     
@@ -801,12 +790,11 @@ int moduleInit( MODULE_RESRC *MOD )
         RKLog( "DAC[%d] interrupt enabling error.", i );
         return exitHandler( MOD );
     }
-    
     RKLog( "DAC interrupt enabled." );
 
-    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
 
-    // Create a DMA Complete semaphore for this DMA interrupt
+    // Create a DMA Complete semaphore for this DAC
     if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
     {
         MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
@@ -822,11 +810,13 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
 {
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
-    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ M->dacChan ];
+    const int dacChan = 0;
     
-    if ( intResult->intCounter % 20 == 0 )
+    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
+    
+    if ( intResult->intCounter % 50 == 0 )
     {
-        printf( " - dacDmaIntHandler  %lu  %lu\n", intResult->intCounter, intResult->intLost );
+        printf( " - dacDmaIntHandler  %06lu  %lu\n", intResult->intCounter, intResult->intLost );
     }
 
     // Confirm this is a DUC DMA interrupt
@@ -837,7 +827,7 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
             P716xMaskDacInterrupt( dacRegs->interruptEnable, P716x_DAC_INTR_LINK_END );
             
             // Post semaphore for main program
-            PTKIFC_SemaphorePost( M->ifcArgs, M->dacChan );
+            PTKIFC_SemaphorePost( M->ifcArgs, dacChan );
         }
     }
 }
@@ -849,9 +839,8 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     int sem = ( int )dmaChannel;
 
-    if ( intResult->intCounter % 20 == 0 )
+    if ( intResult->intCounter % 50 == 0 )
     {
-        printf( " - ddcDmaIntHandler %d  %lu  %lu\n", sem, intResult->intCounter, intResult->intLost );
+        printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", sem, intResult->intCounter, intResult->intLost );
     }
-//    PTKIFC_SemaphorePost( M->ifcArgs, sem );
 }

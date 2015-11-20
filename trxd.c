@@ -104,22 +104,18 @@ int main( int argc, char **argv )
 
     // -------------------------------------------------- body ---------------------------------------------------
     
-    // Copy out some parameters for convenient coding
-    const int dacChan = MOD->dacChan;
-//    const unsigned int intrFlagPoll = P716x_PCIE_INTR_DAC_ACQ_MOD1 << dacChan;
-    
-    // Start the DAC DMA - the DMA engine is armed, wait for trigger
-    RKLog( "Starting DAC DMA ..." );
-    P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 + dacChan );
-
     int i;
 
     for ( i = 0; i < NUM_RX; i++ ) {
         RKLog( "Starting ADC DMA[%d] ...", i );
-        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 << i );
+        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
-    BaseboardDelayuS( 200000 );
+    i = 0;
+    RKLog( "Starting DAC DMA ..." );
+    P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 + i );
+
+    BaseboardDelayuS( 1000 );
 
     
     
@@ -153,10 +149,11 @@ int main( int argc, char **argv )
     
     // --------------------------------------------------   --------------------------------------------------
     
+    i = 0;
     while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
     {
         // When all the interrupts are handled, the semphore will be posted in the ISR
-        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, dacChan, IFC_WAIT_STATE_MILSEC( 10000 ) );
+        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, i, IFC_WAIT_STATE_MILSEC( 10000 ) );
         if ( status != PTK716X_STATUS_OK )
         {
             // semaphore timeout
