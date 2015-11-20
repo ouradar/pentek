@@ -14,11 +14,11 @@
 
 void *boardBusMonitor( void *input );
 
-static int exitHandler( MODULE_RESRC *moduleResrc );
-static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
-static int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
-static int moduleAlloc( MODULE_RESRC **MOD );
-static int moduleInit( MODULE_RESRC *MOD );
+int exitHandler( MODULE_RESRC *moduleResrc );
+int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
+int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
+int moduleAlloc( MODULE_RESRC **MOD );
+int moduleInit( MODULE_RESRC *MOD );
 
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
 void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
