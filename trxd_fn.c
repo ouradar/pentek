@@ -121,8 +121,7 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     }
 
     PTKIFC_MutexDestroy( moduleResrc->ifcArgs, 0 );
-    // Destroy all semaphores
-    // ...
+
     PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 0 );
     
     
