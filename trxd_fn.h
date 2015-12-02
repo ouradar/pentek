@@ -8,10 +8,77 @@
 #ifndef trxd_fn_h
 #define trxd_fn_h
 
-#include "trxd.h"  // for definition of MODULE_RESC
+#include <semaphore.h>
+
 
 #include "rk_misc.h"
+#include "trxd_num.h"
 
+// MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
+typedef struct MODULE_RESRC
+{
+    DWORD                  moduleId;
+    DWORD                  family;
+    PVOID                  hDev;
+    DWORD                  slot;
+    BAR_ADDR               BAR0Base;
+    BAR_ADDR               BAR2Base;
+    BAR_ADDR               BAR4Base;
+    P716x_REG_ADDR         p716xRegs;
+    P716x_DDC_REG_ADDR     p716xDdcRegs;
+    P716x_BOARD_RESOURCE   p716xBrdResrc;
+    P716x_GLOBAL_PARAMS    p716xGlobalParams;
+    
+    P716x_DAC_CHAN_PARAMS  p716xDacParams;
+    DAC5688_PARAMS         dac5688Params;
+    PTK716X_DMA_HANDLE    *txDmaHandle;
+    PTK716X_DMA_BUFFER     txDmaBuf;
+    unsigned int           txBufSize;
+    
+    P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
+    P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
+    PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ];
+    unsigned int           rxBufSize;
+    unsigned int           ddcDecimation;
+    
+    void                  *nextDev;
+    
+    int                    verb;
+    int                    active;
+    int                    loopCount;
+    
+    int                    exitCode;
+    
+    IFC_ARGS              *ifcArgs;
+    
+    sem_t                  sem_in;
+} MODULE_RESRC;
+
+enum {
+    TRXD_EXIT_CODE_NO_ERROR,
+    TRXD_EXIT_CODE_DMA_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_CDC_CALC,
+    TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL,
+    TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC,
+    TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT,
+    TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION,
+    TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT,
+    TRXD_EXIT_CODE_MUTEX_ALLOCATION,
+    TRXD_EXIT_CODE_RX0_DMA_ALLOCATION,
+    TRXD_EXIT_CODE_RX1_DMA_ALLOCATION,
+    TRXD_EXIT_CODE_RX2_DMA_ALLOCATION,
+    TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX1_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX2_META_DATA_ALLOCATION,
+    TRXD_EXIT_CODE_RX_PARAMS,
+    TRXD_EXIT_CODE_DDC_FILTER_STAGE1,
+    TRXD_EXIT_CODE_DDC_FILTER_STAGE2,
+    TRXD_EXIT_CODE_UNKNOWN
+};
+
+void *collectData( void *input );
 void *boardBusMonitor( void *input );
 
 int exitHandler( MODULE_RESRC *moduleResrc );

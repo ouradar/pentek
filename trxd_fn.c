@@ -7,6 +7,22 @@
 
 #include "trxd_fn.h"
 
+// include the functions copied from the example code show_info.c
+#include "devinfo.h"
+
+// include Pentek High-Level Library routines
+#include "ptkhll.c"
+
+// -------------------------------------------------------------------------------------------------
+
+void *collectData( void *input )
+{
+    int i;
+ 
+    MODULE_RESRC *moduleResrc = ( MODULE_RESRC * )input;
+
+}
+
 // -------------------------------------------------------------------------------------------------
 
 void *boardBusMonitor( void *input )
@@ -139,6 +155,9 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     // Release all OS-dependent resources
     PTKIFC_UnInit( moduleResrc->ifcArgs );
     
+    // Release my creations
+    sem_destroy( &moduleResrc->sem_in );
+    
     if ( moduleResrc->verb )
     {
         RKLog( "All done." );
@@ -246,9 +265,10 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->verb = verb;
     MOD->active = 1;
     MOD->loopCount = 5000;
-    MOD->txBufSize = 400000;
+    MOD->txBufSize = 800000;
     MOD->rxBufSize = 400000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
+    sem_init(&MOD->sem_in, 0, 0);
     
     if ( MOD->verb > 1 )
     {
@@ -813,7 +833,7 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
     
     P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
     
-    if ( intResult->intCounter % 50 == 0 )
+    if ( intResult->intCounter % 100 == 0 )
     {
         printf( " - dacDmaIntHandler  %06lu  %lu\n", intResult->intCounter, intResult->intLost );
     }
@@ -838,7 +858,7 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     int sem = ( int )dmaChannel;
 
-    if ( intResult->intCounter % 50 == 0 )
+    if ( intResult->intCounter % 100 == 0 )
     {
         printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", sem, intResult->intCounter, intResult->intLost );
     }

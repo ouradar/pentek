@@ -1,5 +1,8 @@
 #include "trxd.h"
 
+// include some outside functions
+#include "trxd_fn.c"
+
 
 int loadWaveform( MODULE_RESRC *MOD )
 {
