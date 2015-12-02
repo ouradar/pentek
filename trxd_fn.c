@@ -15,12 +15,20 @@
 
 // -------------------------------------------------------------------------------------------------
 
-void *collectData( void *input )
+void *dataCollector( void *input )
 {
-    int i;
+    int i, k;
  
     MODULE_RESRC *moduleResrc = ( MODULE_RESRC * )input;
-
+    
+    RKLog( "Data collector started." );
+    
+    while ( 1 ) {
+        for ( i = 0; i < 3; i++ ) {
+            sem_wait( &moduleResrc->sem_in );
+        }
+        printf( "Sample #%d\n", k++ );
+    }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -268,7 +276,11 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->txBufSize = 800000;
     MOD->rxBufSize = 400000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    sem_init(&MOD->sem_in, 0, 0);
+
+    if ( sem_init(&MOD->sem_in, 0, 0) ) {
+        RKLog( "Error initializing the semaphore for dataCollector()." );
+    }
+    
     
     if ( MOD->verb > 1 )
     {
@@ -854,12 +866,13 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
 
 void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
-    //MODULE_RESRC *M = ( MODULE_RESRC * )userData;
+    MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
     int sem = ( int )dmaChannel;
 
     if ( intResult->intCounter % 100 == 0 )
     {
         printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", sem, intResult->intCounter, intResult->intLost );
+        sem_post( &M->sem_in );
     }
 }

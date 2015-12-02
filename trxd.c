@@ -148,6 +148,10 @@ int main( int argc, char **argv )
         RKLog( "Error setting up sync bus monitor.\n" );
     }
     
+    ret = pthread_create( &tid, NULL, dataCollector, ( void * )MOD );
+    if ( ret ) {
+        RKLog( "Error setting up data collector.\n" );
+    }
 
     
     // --------------------------------------------------   --------------------------------------------------

@@ -78,7 +78,7 @@ enum {
     TRXD_EXIT_CODE_UNKNOWN
 };
 
-void *collectData( void *input );
+void *dataCollector( void *input );
 void *boardBusMonitor( void *input );
 
 int exitHandler( MODULE_RESRC *moduleResrc );
