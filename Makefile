@@ -1,6 +1,6 @@
 UNAME := $(shell uname)
 
-CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -Os
+CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -Os -g
 LDFLAGS = -lm -lpthread
 
 ifdef READYFLOW_71620_LINUX

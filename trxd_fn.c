@@ -21,6 +21,10 @@ void *dataCollector( void *input )
  
     MODULE_RESRC *moduleResrc = ( MODULE_RESRC * )input;
     
+    if ((i = sem_post( &moduleResrc->sem_in ))) {
+        RKLog( "Error posting sem_in" );
+    }
+
     RKLog( "Data collector started." );
     
     while ( 1 ) {
@@ -654,7 +658,8 @@ int moduleInit( MODULE_RESRC *MOD )
         
         rxLListDef.delay = 6;
         rxLListDef.repeat = 0;
-        rxLListDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
+//        rxLListDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
+        rxLListDef.length = MOD->rxBufSize - 1;
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
         // Apply the link list definition, set the link list start index to 0
@@ -846,7 +851,7 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
     
     if ( intResult->intCounter % 100 == 0 )
     {
-        printf( " - dacDmaIntHandler  %06lu  %lu\n", intResult->intCounter, intResult->intLost );
+        printf( " <-   dacDmaIntHandler  %06lu  %lu\n", intResult->intCounter, intResult->intLost );
     }
 
     // Confirm this is a DUC DMA interrupt
@@ -867,9 +872,10 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
 {
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
+    int i = ( int )dmaChannel;
     if ( intResult->intCounter % 100 == 0 )
     {
-        printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", ( int )dmaChannel, intResult->intCounter, intResult->intLost );
+        printf( "   -> ddcDmaIntHandler %d  %06lu  %lu\n", i, intResult->intCounter, intResult->intLost );
         sem_post( &M->sem_in );
     }
 }
