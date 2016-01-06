@@ -1,7 +1,7 @@
 UNAME := $(shell uname)
 
 CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -Os -g
-LDFLAGS = -lm -lpthread
+LDFLAGS = -lm -lpthread -lrt
 
 ifdef READYFLOW_71620_LINUX
 	numeral := $(shell echo $(WD_BASEDIR) | awk -F'/' '{print $$NF}' |  sed -r 's/.+([0-9]{4}).+/\1/')

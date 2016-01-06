@@ -8,8 +8,8 @@
 #ifndef trxd_fn_h
 #define trxd_fn_h
 
+#include <pthread.h>
 #include <semaphore.h>
-
 
 #include "rk_misc.h"
 #include "trxd_num.h"

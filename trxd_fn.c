@@ -21,11 +21,15 @@ void *dataCollector( void *input )
  
     MODULE_RESRC *moduleResrc = ( MODULE_RESRC * )input;
     
+    int value;
+    sem_getvalue( &moduleResrc->sem_in, &value );
+    RKLog( "Start value of the sem_in is %d\n", value );
+    
     if ((i = sem_post( &moduleResrc->sem_in ))) {
         RKLog( "Error posting sem_in" );
     }
 
-    RKLog( "Data collector started." );
+    RKLog( "dataCollector() started." );
     
     while ( 1 ) {
         for ( i = 0; i < 3; i++ ) {
@@ -338,7 +342,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     }
     
     // Allocate the DMA data buffer
-    status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize << 2, &MOD->txDmaBuf, TRUE );
+    status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf, TRUE );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -367,7 +371,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         // Use multiple buffers per DMA
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
         {
-            status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
+            status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], NUM_DMA_BUFS * MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
@@ -656,10 +660,10 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTriggerMode(       MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
         
+        // NOTE: .length is in number of 16−bit data samples.
         rxLListDef.delay = 6;
         rxLListDef.repeat = 0;
-//        rxLListDef.length = NUM_DMA_BUFS * ( MOD->rxBufSize >> 2 ) - 1;
-        rxLListDef.length = MOD->rxBufSize - 1;
+        rxLListDef.length = (MOD->rxBufSize >> 2) - 1;
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
         // Apply the link list definition, set the link list start index to 0
@@ -763,15 +767,15 @@ int moduleInit( MODULE_RESRC *MOD )
     // Setup link list for transmit
     P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
     
-    // Populate some parameters
+    // Populate some parameters. NOTE: length is in number of output samples
     txLListDef.delay     = 1;
-    txLListDef.length    = MOD->txBufSize - 1;
+    txLListDef.length    = (MOD->txBufSize >> 2) - 1;
     txLListDef.repeat    = 1;
     txLListDef.ramOffset = 0;
     
     
     // Set buffer to a value, for debug only
-    memset( MOD->txDmaBuf.usrBuf, 0x64, MOD->txBufSize << 2 );
+    memset( MOD->txDmaBuf.usrBuf, 0x64, MOD->txBufSize );
     
     //loadWaveform( MOD );
     
@@ -810,7 +814,7 @@ int moduleInit( MODULE_RESRC *MOD )
     dacDmaCword.chainEnd           = P716x_DAC_DMA_CWORD_END_OF_CHAIN_DISABLE;
     
     dacDmaDescriptor.linkCtrlWord  = P716xBuildDacDmaLListDescriptCword( &dacDmaCword );
-    dacDmaDescriptor.xferLength    = ( unsigned int )MOD->txBufSize << 2;
+    dacDmaDescriptor.xferLength    = ( unsigned int )MOD->txBufSize;   // number of bytes to transfer for this link.
     dacDmaDescriptor.lswAddress    = ( unsigned int )MOD->txDmaBuf.kernBuf;
     dacDmaDescriptor.mswAddress    = ( unsigned int )( ( ( unsigned long long )( MOD->txDmaBuf.kernBuf ) ) >> 32 );
     
@@ -846,7 +850,7 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
     const int dacChan = 0;
-    
+
     P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
     
     if ( intResult->intCounter % 100 == 0 )
@@ -875,7 +879,7 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     int i = ( int )dmaChannel;
     if ( intResult->intCounter % 100 == 0 )
     {
-        printf( "   -> ddcDmaIntHandler %d  %06lu  %lu\n", i, intResult->intCounter, intResult->intLost );
+        printf( "   -> dacDmaIntHandler %d  %06lu  %lu\n", i, intResult->intCounter, intResult->intLost );
         sem_post( &M->sem_in );
     }
 }

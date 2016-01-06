@@ -8,7 +8,6 @@
 #include <stdint.h>
 #include <stdarg.h>
 #include <string.h>
-#include <pthread.h>
 #include <time.h>
 
 #include <716x.h>                                  // 716x-family general header

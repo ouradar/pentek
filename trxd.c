@@ -134,9 +134,8 @@ int main( int argc, char **argv )
         RKLog( "Error setting up data collector.\n" );
     }
     
-    RKLog( "Waiting to fire ..." );
-    
-    sem_wait(&MOD->sem_in);
+    RKLog( "Wait until dataCollector() is ready to fire ..." );
+    sem_wait( &MOD->sem_in );
     
     // fire the gate --------------------------------------------------------------------
     
