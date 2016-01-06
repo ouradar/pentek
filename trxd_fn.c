@@ -765,7 +765,6 @@ int moduleInit( MODULE_RESRC *MOD )
     txLListDef.ramOffset = 0;
     
     
-    
     // Set buffer to a value, for debug only
     memset( MOD->txDmaBuf.usrBuf, 0x64, MOD->txBufSize << 2 );
     
@@ -868,11 +867,9 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
 {
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
-    int sem = ( int )dmaChannel;
-
     if ( intResult->intCounter % 100 == 0 )
     {
-        printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", sem, intResult->intCounter, intResult->intLost );
+        printf( " - ddcDmaIntHandler %d  %06lu  %lu\n", ( int )dmaChannel, intResult->intCounter, intResult->intLost );
         sem_post( &M->sem_in );
     }
 }

@@ -120,7 +120,19 @@ int main( int argc, char **argv )
 
     BaseboardDelayuS( 1000 );
 
+    // -------------------------------------------- other threads ------------------------------------------------
     
+    pthread_t tid;
+    
+    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
+    if ( ret ) {
+        RKLog( "Error setting up sync bus monitor.\n" );
+    }
+    
+    ret = pthread_create( &tid, NULL, dataCollector, ( void * )MOD );
+    if ( ret ) {
+        RKLog( "Error setting up data collector.\n" );
+    }
     
     // fire the gate --------------------------------------------------------------------
     
@@ -139,21 +151,6 @@ int main( int argc, char **argv )
     #endif
     
  
-    // -------------------------------------------------- spin a thread for health monitoring --------------------------------------------------
-    
-    pthread_t tid;
-    
-    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
-    if ( ret ) {
-        RKLog( "Error setting up sync bus monitor.\n" );
-    }
-    
-    ret = pthread_create( &tid, NULL, dataCollector, ( void * )MOD );
-    if ( ret ) {
-        RKLog( "Error setting up data collector.\n" );
-    }
-
-    
     // --------------------------------------------------   --------------------------------------------------
     
     i = 0;
