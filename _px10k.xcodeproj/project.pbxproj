@@ -138,6 +138,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
@@ -158,6 +159,7 @@
 		B5C62AA71B7E78FD0050ADD2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GCC_C_LANGUAGE_STANDARD = gnu99;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,

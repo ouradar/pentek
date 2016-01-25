@@ -10,6 +10,7 @@
 
 #include <pthread.h>
 #include <semaphore.h>
+#include <errno.h>
 
 #include "rk_misc.h"
 #include "trxd_num.h"
@@ -53,7 +54,9 @@ typedef struct MODULE_RESRC
     
     IFC_ARGS              *ifcArgs;
     
-    sem_t                  sem_in;
+    sem_t                  semHead;
+    
+    FILE                  *fid;
 } MODULE_RESRC;
 
 enum {

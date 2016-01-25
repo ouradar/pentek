@@ -135,7 +135,7 @@ int main( int argc, char **argv )
     }
     
     RKLog( "Wait until dataCollector() is ready to fire ..." );
-    sem_wait( &MOD->sem_in );
+    sem_wait( &MOD->semHead );
     
     // fire the gate --------------------------------------------------------------------
     
@@ -156,16 +156,21 @@ int main( int argc, char **argv )
  
     // --------------------------------------------------   --------------------------------------------------
     
+    struct timespec ts = {1, 0};
+    
     i = 0;
     while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
     {
-        // When all the interrupts are handled, the semphore will be posted in the ISR
-        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, i, IFC_WAIT_STATE_MILSEC( 10000 ) );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            // semaphore timeout
-            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_TIMEOUT;
-            return exitHandler( MOD );
+        if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
+            fprintf( stderr, "Error in clock_gettime().\n" );
+        }
+        ts.tv_sec += 1;
+
+        i = sem_timedwait( &MOD->semHead, &ts );
+        
+        if ( i < 0 && errno != ETIMEDOUT ) {
+            fprintf( stderr, "Error in sem_timedwait().  i = %d / %d\n", i, errno );
+            sleep( 1 );
         }
     }
     
