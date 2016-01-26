@@ -44,14 +44,22 @@ void *dataCollector( void *input )
     
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++) {
-        for (k = 0; k < NUM_DMA_BUFS; k++ ) {
+        for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
             PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[i][k] );
         }
         PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[i] );
     }
     
+    RKLog("Writing last frame of data ...");
+
     FILE *fid = fopen("test.bin", "w");
-    fwrite( moduleResrc->rxDmaBuf[0][0].usrBuf, 1, moduleResrc->rxBufSize, fid );
+    for ( i = 0; i < NUM_RX; i ++ ) {
+        for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
+            char *c = (char *)moduleResrc->rxDmaBuf[ i ][ k ].usrBuf;
+            printf("%c %c %c  %x %x %x\n", c[0], c[1], c[2], c[0], c[1], c[2]);
+            fwrite( moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, 1, moduleResrc->rxBufSize, fid );
+        }
+    }
     fclose(fid);
     
     // Signal the main thread
@@ -397,7 +405,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         // Use multiple buffers per DMA
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
         {
-            status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], NUM_DMA_BUFS * MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
+            status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
@@ -408,6 +416,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             {
                 RKLog( " - buf[%d][%d] @ %p", i, k, &MOD->rxDmaBuf[ i ][ k ] );
             }
+            memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x5a, MOD->rxBufSize );
         }
 
         // Metadata for input[ i ]
@@ -687,7 +696,7 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
         
         // NOTE: .length is in number of 16−bit data samples.
-        rxLListDef.delay = 6;
+        rxLListDef.delay = 100;
         rxLListDef.repeat = 0;
         rxLListDef.length = (MOD->rxBufSize >> 2) - 1;
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
@@ -746,7 +755,10 @@ int moduleInit( MODULE_RESRC *MOD )
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor( &dmaDescriptor[ k ], &MOD->p716xRegs, P716x_ADC1 + i, k );
         }
+
         
+        P716xRegDump( &MOD->p716xRegs, stderr );
+
         // Reset the DMA linked list engine and FIFO
         P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
 
@@ -784,15 +796,17 @@ int moduleInit( MODULE_RESRC *MOD )
         // Flush the CPU caches again
         PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
         
+        RKLog( "DMA[%d] will run.", i );
+        
         // Start the DMA
-        //P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
+        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
     
     // Setup link list for transmit
     P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
     
     // Populate some parameters. NOTE: length is in number of output samples
-    txLListDef.delay     = 1;
+    txLListDef.delay     = 100;
     txLListDef.length    = (MOD->txBufSize >> 2) - 1;
     txLListDef.repeat    = 1;
     txLListDef.ramOffset = 0;
@@ -919,9 +933,9 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     if ( intResult->intFlag & P716x_ADC_INTR_LINK_END )
     {
-        if ( M->loopCount <= 0 ) {
-            P716xSetAdcInterruptEnable( adcRegs->interruptEnable, P716x_ADC_INTR_LINK_END, P716x_DISABLE );
-        }
+        //if ( M->loopCount <= 0 ) {
+            // P716xSetAdcInterruptEnable( adcRegs->interruptEnable, P716x_ADC_INTR_LINK_END, P716x_DISABLE );
+        //}
         // Disable the interrupt
         PTKIFC_SemaphorePost( M->ifcArgs, adcChan );
     }
