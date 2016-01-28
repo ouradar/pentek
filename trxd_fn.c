@@ -26,6 +26,10 @@ void *dataCollector( void *input )
     sem_getvalue( &moduleResrc->semHead, &value );
     RKLog( "Start value of the semHead is %d\n", value );
     
+    for ( k = 0; k < NUM_RX; k++ ) {
+        PTK716X_DMASyncCpu( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
+    }
+    
     if ( ( i = sem_post( &moduleResrc->semHead ) ) ) {
         RKLog( "Error posting semHead" );
     }
@@ -44,22 +48,24 @@ void *dataCollector( void *input )
     
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++) {
-        for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
-            PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[i][k] );
-        }
-        PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[i] );
+        PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
+        PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[ i ] );
     }
     
     RKLog("Writing last frame of data ...");
 
     FILE *fid = fopen("test.bin", "w");
+    void *buf = malloc(moduleResrc->rxBufSize);
     for ( i = 0; i < NUM_RX; i ++ ) {
         for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
-            char *c = (char *)moduleResrc->rxDmaBuf[ i ][ k ].usrBuf;
-            printf("%c %c %c  %x %x %x\n", c[0], c[1], c[2], c[0], c[1], c[2]);
-            fwrite( moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, 1, moduleResrc->rxBufSize, fid );
+            //char *c = (char *)moduleResrc->rxDmaBuf[ i ][ k ].usrBuf;
+            //printf( "%c %c %c  %x %x %x\n", c[0], c[1], c[2], c[0], c[1], c[2]);
+            //fwrite( moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, 1, moduleResrc->rxBufSize, fid );
+            memcpy( buf, moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, moduleResrc->rxBufSize );
+            fwrite( buf, 1, moduleResrc->rxBufSize, fid );
         }
     }
+    free(buf);
     fclose(fid);
     
     // Signal the main thread
@@ -584,6 +590,7 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
         MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams[ i ].rateDivide          = 1;
+        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DEFAULT_ADC;
         MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;          // set channel data select to the DDC
         MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;      // set channel data select to the DDC
         
@@ -592,6 +599,7 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
         
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
@@ -697,8 +705,8 @@ int moduleInit( MODULE_RESRC *MOD )
         
         // NOTE: .length is in number of 16−bit data samples.
         rxLListDef.delay = 100;
-        rxLListDef.repeat = 0;
-        rxLListDef.length = (MOD->rxBufSize >> 2) - 1;
+        rxLListDef.repeat = 0;                           // Change to 1 for trigger mode
+        rxLListDef.length = (NUM_DMA_BUFS * MOD->rxBufSize >> 2) - 1;
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
         // Apply the link list definition, set the link list start index to 0
@@ -756,9 +764,6 @@ int moduleInit( MODULE_RESRC *MOD )
             P716xInitAdcDmaLListDescriptor( &dmaDescriptor[ k ], &MOD->p716xRegs, P716x_ADC1 + i, k );
         }
 
-        
-        P716xRegDump( &MOD->p716xRegs, stderr );
-
         // Reset the DMA linked list engine and FIFO
         P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
 
@@ -801,20 +806,20 @@ int moduleInit( MODULE_RESRC *MOD )
         // Start the DMA
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
-    
+
     // Setup link list for transmit
-    P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
-    
-    // Populate some parameters. NOTE: length is in number of output samples
-    txLListDef.delay     = 100;
-    txLListDef.length    = (MOD->txBufSize >> 2) - 1;
-    txLListDef.repeat    = 1;
-    txLListDef.ramOffset = 0;
-    
+//    P716x_DAC_OCTRL_LLIST_DEFINITION      txLListDef;
+//    
+//    // Populate some parameters. NOTE: length is in number of output samples
+//    txLListDef.delay     = 100;
+//    txLListDef.length    = (MOD->txBufSize >> 2) - 1;
+//    txLListDef.repeat    = 1;
+//    txLListDef.ramOffset = 0;
     
     // Set buffer to a value, for debug only
     memset( MOD->txDmaBuf.usrBuf, 0x64, MOD->txBufSize );
     
+    P716xRegDump( &MOD->p716xRegs, stderr );
     //loadWaveform( MOD );
     
     
@@ -852,7 +857,7 @@ int moduleInit( MODULE_RESRC *MOD )
     dacDmaCword.chainEnd           = P716x_DAC_DMA_CWORD_END_OF_CHAIN_DISABLE;
     
     dacDmaDescriptor.linkCtrlWord  = P716xBuildDacDmaLListDescriptCword( &dacDmaCword );
-    dacDmaDescriptor.xferLength    = ( unsigned int )MOD->txBufSize;   // number of bytes to transfer for this link.
+    dacDmaDescriptor.xferLength    = MOD->txBufSize;   // number of bytes to transfer for this link.
     dacDmaDescriptor.lswAddress    = ( unsigned int )MOD->txDmaBuf.kernBuf;
     dacDmaDescriptor.mswAddress    = ( unsigned int )( ( ( unsigned long long )( MOD->txDmaBuf.kernBuf ) ) >> 32 );
     
@@ -933,10 +938,6 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     if ( intResult->intFlag & P716x_ADC_INTR_LINK_END )
     {
-        //if ( M->loopCount <= 0 ) {
-            // P716xSetAdcInterruptEnable( adcRegs->interruptEnable, P716x_ADC_INTR_LINK_END, P716x_DISABLE );
-        //}
-        // Disable the interrupt
         PTKIFC_SemaphorePost( M->ifcArgs, adcChan );
     }
 }

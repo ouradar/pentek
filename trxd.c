@@ -140,25 +140,29 @@ int main( int argc, char **argv )
     // fire the gate --------------------------------------------------------------------
     
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
+    
     usleep(1000);
     
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
+//
+//    usleep(1000);
+//
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
-    usleep(1000);
-    
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
+    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+//    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
 #ifdef DEBUG_HEAVY
     
-    FILE *fid = fopen( "dac5866-reg.txt", "w" );
-    DAC5688RegDump( ( unsigned int * )MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, fid );
-    fclose( fid );
+//    FILE *fid = fopen( "dac5866-reg.txt", "w" );
+//    DAC5688RegDump( ( unsigned int * )MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, fid );
+//    fclose( fid );
     
-    #endif
+#endif
     
  
     // --------------------------------------------------   --------------------------------------------------
