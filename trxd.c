@@ -109,14 +109,14 @@ int main( int argc, char **argv )
     
     int i;
 
-    for ( i = 0; i < NUM_RX; i++ ) {
-        RKLog( "Starting ADC DMA[%d] ...", i );
-        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
-    }
+//    for ( i = 0; i < NUM_RX; i++ ) {
+//        RKLog( "Starting ADC DMA[%d] ...", i );
+//        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
+//    }
 
-    i = 0;
-    RKLog( "Starting DAC DMA ..." );
-    P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 + i );
+//    i = 0;
+//    RKLog( "Starting DAC DMA ..." );
+//    P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 + i );
 
     BaseboardDelayuS( 1000 );
 
@@ -153,6 +153,7 @@ int main( int argc, char **argv )
 //    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 //    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
+    RKLog( "Pulse A" );
     P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
 //    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
