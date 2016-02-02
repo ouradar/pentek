@@ -54,6 +54,7 @@ void *dataCollector( void *input )
     
     RKLog("Writing last frame of data ...");
 
+    // Use this to read into MATLAB
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
     FILE *fid = fopen("test.bin", "w");
@@ -451,7 +452,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     
     // De-assert Gate A & GAte B
     P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
     
     return 0;
 }
@@ -491,10 +492,10 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
     MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
     
-    MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-    MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
-    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
-    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
+//    MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
+//    MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
+//    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
+//    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
     
     if ( MOD->verb )
     {
@@ -688,11 +689,11 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Toggle sync to synchronize all DDC channels
-    // P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
+    // P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
 
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-    usleep(10000);
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+//    usleep(10000);
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 
     if ( MOD->verb )
     {

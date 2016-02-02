@@ -139,7 +139,7 @@ int main( int argc, char **argv )
     
     // fire the gate --------------------------------------------------------------------
     
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 //    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
     
@@ -184,6 +184,8 @@ int main( int argc, char **argv )
             sleep( 1 );
         }
     }
+    
+    MOD->active = 0;
     
     // stop the gate --------------------------------------------------------------------
 
