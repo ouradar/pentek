@@ -11,7 +11,7 @@
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_DAC_CLK_FREQ          800.0e6         // Maximum DAC5688 output 800 Msps
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA
-#define TRXD_IF_FREQ               350.0e6
+#define TRXD_IF_FREQ               150.0e6
 
 #define NUM_RX                       3
 #define NUM_DMA_BUFS                 4             // Changing this has major implications

@@ -353,7 +353,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 5000;
+    MOD->loopCount = 1000;
     MOD->txBufSize = 800000;
     MOD->rxBufSize = 400000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
@@ -657,7 +657,7 @@ int moduleInit( MODULE_RESRC *MOD )
     
     // Receiver link list & descriptors
     P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
-    P716x_ADC_DMA_LLIST_DESCRIPTOR        dmaDescriptor[ NUM_DMA_BUFS ];
+    P716x_ADC_DMA_LLIST_DESCRIPTOR        dmaDescriptor;
     
     // Setting up the channel triggering
     for ( i = 0; i < NUM_RX; i++ )
@@ -696,7 +696,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // First descriptor
             if ( k == 0 )
             {
-                dmaDescriptor[ k ].linkCtrlWord
+                dmaDescriptor.linkCtrlWord
                 = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
@@ -704,7 +704,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // Middle descriptors
             else if ( k != ( NUM_DMA_BUFS - 1 ) )
             {
-                dmaDescriptor[ k ].linkCtrlWord
+                dmaDescriptor.linkCtrlWord
                 = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
@@ -712,7 +712,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // Last descriptor
             else
             {
-                dmaDescriptor[ k ].linkCtrlWord
+                dmaDescriptor.linkCtrlWord
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
@@ -721,14 +721,17 @@ int moduleInit( MODULE_RESRC *MOD )
             
             if ( MOD->verb > 1 )
             {
-                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x", k, dmaDescriptor[ k ].linkCtrlWord );
+                RKLog( " - dmaDescriptor.linkCtrlWord = 0x%08x", k, dmaDescriptor.linkCtrlWord );
             }
             
-            dmaDescriptor[ k ].xferLength = MOD->rxBufSize;
-            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor[ k ].mswAddress, &dmaDescriptor[ k ].lswAddress );
+            dmaDescriptor.xferLength = MOD->rxBufSize;
+            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
+
+            RKLog( " - rxBufSize = %s   %x %x %x %x\n", RKIntegerToCommaStyleString( MOD->rxBufSize ),
+                  dmaDescriptor.linkCtrlWord, dmaDescriptor.xferLength, dmaDescriptor.mswAddress, dmaDescriptor.lswAddress );
             
             // Apply the descriptor parameters
-            P716xInitAdcDmaLListDescriptor( &dmaDescriptor[ k ], &MOD->p716xRegs, P716x_ADC1 + i, k );
+            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, k );
         }
         
         // Reset the DMA linked list engine and FIFO (again)
