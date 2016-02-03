@@ -54,6 +54,7 @@ void *dataCollector( void *input )
         }
         usleep( 1000 );
     }
+    printf( "\033[0m" );
     
     RKLog( "Writing last frame of data ..." );
 
@@ -193,13 +194,13 @@ int exitHandler( MODULE_RESRC *moduleResrc )
                 }
                 PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->rxDmaBuf[ i ][ k ] );
             }
-        }
-        if ( moduleResrc->mdDmaBuf[ i ].usrBuf != NULL ) {
-            if ( moduleResrc->verb > 1 )
-            {
-                RKLog( " - md[%d] @ %p", i, &moduleResrc->mdDmaBuf[ i ] );
+            if ( moduleResrc->mdDmaBuf[ i ][ k ].usrBuf != NULL ) {
+                if ( moduleResrc->verb > 1 )
+                {
+                    RKLog( " - md[%d][%d] @ %p", i, k, &moduleResrc->mdDmaBuf[ i ][ k ] );
+                }
+                PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->mdDmaBuf[ i ][ k ] );
             }
-            PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->mdDmaBuf[ i ] );
         }
         free( moduleResrc->rxHostBuf[ i ] );
         if ( moduleResrc->verb )
@@ -279,10 +280,12 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     // Set all buffers to NULL
     moduleResrc->txDmaBuf.usrBuf = NULL;
     for ( i = 0; i < NUM_RX; i++ ) {
+        P716xSetAdcDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xAdcParams[ i ] );
+        P716xSetDdcDefaults( &moduleResrc->p716xDdcParams[ i ] );
         for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
             moduleResrc->rxDmaBuf[ i ][ k ].usrBuf = NULL;
+            moduleResrc->mdDmaBuf[ i ][ k ].usrBuf = NULL;
         }
-        moduleResrc->mdDmaBuf[ i ].usrBuf = NULL;
     }
     
     BaseboardDelayuS( 500 );
@@ -455,6 +458,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         // Use multiple (NUM_DMA_BUFS) buffers per DMA
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
         {
+            // DDC data for input [ i ]
             status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
@@ -467,22 +471,23 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
                 RKLog( " - buf[%d][%d] @ %p", i, k, &MOD->rxDmaBuf[ i ][ k ] );
             }
             memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x5a, MOD->rxBufSize );
+            
+            // Metadata for input[ i ]
+            status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ][ k ], TRUE );
+            if ( status != PTK716X_STATUS_OK )
+            {
+                MOD->exitCode = TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION + i;
+                RKLog( "Error allocating metadata DMA buf[%d][%d].", i, k );
+                return exitHandler( MOD );
+            }
+            if ( MOD->verb > 1 )
+            {
+                RKLog( " - md[%d] @ %p", i, &MOD->mdDmaBuf[ i ] );
+            }
         }
         
         MOD->rxHostBuf[ i ] = ( int * )malloc( MOD->txBufSize );
 
-        // Metadata for input[ i ]
-        status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ], TRUE );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION + i;
-            RKLog( "Error allocating metadata DMA buffer %d.", i );
-            return exitHandler( MOD );
-        }
-        if ( MOD->verb > 1 )
-        {
-            RKLog( " - md[%d] @ %p", i, &MOD->mdDmaBuf[ i ] );
-        }
     }
     
     status = PTKIFC_MutexCreate( MOD->ifcArgs, 0 );
@@ -563,6 +568,7 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
         
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+//        MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ZERO;
         MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
         
@@ -621,19 +627,21 @@ int moduleInit( MODULE_RESRC *MOD )
         status = P716xInitAdcRegs( &MOD->p716xAdcParams[ i ], &MOD->p716xRegs, i );
         if ( status )
         {
-            RKLog( "Error applying ADC parameters for cahnnel %d.\n", i );
+            RKLog( "Error applying ADC parameters for cahnnel %d.", i );
             MOD->exitCode = TRXD_EXIT_CODE_RX_PARAMS;
             return exitHandler( MOD );
         }
+
         P716xInitDdcRegs( &MOD->p716xDdcParams[ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
         
         status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
-            RKLog( "Error setting stage 1 DDC filter.\n" );
+            RKLog( "Error setting stage 1 DDC filter." );
             return exitHandler( MOD );
         }
+        RKLog( "Stage 1 DDC[%d] filter set.", i );
         
         if ( MOD->p716xDdcParams[ i ].firStage2 == P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE )
         {
@@ -641,9 +649,10 @@ int moduleInit( MODULE_RESRC *MOD )
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
-                RKLog( "Error setting stage 2 DDC filter.\n" );
+                RKLog( "Error setting stage 2 DDC filter." );
                 return exitHandler( MOD );
             }
+            RKLog( "Stage 2 DDC[%d] filter set.", i );
         }
     }
     
@@ -669,8 +678,8 @@ int moduleInit( MODULE_RESRC *MOD )
         
         // NOTE: .length is in number of 16−bit data samples.
         rxLListDef.delay = 100;
-        rxLListDef.repeat = 0;                           // Change to 1 for trigger mode
-        rxLListDef.length = ( NUM_DMA_BUFS * MOD->rxBufSize >> 2 ) - 1;
+        rxLListDef.repeat = 0;                                                // Change to 1 for trigger mode
+        rxLListDef.length = ( NUM_DMA_BUFS * MOD->rxBufSize >> 2 ) - 1;       // The last index
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
         // Apply the link list definition, set the link list start index to 0

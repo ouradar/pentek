@@ -40,7 +40,7 @@ typedef struct MODULE_RESRC
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
     PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
-    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
     unsigned int           rxBufSize;
     unsigned int           ddcDecimation;
     
