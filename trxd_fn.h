@@ -44,6 +44,8 @@ typedef struct MODULE_RESRC
     unsigned int           rxBufSize;
     unsigned int           ddcDecimation;
     
+    int                   *rxHostBuf[ NUM_RX ];
+    
     void                  *nextDev;
     
     int                    verb;

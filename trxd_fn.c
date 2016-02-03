@@ -38,39 +38,34 @@ void *dataCollector( void *input )
 
     int err_count = 0;
     while ( moduleResrc->active ) {
-        for ( k = 0; k < NUM_RX; k++ ) {
-            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
-            if ( status != 0 ) {
-                if ( err_count++ < 3 ) {
-                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-                } else if ( err_count == 3 ) {
-                    fpathconf( stderr, "Last message repeated 3 times.\n" );
-                    break;
-                }
-            }
-        }
+//        for ( k = 0; k < NUM_RX; k++ ) {
+//            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
+//            if ( status != 0 ) {
+//                if ( err_count++ < 3 ) {
+//                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+//                } else if ( err_count == 3 ) {
+//                    fpathconf( stderr, "Last message repeated 3 times.\n" );
+//                    break;
+//                }
+//            }
+//        }
         if ( moduleResrc->loopCount % 100 == 0 ) {
-            printf("\033[0mSample\n");
+            printf( "\033[0mSample\n" );
         }
+        usleep( 1000 );
     }
     
-    // Flushes the data in FIFO buffers between PCI and RAM
-    for ( i = 0; i < NUM_RX; i++) {
-        PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
-        PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[ i ] );
-    }
-    
-    RKLog("Writing last frame of data ...");
+    RKLog( "Writing last frame of data ..." );
 
     // Use this to read into MATLAB
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
-    FILE *fid = fopen("test.bin", "w");
-    void *buf = malloc(moduleResrc->rxBufSize);
+    FILE *fid = fopen( "test.bin", "w" );
+    void *buf = malloc( moduleResrc->rxBufSize );
     for ( i = 0; i < NUM_RX; i ++ ) {
         for ( k = 0; k < NUM_DMA_BUFS; k++ ) {
-            //char *c = (char *)moduleResrc->rxDmaBuf[ i ][ k ].usrBuf;
-            //printf( "%c %c %c  %x %x %x\n", c[0], c[1], c[2], c[0], c[1], c[2]);
+            char *c = (char *)moduleResrc->rxDmaBuf[ i ][ k ].usrBuf;
+            printf( "%c %c %c  %x %x %x\n", c[0], c[1], c[2], c[0], c[1], c[2]);
             //fwrite( moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, 1, moduleResrc->rxBufSize, fid );
             memcpy( buf, moduleResrc->rxDmaBuf[ i ][ k ].usrBuf, moduleResrc->rxBufSize );
             fwrite( buf, 1, moduleResrc->rxBufSize, fid );
@@ -78,6 +73,12 @@ void *dataCollector( void *input )
     }
     free(buf);
     fclose(fid);
+    
+    // Flushes the data in FIFO buffers between PCI and RAM
+    for ( i = 0; i < NUM_RX; i++) {
+        PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
+        PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[ i ] );
+    }
     
     // Signal the main thread
     if ( ( i = sem_post( &moduleResrc->semHead ) ) ) {
@@ -149,7 +150,8 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     P716xDacDmaAbort( &moduleResrc->p716xRegs, P716x_DAC1 );
     
     // Free the DAC DMA buffer
-    if ( moduleResrc->txDmaBuf.usrBuf != NULL ) {
+    if ( moduleResrc->txDmaBuf.usrBuf != NULL )
+    {
         PTK716X_DMAFreeMem( moduleResrc->txDmaHandle, &moduleResrc->txDmaBuf );
     }
     if ( moduleResrc->verb )
@@ -168,7 +170,8 @@ int exitHandler( MODULE_RESRC *moduleResrc )
 
         // Abort Rx DMA
         status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END );
-        if ( status != PTK716X_STATUS_OK ) {
+        if ( status != PTK716X_STATUS_OK )
+        {
             RKLog( "Error disabling interrupt of ADC[%d].", i );
         }
         RKLog( "ADC[%d] interrupt aborted.", i );
@@ -198,12 +201,12 @@ int exitHandler( MODULE_RESRC *moduleResrc )
             }
             PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->mdDmaBuf[ i ] );
         }
+        free( moduleResrc->rxHostBuf[ i ] );
         if ( moduleResrc->verb )
         {
             RKLog( "Closing ADC[%d] DMA ...", i );
         }
         PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->rxDmaHandle[ i ] );
-
         PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 4 + i );
     }
 
@@ -357,7 +360,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->fid = NULL;
 
     // My own semaphore
-    if ( sem_init( &MOD->semHead, 0, 0 ) ) {
+    if ( sem_init( &MOD->semHead, 0, 0 ) )
+    {
         RKLog( "Error initializing the semaphore for MOD->semHead." );
     }
     
@@ -464,6 +468,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             }
             memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x5a, MOD->rxBufSize );
         }
+        
+        MOD->rxHostBuf[ i ] = ( int * )malloc( MOD->txBufSize );
 
         // Metadata for input[ i ]
         status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ], TRUE );
@@ -556,11 +562,12 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
         
-        MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
-        
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
+        
+        MOD->p716xDdcParams[ i ].offsetSpectrum      = P716x_DDC_CH_CTRL2_OFST_SPEC_DISABLE;
+        MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
         
         status = PTKHLL_VerifyRamPath( P716x_ADC1 + i, &MOD->p716xRegs, &MOD->p716xAdcParams[ i ] );
         if ( status == 0 )
@@ -946,7 +953,7 @@ void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_R
 
     const int dacChan = 0;
 
-    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
+//    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
     
     if ( intResult->intCounter % 100 == 0 )
     {
@@ -979,7 +986,7 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
     
     const int i = ( int )dmaChannel;
     
-    if (i == 0)
+    if (i == 1)
     {
         if ( --M->loopCount <= 0 )
         {
@@ -991,7 +998,7 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
         }
     }
     
-    P716x_ADC_REG_ADDR *adcRegs = &M->p716xRegs.adcRegs[ i ];
+    memcpy( M->rxHostBuf[ i ], M->rxDmaBuf[ i ][ 0 ].usrBuf, M->rxBufSize );
     
     l += intResult->intLost;
     if ( intResult->intCounter % 100 == 0 ) {
