@@ -73,6 +73,7 @@ void *dataCollector( void *input )
     for ( i = 0; i < NUM_RX; i ++ ) {
         fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), NUM_DMA_BUFS * moduleResrc->rxBufSize, fid );
     }
+    RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_DMA_BUFS * moduleResrc->rxBufSize );
     fclose(fid);
     
     // Signal the main thread
@@ -350,10 +351,10 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 300;
+    MOD->loopCount = 4;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    MOD->txBufSize = 160000;
-    MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation;
+    MOD->txBufSize = 163840;
+    MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation - 10 * 4;
     MOD->fid = NULL;
 
     // My own semaphore
@@ -479,6 +480,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
                 RKLog( " - md[%d] @ %p", i, &MOD->mdDmaBuf[ i ] );
             }
         }
+        RKLog( "DMA Offset %ul  / %d", MOD->rxDmaBuf[0][1].usrBuf - MOD->rxDmaBuf[0][0].usrBuf, MOD->rxDmaBuf[0][0].bufferSize);
         
         // Actual data is in 16-bit I, 16-bit Q
         MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_DMA_BUFS * MOD->txBufSize * sizeof(int16_t) * 2 );
@@ -533,11 +535,10 @@ int moduleInit( MODULE_RESRC *MOD )
     
     if ( MOD->verb )
     {
-        RKLog( "ERef @ %11s Hz",
-              RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
-        
-        RKLog( "FPGA @ %11s Hz",
-              RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
+        RKLog( "ERef @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
+        RKLog( "FPGA @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
+        RKLog( " ADC @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ) );
+        RKLog( " DAC @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
     }
     
     // Apply the global parameters: CDC, SBUS, ADC, DDC, DAC, etc.
@@ -673,7 +674,7 @@ int moduleInit( MODULE_RESRC *MOD )
         // NOTE: .length is in number of 16−bit data samples.
         rxLListDef.delay = 20;
         rxLListDef.repeat = 0;                                                // Change to 1 for trigger mode
-        rxLListDef.length = ( NUM_DMA_BUFS * MOD->rxBufSize >> 2 );                      // The last index
+        rxLListDef.length = ( NUM_DMA_BUFS * MOD->rxBufSize >> 2 ) - 1;                      // The last index
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
         // Apply the link list definition, set the link list start index to 0
@@ -825,8 +826,6 @@ int moduleInit( MODULE_RESRC *MOD )
     
     if ( MOD->verb )
     {
-        RKLog( " DAC @ %11s Hz", RKIntegerToCommaStyleString( ( long ) TRXD_DAC_CLK_FREQ ) );
-        
         RKLog( "DAC coarse gain : [ A = 0x%02X  B = 0x%02X ]",
               MOD->dac5688Params.dacACoarseGain >> 4, MOD->dac5688Params.dacBCoarseGain & 0x0F );
     }
