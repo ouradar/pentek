@@ -6,8 +6,6 @@
 
 int loadWaveform( MODULE_RESRC *MOD )
 {
-    // Allocate DMA?
-    
     // Convert samples to the required format
     
     // Initiate DMA transfer
@@ -25,38 +23,19 @@ int loadWaveform( MODULE_RESRC *MOD )
     float m, t;
     int16_t *sample = ( int16_t * )MOD->txDmaBuf.usrBuf;
     
-    // set the very first sample to be a sharp peak (for scope triggering)
-    //    *sample++ = 0;      // t = 0
-    //    *sample++ = 32767;  // t = 0
-    //    *sample++ = 0;      // t = 1
-    //    *sample++ = 0;      // t = 1
-    //    *sample++ = 32767;  // t = 2
-    //    *sample++ = 0;      // t = 2
-    
-    *sample++ = 32767;  // t = 0 channel A
-    *sample++ = 32767;  // t = 0 channel B
-    
-    const int pwn = 3200;
-    const float phi = M_PI * ((pwn - 2) * 0.0001f) * (2 * 0.001f);
+    const int pwn = 20000;
+    const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
     
     // emulate < 100% duty cycle
-    const float chirpRate = 0.0001f;
-    for ( ii = 2; ii < pwn; ii += 2 )
+    const float chirpRate = 0.001f;
+    for ( ii = 0; ii < pwn; ii++ )
     {
         t = ( float )ii * 0.0001f;
-        // channel 1
-        m = ( float )( ii        ) * chirpRate;
-        *sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
-        //*sample++ = ( int16_t )10000.0f;
-        
-        // channel 2
-        
-        m = ( float )( 2 * pwn - ii ) * chirpRate;
-        //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t - phi ) );
-        
-        //*sample++ = ( int16_t )( 10000.0f * cosf( M_PI * m * t ) );
-        
-        *sample++ = ( int16_t )10000.0f;
+        m = ( float )ii * chirpRate * M_PI;
+
+        // I / Q
+        *sample++ = ( int16_t )( 25000.0f * cosf( m * t ) );
+        *sample++ = ( int16_t )( 25000.0f * sinf( m * t ) );
     }
     
     if ( MOD->verb )
@@ -64,14 +43,16 @@ int loadWaveform( MODULE_RESRC *MOD )
         RKLog( "Expected pulsewidth = %.2f us\n", ( float )ii * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq );
     }
     
-    for ( ; ii < MOD->txBufSize; ii++ )
+    for ( ; ii < txBufLength; ii++ )
     {
+        *sample++ = 0;
         *sample++ = 0;
     }
     
     if ( MOD->verb )
     {
-        RKLog( "Total buffer width = %.2f ms\n", ( float )MOD->txBufSize * 0.5e3f / MOD->p716xGlobalParams.brdClkFreq );
+        RKLog( "Total buffer width = %.2f us\n", ( float )MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq );
+        RKLog( "Duty cycle = %.2f %\n", ( float )pwn / txBufLength * 100.0f );
     }
 
     return 0;
@@ -144,6 +125,9 @@ int main( int argc, char **argv )
 
     RKLog( "Pulse A" );
     P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+
+//    RKLog( "Pulse B" );
+//    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
     RKLog( "Gate B" );
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
