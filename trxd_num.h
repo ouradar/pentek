@@ -15,6 +15,6 @@
 
 #define NUM_RX                       3
 #define NUM_DMA_BUFS                 4             // Changing this has major implications
-#define NUM_PULSES                  32
+#define NUM_PULSES                   8
 
 #endif
