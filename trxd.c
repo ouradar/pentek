@@ -87,6 +87,8 @@ int main( int argc, char **argv )
 
     // -------------------------------------------------- body ---------------------------------------------------
     
+    MOD->loopCount = NUM_PULSES - 2;
+    
     RKLog( "Loop count = %d\n", MOD->loopCount );
     
     // -------------------------------------------- other threads ------------------------------------------------
@@ -102,8 +104,6 @@ int main( int argc, char **argv )
     if ( ret ) {
         RKLog( "Error setting up data collector.\n" );
     }
-    
-    MOD->loopCount = NUM_PULSES - 2;
     
     RKLog( "Wait until dataCollector() is ready to fire ..." );
     sem_wait( &MOD->semHead );
