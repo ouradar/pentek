@@ -112,22 +112,16 @@ int main( int argc, char **argv )
 //    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 //    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
-    
     usleep(1000);
-    
-//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-//
-//    usleep(1000);
-//
-//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
-    RKLog( "Pulse A" );
-    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+//    RKLog( "Pulse A" );
+//    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
 
 //    RKLog( "Pulse B" );
 //    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+
+    RKLog( "Gate A" );
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
     RKLog( "Gate B" );
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );

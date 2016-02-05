@@ -39,21 +39,21 @@ void *dataCollector( void *input )
 
     int err_count = 0;
     while ( moduleResrc->active ) {
-//        for ( k = 0; k < NUM_RX; k++ ) {
-//            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
-//            if ( status != 0 ) {
-//                if ( err_count++ < 3 ) {
-//                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-//                } else if ( err_count == 3 ) {
-//                    fpathconf( stderr, "Last message repeated 3 times.\n" );
-//                    break;
-//                }
-//            }
-//        }
+        for ( k = 0; k < NUM_RX; k++ ) {
+            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
+            if ( status != 0 ) {
+                if ( err_count++ < 3 ) {
+                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+                } else if ( err_count == 3 ) {
+                    fpathconf( stderr, "Last message repeated 3 times.\n" );
+                    break;
+                }
+            }
+        }
         if ( moduleResrc->loopCount % 100 == 0 ) {
             printf( "\033[0mSample\n" );
         }
-        usleep( 1000 );
+//        usleep( 1000 );
     }
 
     // Flushes the data in FIFO buffers between PCI and RAM
@@ -71,7 +71,7 @@ void *dataCollector( void *input )
     
     FILE *fid = fopen( "test.bin", "w" );
     for ( i = 0; i < NUM_RX; i ++ ) {
-        fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), NUM_DMA_BUFS * moduleResrc->rxBufSize, fid );
+        fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), 2 * NUM_DMA_BUFS * moduleResrc->rxBufSize, fid );
     }
     RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_DMA_BUFS * moduleResrc->rxBufSize );
     fclose(fid);
@@ -351,7 +351,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 4;
+    MOD->loopCount = 6;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = 163840;
     MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation - 10 * 4;
@@ -483,7 +483,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         RKLog( "DMA Offset %ul  / %d", MOD->rxDmaBuf[0][1].usrBuf - MOD->rxDmaBuf[0][0].usrBuf, MOD->rxDmaBuf[0][0].bufferSize);
         
         // Actual data is in 16-bit I, 16-bit Q
-        MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_DMA_BUFS * MOD->txBufSize * sizeof(int16_t) * 2 );
+        MOD->rxHostBuf[ i ] = ( char * )malloc( 2 * NUM_DMA_BUFS * MOD->txBufSize * sizeof(int16_t) * 2 );
 
     }
     
@@ -656,7 +656,7 @@ int moduleInit( MODULE_RESRC *MOD )
     
     if ( MOD->verb )
     {
-        RKLog( "DDC synchronized.\n" );
+        RKLog( "Bus A (DDC) synchronized.\n" );
     }
     
     // Receiver link list & descriptors
@@ -767,7 +767,7 @@ int moduleInit( MODULE_RESRC *MOD )
         // Flush the CPU caches again
         PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
         
-        RKLog( "DMA[%d] will run.", i );
+        //RKLog( "DMA[%d] will run.", i );
         
         // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
         if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 4 + i ) < 0 )
@@ -846,6 +846,7 @@ int moduleInit( MODULE_RESRC *MOD )
                    ( ret == 3 ? "> 32-bits and violates the Nyquist limit" : "is unexplainable" ) ) );
         }
     }
+    RKLog( "DAC5688 intialized." );
 
     // Sync
     DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
@@ -912,10 +913,10 @@ int moduleInit( MODULE_RESRC *MOD )
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog( "DAC[%d] interrupt enabling error.", i );
+        RKLog( "DAC[%d] interrupt enabling error.", dacChan );
         return exitHandler( MOD );
     }
-    RKLog( "DAC interrupt enabled." );
+    RKLog( "DAC[%d] interrupt enabled.", dacChan );
 
     // Create a DMA Complete semaphore for this DAC
     if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
@@ -954,78 +955,68 @@ int moduleInit( MODULE_RESRC *MOD )
 
 // ----------------------------------------------------------------------------------------------------
 
-void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult )
+void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
-    static unsigned long l = 0;
-
-    const int dacChan = 0;
-
+    const int i = ( int )dacChan - P716x_DAC1;
+    
 //    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
     
-    if ( intResult->intCounter % 100 == 0 )
+    if ( ( intResult->intCounter - 1 ) % 100 == 0 )
     {
-        printf( "\033[1;35m <-   dacDmaIntHandler    %06lu  %lu\n", intResult->intCounter, l );
+        printf( "\033[1;35m <-   dacDmaIntHandler[%d]   %06lu\n", i, intResult->intCounter );
     }
     
-//    P716xDacDmaAbort( &M->p716xRegs, P716x_DAC1 );
-
     // Confirm this is a DUC DMA interrupt
-//    if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
-//    {
-//        if ( --M->loopCount <= 0 )
-//        {
-//            // Deactivate the master
-//            M->active = 0;
-//            
-//            // Disable the interrupt end
-//            P716xMaskDacInterrupt( dacRegs->interruptEnable, P716x_DAC_INTR_LINK_END );
-//            
-//            // Post semaphore for main program
-//            PTKIFC_SemaphorePost( M->ifcArgs, dacChan );
-//        }
-//    }
-}
-
-
-void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult )
-{
-    MODULE_RESRC *M = ( MODULE_RESRC * )userData;
-    
-    static unsigned long l = 0;
-    
-    const int i = ( int )dmaChannel;
-    
-    l += intResult->intLost;
-    if ( intResult->intCounter % 100 == 0 ) {
-        printf( "\033[1;3%dm   -> adcDmaIntHandler %d  %06lu  %lu   (%d)\n", (i > 1 ? 6 : i + 2), i, intResult->intCounter, l, M->loopCount );
-    }
-    
-//    for (int k = 0; k < NUM_DMA_BUFS; k++) {
-//        memcpy( &M->rxHostBuf[ i ][ k * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
-//    }
-    
-    int k = ( int )( ( intResult->intCounter - 1 ) % NUM_DMA_BUFS );
-    memcpy( &M->rxHostBuf[ i ][ k * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
-    while ( intResult->intLost > 0 )
+    if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
     {
-        intResult->intLost--;
-        k = k == NUM_DMA_BUFS - 1 ? 0 : k + 1;
-        memcpy( &M->rxHostBuf[ i ][ k * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
-    }
-
-    if (i == 1)
-    {
-        if ( --M->loopCount <= 0 )
+        if ( M->loopCount-- <= 0 )
         {
             // Deactivate the master
             M->active = 0;
             
-            // Post DAC semaphore for main program
-            PTKIFC_SemaphorePost( M->ifcArgs, 0 );
+            P716xDacDmaAbort( &M->p716xRegs, P716x_DAC1 );
+            
+            // Disable the interrupt end
+            P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
+            
+            // Post semaphore for main program
+            PTKIFC_SemaphorePost( M->ifcArgs, i );
         }
     }
+}
+
+
+void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RESULT *intResult )
+{
+    MODULE_RESRC *M = ( MODULE_RESRC * )userData;
+    
+    const int i = ( int )adcChan - P716x_ADC1;
+    
+    static unsigned long l = 0;
+    
+    if ( ! M->active ) {
+        return;
+    }
+    l += intResult->intLost;
+    
+    
+    if ( ( intResult->intCounter - 1 ) % 100 == 0 ) {
+        printf( "\033[1;3%lum   -> adcDmaIntHandler[%lu]   %06lu  %lu   (%d)\n", (i > 1 ? 6 : i + 2), i, intResult->intCounter, l, M->loopCount );
+    }
+    
+    int k = ( int )( ( intResult->intCounter - 1 ) % NUM_DMA_BUFS );
+    int q = ( int )( ( intResult->intCounter - 1 ) % ( 2 * NUM_DMA_BUFS ) );
+    
+    memcpy( &M->rxHostBuf[ i ][ q * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+
+//    while ( intResult->intLost > 0 )
+//    {
+//        intResult->intLost--;
+//        k = k == ( 2 * NUM_DMA_BUFS - 1 ) ? 0 : k + 1;
+//        memcpy( &M->rxHostBuf[ i ][ k * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+//    }
     
     PTKIFC_SemaphorePost( M->ifcArgs, 4 + i );
 }
