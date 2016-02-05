@@ -62,16 +62,16 @@ void *dataCollector( void *input )
         PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[ i ][ 0 ] );
     }
     
+    RKLog( "\033[1;37mWriting last frame of data ..." );
+
     printf( "\033[0m" );
-    
-    RKLog( "Writing last frame of data ..." );
 
     // Use this to read into MATLAB
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
     FILE *fid = fopen( "test.bin", "w" );
     for ( i = 0; i < NUM_RX; i ++ ) {
-        fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), 2 * NUM_DMA_BUFS * moduleResrc->rxBufSize, fid );
+        fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), NUM_PULSES * moduleResrc->rxBufSize, fid );
     }
     RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_DMA_BUFS * moduleResrc->rxBufSize );
     fclose(fid);
@@ -483,7 +483,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         RKLog( "DMA Offset %ul  / %d", MOD->rxDmaBuf[0][1].usrBuf - MOD->rxDmaBuf[0][0].usrBuf, MOD->rxDmaBuf[0][0].bufferSize);
         
         // Actual data is in 16-bit I, 16-bit Q
-        MOD->rxHostBuf[ i ] = ( char * )malloc( 2 * NUM_DMA_BUFS * MOD->txBufSize * sizeof(int16_t) * 2 );
+        MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_PULSES * MOD->rxBufSize );
 
     }
     
@@ -502,7 +502,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
 int moduleAlloc( MODULE_RESRC **MOD )
 {
-    return moduleAllocVerbose( MOD, 1 );
+    return moduleAllocVerbose( MOD, 2 );
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -672,8 +672,8 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
         
         // NOTE: .length is in number of 16−bit data samples.
-        rxLListDef.delay = 20;
-        rxLListDef.repeat = 0;                                                // Change to 1 for trigger mode
+        rxLListDef.delay = 1000;
+        rxLListDef.repeat = 0;                                                               // Change to 1 for trigger mode
         rxLListDef.length = ( NUM_DMA_BUFS * MOD->rxBufSize >> 2 ) - 1;                      // The last index
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
         
@@ -695,47 +695,76 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
         
         // Setup and apply the descriptor
+        int next = 1;
         for ( k = 0; k < NUM_DMA_BUFS; k++ )
         {
-            // First descriptor
-            if ( k == 0 )
+            // Even descrioptors for data
+            dmaDescriptor.linkCtrlWord
+            = ( ( next ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+            | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+            | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
+            dmaDescriptor.xferLength = MOD->rxBufSize;
+            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
+            if ( MOD->verb > 1 )
+            {
+                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x   next = %d", k, dmaDescriptor.linkCtrlWord, next );
+            }
+            // Apply the descriptor parameters
+            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, next++ );
+
+            // Odd descriptors for metadata
+            // Not the last descriptor
+            if ( k != ( NUM_DMA_BUFS - 1 ) )
             {
                 dmaDescriptor.linkCtrlWord
-                = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                = ( ( next ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
-            // Middle descriptors
-            else if ( k != ( NUM_DMA_BUFS - 1 ) )
-            {
-                dmaDescriptor.linkCtrlWord
-                = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
-            }
-            // Last descriptor
             else
             {
                 dmaDescriptor.linkCtrlWord
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
             }
-            
+            dmaDescriptor.xferLength = P716x_META_DATA_BUF_SIZE;
+            P716xSetAdcDmaLListDescriptorAddress( MOD->mdDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
             if ( MOD->verb > 1 )
             {
-                RKLog( " - dmaDescriptor.linkCtrlWord = 0x%08x", k, dmaDescriptor.linkCtrlWord );
+                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x   next = %d", k, dmaDescriptor.linkCtrlWord, next );
             }
-            
-            dmaDescriptor.xferLength = MOD->rxBufSize;
-            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
-
-//            RKLog( " - rxBufSize = %s   %x %x %x %08x\n", RKIntegerToCommaStyleString( MOD->rxBufSize ),
-//                  dmaDescriptor.linkCtrlWord, dmaDescriptor.xferLength, dmaDescriptor.mswAddress, dmaDescriptor.lswAddress );
-            
             // Apply the descriptor parameters
-            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, k );
+            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, next++ );
+            
+//            // Not the last descriptor
+//            if ( k != ( NUM_DMA_BUFS - 1 ) )
+//            {
+//                dmaDescriptor.linkCtrlWord
+//                = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+//                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+//                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+//            }
+//            // Last descriptor
+//            else
+//            {
+//                dmaDescriptor.linkCtrlWord
+//                = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+//                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+//                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
+//                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
+//            }
+//            dmaDescriptor.xferLength = MOD->rxBufSize;
+//            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
+//            if ( MOD->verb > 1 )
+//            {
+//                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x   next = %d", k, dmaDescriptor.linkCtrlWord, next++ );
+//            }
+//            // Apply the descriptor parameters
+//            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, k );
         }
         
         // Reset the DMA linked list engine and FIFO (again)
@@ -961,8 +990,6 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     
     const int i = ( int )dacChan - P716x_DAC1;
     
-//    P716x_DAC_REG_ADDR *dacRegs = &M->p716xRegs.dacRegs[ dacChan ];
-    
     if ( ( intResult->intCounter - 1 ) % 100 == 0 )
     {
         printf( "\033[1;35m <-   dacDmaIntHandler[%d]   %06lu\n", i, intResult->intCounter );
@@ -1003,19 +1030,20 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     
     
     if ( ( intResult->intCounter - 1 ) % 100 == 0 ) {
-        printf( "\033[1;3%lum   -> adcDmaIntHandler[%lu]   %06lu  %lu   (%d)\n", (i > 1 ? 6 : i + 2), i, intResult->intCounter, l, M->loopCount );
+        printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %06lu  %lu   (%d)\n", (i > 1 ? 6 : i + 2), i, intResult->intCounter, l, M->loopCount );
     }
     
     int k = ( int )( ( intResult->intCounter - 1 ) % NUM_DMA_BUFS );
-    int q = ( int )( ( intResult->intCounter - 1 ) % ( 2 * NUM_DMA_BUFS ) );
+    int p = ( int )( ( intResult->intCounter - 1 ) % NUM_PULSES );
     
-    memcpy( &M->rxHostBuf[ i ][ q * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+    memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
 
 //    while ( intResult->intLost > 0 )
 //    {
 //        intResult->intLost--;
-//        k = k == ( 2 * NUM_DMA_BUFS - 1 ) ? 0 : k + 1;
-//        memcpy( &M->rxHostBuf[ i ][ k * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+//        k = k == NUM_DMA_BUFS - 1 ? 0 : k + 1;
+//        p = p == NUM_PULSES - 1 ? 0 : p + 1;
+//        memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
 //    }
     
     PTKIFC_SemaphorePost( M->ifcArgs, 4 + i );

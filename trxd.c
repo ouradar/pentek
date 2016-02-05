@@ -103,6 +103,7 @@ int main( int argc, char **argv )
         RKLog( "Error setting up data collector.\n" );
     }
     
+    MOD->loopCount = NUM_PULSES - 2;
     
     RKLog( "Wait until dataCollector() is ready to fire ..." );
     sem_wait( &MOD->semHead );
@@ -112,7 +113,7 @@ int main( int argc, char **argv )
 //    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
 //    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
-    usleep(1000);
+    usleep(10000);
 
 //    RKLog( "Pulse A" );
 //    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
