@@ -121,11 +121,11 @@ int main( int argc, char **argv )
 //    RKLog( "Pulse B" );
 //    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
-    RKLog( "Gate A" );
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
-
     RKLog( "Gate B" );
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+    
+    RKLog( "Gate A" );
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
 #ifdef DEBUG_HEAVY
     
