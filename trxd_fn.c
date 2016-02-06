@@ -364,7 +364,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->loopCount = 6;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = 163840;
-    MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation - 10 * 4;
+    MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation;
     MOD->fid = NULL;
 
     // My own semaphore
@@ -490,10 +490,10 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
                 RKLog( " -  md[%d] @ %p", i, &MOD->mdDmaBuf[ i ] );
             }
         }
-        RKLog( "DMA Offset %ul  / %d", MOD->rxDmaBuf[0][1].usrBuf - MOD->rxDmaBuf[0][0].usrBuf, MOD->rxDmaBuf[0][0].bufferSize);
         
         // Actual data is in 16-bit I, 16-bit Q
         MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_PULSES * MOD->rxBufSize );
+        memset( MOD->rxHostBuf[ i ], 0x5a, NUM_PULSES * MOD->rxBufSize );
 
     }
     
@@ -512,7 +512,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
 int moduleAlloc( MODULE_RESRC **MOD )
 {
-    return moduleAllocVerbose( MOD, 3 );
+    return moduleAllocVerbose( MOD, 1 );
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -750,32 +750,6 @@ int moduleInit( MODULE_RESRC *MOD )
             }
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
-            
-//            // Not the last descriptor
-//            if ( k != ( NUM_DMA_BUFS - 1 ) )
-//            {
-//                dmaDescriptor.linkCtrlWord
-//                = ( ( k + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-//                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-//                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
-//            }
-//            // Last descriptor
-//            else
-//            {
-//                dmaDescriptor.linkCtrlWord
-//                = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-//                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-//                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
-//                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
-//            }
-//            dmaDescriptor.xferLength = MOD->rxBufSize;
-//            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
-//            if ( MOD->verb > 1 )
-//            {
-//                RKLog( " - dmaDescriptor[%d].linkCtrlWord = 0x%08x   next = %d", k, dmaDescriptor.linkCtrlWord, next++ );
-//            }
-//            // Apply the descriptor parameters
-//            P716xInitAdcDmaLListDescriptor( &dmaDescriptor, &MOD->p716xRegs, P716x_ADC1 + i, k );
         }
         
         // Flush the CPU caches, ADC input FIFOs
@@ -930,11 +904,12 @@ int moduleInit( MODULE_RESRC *MOD )
     
     // Module DMA channel setup
     
-    P716x_DAC_DMA_DESCRIPT_CWORD_PARAMS  dacDmaCword;
+    P716x_DAC_DMA_DESCRIPT_CWORD_PARAMS  dacDmaCword;   
     P716x_DAC_DMA_LLIST_DESCRIPTOR       dacDmaDescriptor;
     
     // Abort any existing transfers
     P716xSetDacDmaCtrlDmaAdvanceState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_ADV_WAIT );
+    
     
     // Set up DMA descriptor
     dacDmaCword.readReqSize        = P716x_DAC_DMA_CWORD_READ_REQ_SIZE_4096;
@@ -952,9 +927,23 @@ int moduleInit( MODULE_RESRC *MOD )
     
     // Program the DMA descriptor to RAM for channel [ dacChan ] with descriptor index = 0
     P716xInitDacDmaLListDescriptor( &dacDmaDescriptor, &MOD->p716xRegs, P716x_DAC1 + dacChan, 0 );
+
+    P716xDacDmaReset( &MOD->p716xRegs, P716x_DAC1 + dacChan );
+    
+//    for ( k = 0; k < 4; k++ )
+//    {
+//        dacDmaDescriptor.linkCtrlWord
+//        = ( ( k == 3 ? 0 : k + 1 ) << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+//        | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_4096
+//        | P716x_DAC_DMA_CWORD_START_MODE_AUTO
+//        | P716x_DAC_DMA_CWORD_LINK_END_INTR_ENABLE;
+//        dacDmaDescriptor.xferLength = MOD->txBufSize;
+//        P716xSetDacDmaLListDescriptorAddress( MOD->txDmaBuf.kernBuf, &dmaDescriptor.mswAddress, &dmaDescriptor.lswAddress );
+//        P716xInitDacDmaLListDescriptor( &dacDmaDescriptor, &MOD->p716xRegs, P716x_DAC1 + dacChan, k );
+//    }
+    
     
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
-    //status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_ALL, MOD, dacDmaIntHandler );
     status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_LINK_END, MOD, dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
     {
@@ -990,6 +979,9 @@ int moduleInit( MODULE_RESRC *MOD )
 
     //P716xRegDump( &MOD->p716xRegs, stderr );
 
+    P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
+    
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
     for ( i = 0; i < NUM_RX; i++ ) {
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );

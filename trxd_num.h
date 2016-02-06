@@ -14,7 +14,7 @@
 #define TRXD_IF_FREQ               150.0e6
 
 #define NUM_RX                       3
-#define NUM_DMA_BUFS                 4             // Changing this has major implications
+#define NUM_DMA_BUFS                 8             // Maximum of 256 (256 data + 256 metadata)
 #define NUM_PULSES                  32
 
 #endif
