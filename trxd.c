@@ -50,6 +50,22 @@ int loadWaveform( MODULE_RESRC *MOD )
         *sample++ = 0;
     }
     
+    // 2nd buffer
+    sample = ( int16_t * )MOD->txDmaBuf[ 2 ].usrBuf;
+    for ( ii = 0; ii < pwn; ii++ ) {
+        t = ( float )(pwn - ii) * 0.0001f;
+        m = ( float )ii * chirpRate * M_PI;
+        // I / Q
+        *sample++ = ( int16_t )( 25000.0f * cosf( m * t ) );
+        *sample++ = ( int16_t )( 25000.0f * sinf( m * t ) );
+    }
+    for ( ; ii < txBufLength; ii++ )
+    {
+        *sample++ = 0;
+        *sample++ = 0;
+    }
+    
+    
     if ( MOD->verb )
     {
         RKLog( "Total buffer width = %.2f us\n", ( float )MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq );
