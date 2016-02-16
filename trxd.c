@@ -3,7 +3,6 @@
 // include some outside functions
 #include "trxd_fn.c"
 
-
 int loadWaveform( MODULE_RESRC *MOD )
 {
     // Convert samples to the required format
@@ -21,10 +20,12 @@ int loadWaveform( MODULE_RESRC *MOD )
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
-    int16_t *sample = ( int16_t * )MOD->txDmaBuf.usrBuf;
+    int16_t *sample = ( int16_t * )MOD->txDmaBuf[ 0 ].usrBuf;
     
-    const int pwn = 20000;
     const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
+    const int pwn = min( 41000, txBufLength );
+    
+    RKLog( "pwn = %d / %d", pwn, txBufLength );
     
     // emulate < 100% duty cycle
     const float chirpRate = 0.001f;

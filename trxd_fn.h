@@ -15,6 +15,14 @@
 #include "rk_misc.h"
 #include "trxd_num.h"
 
+#ifndef max
+#define max(a, b)  ((a) > (b) ? (a) : (b))
+#endif
+
+#ifndef min
+#define min(a, b)  ((a) < (b) ? (a) : (b))
+#endif
+
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
 typedef struct MODULE_RESRC
 {
@@ -33,14 +41,14 @@ typedef struct MODULE_RESRC
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
-    PTK716X_DMA_BUFFER     txDmaBuf;
+    PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
     
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
-    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
-    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned int           rxBufSize;
     unsigned int           ddcDecimation;
     
@@ -82,6 +90,7 @@ enum {
     TRXD_EXIT_CODE_RX_PARAMS,
     TRXD_EXIT_CODE_DDC_FILTER_STAGE1,
     TRXD_EXIT_CODE_DDC_FILTER_STAGE2,
+    TRXD_EXIT_CODE_TX_SET_TOO_EARLY,
     TRXD_EXIT_CODE_UNKNOWN
 };
 
