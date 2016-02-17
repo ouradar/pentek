@@ -386,7 +386,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->loopCount = 6;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = 16384 * 8;
-    MOD->rxBufSize = MOD->txBufSize / MOD->ddcDecimation;
+    MOD->rxBufSize = MOD->txBufSize;
     MOD->fid = NULL;
 
     // My own semaphore
@@ -951,11 +951,13 @@ int moduleInit( MODULE_RESRC *MOD )
 
     txLListDef.delay = 1;
     txLListDef.repeat = 1;
-    txLListDef.length = ( MOD->txBufSize >> 2 ) - 1;
-    txLListDef.ramLength = MOD->txBufSize - 1;             // Different for QDR memory
-    txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;
+    txLListDef.length = ( MOD->txBufSize >> 2 ) - 1;                             // Sample ocount
+    txLListDef.ramLength = MOD->txBufSize - 1;                                   // NOTE: Different for QDR memory
+    txLListDef.ramOffset = 0;                                                    // Read data from the beginning
+    txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
     txLListDef.nextLinkDef = 0;
-
+    txLListDef.reserved = 0;
+    
     // Initialize the definition
     P716xInitDacOCtrlLList(&txLListDef, &MOD->p716xRegs, P716x_DAC1 + dacChan, 0 );
     P716xSetDacOutCtrlLListStart( MOD->p716xRegs.dacRegs[ dacChan ].outCtrllerLListStart, 0 );
@@ -967,10 +969,11 @@ int moduleInit( MODULE_RESRC *MOD )
     // Toggle sync to synchronize all DAC channels
 //    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
     
-    // Release DMA controller & FIFO
-//    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
-//    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
-//
+    // Reset & release DMA controller & the DMA FIFO; then abort any existing transfers
+    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
+    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
+    P716xSetDacDmaCtrlDmaAdvanceState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_ADV_WAIT );
+
 //    // Clear all DAC flags
 //    P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL );
     
