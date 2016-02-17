@@ -32,11 +32,11 @@ int loadWaveform( MODULE_RESRC *MOD )
     for ( ii = 0; ii < pwn; ii++ )
     {
         t = ( float )ii * 0.0001f;
-        m = ( float )ii * chirpRate * M_PI;
+        m = ( float )( ii + 5000 ) * chirpRate * M_PI;
 
         // I / Q
-        *sample++ = ( int16_t )( 25000.0f * cosf( m * t ) );
-        *sample++ = ( int16_t )( 25000.0f * sinf( m * t ) );
+        *sample++ = ( int16_t )( roundf( 32000.0f * cosf( m * t ) ) );
+        *sample++ = ( int16_t )( roundf( 32000.0f * sinf( m * t ) ) );
     }
     
     if ( MOD->verb )
@@ -50,14 +50,17 @@ int loadWaveform( MODULE_RESRC *MOD )
         *sample++ = 0;
     }
     
+    //memcpy( MOD->txDmaBuf[ 1 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
+    
     // 2nd buffer
     sample = ( int16_t * )MOD->txDmaBuf[ 2 ].usrBuf;
     for ( ii = 0; ii < pwn; ii++ ) {
-        t = ( float )(pwn - ii) * 0.0001f;
+        //t = ( float )(pwn - ii) * 0.0001f;
+        t = ( float )ii * 0.0001f;
         m = ( float )ii * chirpRate * M_PI;
         // I / Q
-        *sample++ = ( int16_t )( 25000.0f * cosf( m * t ) );
-        *sample++ = ( int16_t )( 25000.0f * sinf( m * t ) );
+        *sample++ = ( int16_t )( roundf( 15000.0f * cosf( m * t ) ) );
+        *sample++ = ( int16_t )( roundf( 15000.0f * sinf( m * t ) ) );
     }
     for ( ; ii < txBufLength; ii++ )
     {
@@ -127,22 +130,17 @@ int main( int argc, char **argv )
     
     // fire the gate --------------------------------------------------------------------
     
+    RKLog( "Pulse A" );
+    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+
+    RKLog( "Pulse B" );
+    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+
+//    RKLog( "Gate B" );
 //    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
+//    
+//    RKLog( "Gate A" );
 //    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
-
-    usleep(10000);
-
-//    RKLog( "Pulse A" );
-//    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
-
-//    RKLog( "Pulse B" );
-//    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
-
-    RKLog( "Gate B" );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-    
-    RKLog( "Gate A" );
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
 
 #ifdef DEBUG_HEAVY
     
