@@ -7,16 +7,6 @@ int loadWaveform( MODULE_RESRC *MOD )
 {
     // Convert samples to the required format
     
-    // Initiate DMA transfer
-    
-    // Setup DAC parameters
-    
-    // Setup DAC5688 chip parameters
-    
-    // Setup more registers for other parameters: PLL, interpolation, etc.
-    
-    // Retrieve DAC CLK
-    
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
@@ -53,7 +43,7 @@ int loadWaveform( MODULE_RESRC *MOD )
     //memcpy( MOD->txDmaBuf[ 1 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
     
     // 2nd buffer
-    sample = ( int16_t * )MOD->txDmaBuf[ 2 ].usrBuf;
+    sample = ( int16_t * )MOD->txDmaBuf[ 1 ].usrBuf;
     for ( ii = 0; ii < pwn; ii++ ) {
         //t = ( float )(pwn - ii) * 0.0001f;
         t = ( float )ii * 0.0001f;
@@ -68,6 +58,8 @@ int loadWaveform( MODULE_RESRC *MOD )
         *sample++ = 0;
     }
     
+    memcpy( MOD->txDmaBuf[ 2 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
+    memcpy( MOD->txDmaBuf[ 3 ].usrBuf, MOD->txDmaBuf[ 1 ].usrBuf, MOD->txBufSize );
     
     if ( MOD->verb )
     {
@@ -116,12 +108,14 @@ int main( int argc, char **argv )
     pthread_t tid;
     
     ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
-    if ( ret ) {
+    if ( ret )
+    {
         RKLog( "Error setting up sync bus monitor.\n" );
     }
     
     ret = pthread_create( &tid, NULL, dataCollector, ( void * )MOD );
-    if ( ret ) {
+    if ( ret )
+    {
         RKLog( "Error setting up data collector.\n" );
     }
     
@@ -130,11 +124,20 @@ int main( int argc, char **argv )
     
     // fire the gate --------------------------------------------------------------------
     
-    RKLog( "Pulse A" );
-    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+//    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+//    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
-    RKLog( "Pulse B" );
-    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+    for ( i = 0; i < 32; i++ )
+    {
+        P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
+        P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+        usleep( 20000 );
+        P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
+        P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+    }
+    
+//    RKLog( "Pulse B" );
+//    RKLog( "Pulse A" );
 
 //    RKLog( "Gate B" );
 //    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
@@ -178,6 +181,18 @@ int main( int argc, char **argv )
     P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
 
+    for ( i = 0; i < MOD->loopCount; i++ )
+    {
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+    }
+    
+    if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
+    {
+        fprintf( stderr, "Error in clock_gettime().\n" );
+    }
+    ts.tv_sec += 1;
+    sem_timedwait( &MOD->semHead, &ts );
+    
     // done
     return exitHandler( MOD );
     
