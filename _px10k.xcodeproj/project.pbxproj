@@ -141,6 +141,7 @@
 			buildSettings = {
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
@@ -162,6 +163,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,

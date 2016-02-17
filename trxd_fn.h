@@ -43,14 +43,16 @@ typedef struct MODULE_RESRC
     PTK716X_DMA_HANDLE    *txDmaHandle;
     PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
+    unsigned long          txTic;
     
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
     PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    unsigned int           rxBufSize;
     unsigned int           ddcDecimation;
+    unsigned int           rxBufSize;
+    unsigned long          rxTic[ NUM_RX ];
     
     char                  *rxHostBuf[ NUM_RX ];
     

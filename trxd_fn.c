@@ -24,7 +24,7 @@ void *dataCollector( void *input )
     
     int value;
     sem_getvalue( &moduleResrc->semHead, &value );
-    RKLog( "Start value of the semHead is %d\n", value );
+    RKLog( "Start value of the semHead is %d", value );
     
     for ( k = 0; k < NUM_RX; k++ ) {
         PTK716X_DMASyncCpu( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
@@ -35,37 +35,53 @@ void *dataCollector( void *input )
         RKLog( "Error posting semHead" );
     }
 
-    RKLog( "dataCollector() started." );
+    RKLog( "dataCollector() started.  rxTic = %d %d %d", moduleResrc->rxTic[0], moduleResrc->rxTic[1], moduleResrc->rxTic[2] );
 
     int err_count = 0;
-    while ( moduleResrc->active ) {
-//        for ( k = 0; k < NUM_RX; k++ ) {
-//            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
-//            if ( status != 0 ) {
-//                if ( err_count++ < 3 ) {
-//                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-//                } else if ( err_count == 3 ) {
-//                    fprintf( stderr, "Last message repeated 3 times.\n" );
-//                    break;
-//                }
-//            }
-//        }
+    while ( moduleResrc->active )
+    {
+        #ifdef WAIT_FOR_RX_SEM
+        for ( k = 0; k < NUM_RX; k++ ) {
+            status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
+            if ( status != 0 ) {
+                if ( err_count++ < 3 ) {
+                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+                } else if ( err_count == 3 ) {
+                    fprintf( stderr, "Last message repeated 3 times.\n" );
+                    break;
+                }
+            }
+        }
+        #endif
         status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 0, 0 );
-        if ( status != 0 ) {
-            if ( err_count++ < 3 ) {
+        if ( status != 0 )
+        {
+            if ( err_count++ < 3 )
+            {
                 fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-            } else if ( err_count == 3 ) {
+            }
+            else if ( err_count == 3 )
+            {
                 fprintf( stderr, "Last message repeated 3 times.\n" );
                 break;
             }
         }
-        if ( moduleResrc->loopCount % 100 == 0 ) {
-            printf( "\033[0mSample\n" );
+        if ( ( moduleResrc->txTic - 1 ) % 100 == 0 )
+        {
+            printf( "\033[1;35m <-   dacDmaIntHandler[0]   (loopCount:%d)\n", moduleResrc->loopCount );
+        }
+        for ( k = 0; k < NUM_RX; k++ )
+        {
+            if ( ( moduleResrc->rxTic[ k ] - 1 ) % 100 == 0 )
+            {
+                printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]\n", (k > 1 ? 6 : k + 2), k);
+            }
         }
     }
 
     // Flushes the data in FIFO buffers between PCI and RAM
-    for ( i = 0; i < NUM_RX; i++) {
+    for ( i = 0; i < NUM_RX; i++)
+    {
         PTK716X_DMASyncIo( &moduleResrc->rxDmaBuf[ i ][ 0 ] );
         PTK716X_DMASyncIo( &moduleResrc->mdDmaBuf[ i ][ 0 ] );
     }
@@ -80,14 +96,16 @@ void *dataCollector( void *input )
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
     FILE *fid = fopen( "test.bin", "w" );
-    for ( i = 0; i < NUM_RX; i ++ ) {
+    for ( i = 0; i < NUM_RX; i ++ )
+    {
         fwrite( moduleResrc->rxHostBuf[ i ], sizeof(char), NUM_PULSES * moduleResrc->rxBufSize, fid );
     }
     RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_RX_DMA_BUFS * moduleResrc->rxBufSize );
     fclose(fid);
     
     // Signal the main thread
-    if ( ( i = sem_post( &moduleResrc->semHead ) ) ) {
+    if ( ( i = sem_post( &moduleResrc->semHead ) ) )
+    {
         RKLog( "Error posting semHead" );
     }
 
@@ -447,6 +465,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             RKLog( " - buf[%d] @ %p", k, &MOD->txDmaBuf[ k ] );
         }
     }
+    // Set the tx counter to 0
+    MOD->txTic = 0;
     
     // Open a DMA channel for each input
     for ( i = 0; i < NUM_RX; i++ )
@@ -501,6 +521,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_PULSES * MOD->rxBufSize );
         memset( MOD->rxHostBuf[ i ], 0x5a, NUM_PULSES * MOD->rxBufSize );
 
+        // Set the rx counter to 0
+        MOD->rxTic[ i ] = 0;
     }
     
     status = PTKIFC_MutexCreate( MOD->ifcArgs, 0 );
@@ -730,8 +752,8 @@ int moduleInit( MODULE_RESRC *MOD )
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
 
-            // Descriptors for metadata
-            if ( k != ( NUM_RX_DMA_BUFS - 1 ) )
+            // Descriptors for corresponding metadata
+            if ( k < ( NUM_RX_DMA_BUFS - 1 ) )
             {
                 // Not the last descriptor
                 rxDmaDesc.linkCtrlWord
@@ -742,6 +764,7 @@ int moduleInit( MODULE_RESRC *MOD )
             }
             else
             {
+                // The last descriptors
                 rxDmaDesc.linkCtrlWord
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
@@ -897,35 +920,8 @@ int moduleInit( MODULE_RESRC *MOD )
     P716xSetDacGateTrigCtrlTriggerMode(        MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
     P716xSetDacGateTrigCtrlOutLListResetState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_OUT_CTRL_LLIST_RESET );
 
-//    P716xSetDacGateTrigCtrlGateSelect(     MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_GATE_AB_SEL_ALT );
-//    P716xSetDacGateTrigCtrlTriggerMode(    MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
-//    P716xSetDacGateTrigCtrlTrigHoldState(  MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_HOLD_ENABLE );
-
-    // Program Output Controller Linked List
-//    unsigned int offset = 0;
-//    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
-//        txLListDef.delay = 100;
-//        txLListDef.length = MOD->txBufSize - 1;
-//        txLListDef.repeat = 1;
-//        txLListDef.ramOffset = offset;
-//        txLListDef.ramLength = MOD->txBufSize - 1;
-//        if ( k == NUM_TX_DMA_BUFS - 1 ) {
-//            txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_IMMEDIATE;
-//            txLListDef.nextLinkDef = 0;
-//        } else {
-//            txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_IMMEDIATE;
-//            txLListDef.nextLinkDef = k + 1;
-//        }
-//        txLListDef.reserved = 0;
-//        
-//        // Initialize the definition
-//        P716xInitDacOCtrlLList(&txLListDef, &MOD->p716xRegs, dacChan, k);
-//        
-//        // Update the offset for next definition
-//        offset += MOD->txBufSize / 2;
-//    }
-//
-//    P716xSetDacOutCtrlLListStart( MOD->p716xRegs.dacRegs[ dacChan ].outCtrllerLListStart, 0 );
+//    P716xSetDacGateTrigCtrlGateSelect(         MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_GATE_AB_SEL_ALT );
+//    P716xSetDacGateTrigCtrlTrigHoldState(      MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_HOLD_ENABLE );
 
     txLListDef.delay = 100;
     txLListDef.repeat = 0;
@@ -965,9 +961,9 @@ int moduleInit( MODULE_RESRC *MOD )
     
     // Set up DMA descriptor
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++) {
-        // Everyone else besides the last descriptor
-        if ( k < NUM_TX_DMA_BUFS - 1 )
+        if ( k < ( NUM_TX_DMA_BUFS - 1 ) )
         {
+            // Everyone else besides the last descriptor
             txDmaDesc.linkCtrlWord
             = ( ( k + 1 ) << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_AUTO
@@ -976,8 +972,8 @@ int moduleInit( MODULE_RESRC *MOD )
             | P716x_DAC_DMA_CWORD_END_OF_CHAIN_DISABLE;
         }
         else
-        // The last descriptors
         {
+            // The last descriptors
             txDmaDesc.linkCtrlWord
             = ( 0 << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_AUTO
@@ -985,8 +981,7 @@ int moduleInit( MODULE_RESRC *MOD )
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_ENABLE
             | P716x_DAC_DMA_CWORD_END_OF_CHAIN_DISABLE;
         }
-        // Common descriptor parameters
-        txDmaDesc.xferLength    = MOD->txBufSize;
+        txDmaDesc.xferLength = MOD->txBufSize;
         P716xSetDacDmaLListDescriptorAddress( MOD->txDmaBuf[ k ].kernBuf, &txDmaDesc.mswAddress, &txDmaDesc.lswAddress );
         if ( MOD->verb > 2 )
         {
@@ -1012,10 +1007,18 @@ int moduleInit( MODULE_RESRC *MOD )
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
     P716xDacFifoFlush( &MOD->p716xRegs, P716x_DAC1 + dacChan );
 
-    
-    // Put Input DMA FIFO in reset
-//    P716xSetDacDmaCtrlDmaAdvanceState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_ADV_WAIT );
+    if ( status == P716x_DAC_CHAN_STAT_PWR_MGMNT_ACQ_TYPE_DDR )
+    {
+        // This is the delay following a trigger issued by the user.
+        // By default, the Dac Output Gate delay is set to 0x30, which
+        // works fine with QDR memory.  But for DDR memory, this value
+        // needs to be higher
+        //
+        P716xSetDacOutGateDelayValue( MOD->p716xRegs.dacRegs[ dacChan ].outGateDelay, 0x6F );
+        RKLog( "DAC Gate delay set to 0x6F" );
+    }
 
+    
     // Reset & Release Capture Memory
 //    P716xSetDacRamCtrlRamResetState( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
 //    P716xSetDacRamCtrlRamResetState( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RUN );
@@ -1141,11 +1144,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     
     const int i = ( int )dacChan - P716x_DAC1;
     
-    if ( ( intResult->intCounter - 1 ) % 100 == 0 )
-    {
-        printf( "\033[1;35m <-   dacDmaIntHandler[%d]   %06lu      (loopCount:%d)\n",
-               i, intResult->intCounter, M->loopCount );
-    }
+    M->txTic++;
     
     // Confirm this is a DUC DMA interrupt
     if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
@@ -1161,9 +1160,9 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             // Disable the interrupt end
             P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
             
-            // Post semaphore for main program
-            PTKIFC_SemaphorePost( M->ifcArgs, i );
         }
+        // Post semaphore for main program
+        PTKIFC_SemaphorePost( M->ifcArgs, i );
     }
 }
 
@@ -1174,24 +1173,14 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     
     const int i = ( int )adcChan - P716x_ADC1;
     
-    static unsigned long l = 0;
-    
     if ( ! M->active ) {
         return;
     }
-    
-    l += intResult->intLost;
     
 //    int k = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_RX_DMA_BUFS );
 //    int p = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_PULSES );
     int k = ( int )( ( intResult->intCounter - 1 ) % NUM_RX_DMA_BUFS );
     int p = ( int )( ( intResult->intCounter - 1 ) % NUM_PULSES );
-
-    if ( ( intResult->intCounter - 1 ) % 100 == 0 ) {
-        printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %06lu  %lu   (loopCount:%d  k:%d  p:%d)\n",
-               (i > 1 ? 6 : i + 2), i, intResult->intCounter, l, M->loopCount, k, p );
-    }
-    
     
     memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
 
@@ -1202,10 +1191,12 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 
         k = k == NUM_RX_DMA_BUFS - 1 ? 0 : k + 1;
         p = p == NUM_PULSES - 1 ? 0 : p + 1;
-//        k = k == 0 ? NUM_RX_DMA_BUFS - 1 : k - 1;
-//        p = p == 0 ? NUM_PULSES - 1 : p - 1;
         memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+        
+        M->rxTic[ i ]++;
     }
     
+    #ifdef WAIT_FOR_RX_SEM
     PTKIFC_SemaphorePost( M->ifcArgs, 4 + i );
+    #endif
 }
