@@ -10,12 +10,19 @@ int loadWaveform( MODULE_RESRC *MOD )
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
-    int16_t *sample = ( int16_t * )MOD->txDmaBuf[ 0 ].usrBuf;
+    //int16_t *sample = ( int16_t * )MOD->txDmaBuf[ 0 ].usrBuf;
     
     const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
     const int pwn = min( 41000, txBufLength );
     
-    RKLog( "pwn = %d / %d", pwn, txBufLength );
+    if ( MOD->verb )
+    {
+        RKLog( "Expected pulsewidth = %.2f us   (pwn = %d / %d)\n", ( float )pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq, pwn, txBufLength );
+    }
+    
+    
+    int16_t *localBuff = ( int16_t *)malloc( MOD->txBufSize );
+    int16_t *sample = localBuff;
     
     // emulate < 100% duty cycle
     const float chirpRate = 0.001f;
@@ -29,37 +36,48 @@ int loadWaveform( MODULE_RESRC *MOD )
         *sample++ = ( int16_t )( roundf( 32000.0f * sinf( m * t ) ) );
     }
     
-    if ( MOD->verb )
-    {
-        RKLog( "Expected pulsewidth = %.2f us\n", ( float )ii * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq );
-    }
-    
     for ( ; ii < txBufLength; ii++ )
     {
         *sample++ = 0;
         *sample++ = 0;
     }
-    
-    //memcpy( MOD->txDmaBuf[ 1 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
-    
-    // 2nd buffer
-    sample = ( int16_t * )MOD->txDmaBuf[ 1 ].usrBuf;
-    for ( ii = 0; ii < pwn; ii++ ) {
-        //t = ( float )(pwn - ii) * 0.0001f;
-        t = ( float )ii * 0.0001f;
-        m = ( float )ii * chirpRate * M_PI;
-        // I / Q
-        *sample++ = ( int16_t )( roundf( 15000.0f * cosf( m * t ) ) );
-        *sample++ = ( int16_t )( roundf( 15000.0f * sinf( m * t ) ) );
+
+    for ( ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2 ) {
+        memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
     }
-    for ( ; ii < txBufLength; ii++ )
+    
+    // Now we scale the samples
+    sample = localBuff;
+    for ( ii = 0; ii < pwn; ii++ )
     {
-        *sample++ = 0;
-        *sample++ = 0;
+        *sample++ >>= 1;
+        *sample++ >>= 1;
     }
+    for ( ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2 )
+    {
+        memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
+    }
+
+    free(localBuff);
     
-    memcpy( MOD->txDmaBuf[ 2 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
-    memcpy( MOD->txDmaBuf[ 3 ].usrBuf, MOD->txDmaBuf[ 1 ].usrBuf, MOD->txBufSize );
+//    // 2nd buffer
+//    sample = ( int16_t * )MOD->txDmaBuf[ 1 ].usrBuf;
+//    for ( ii = 0; ii < pwn; ii++ ) {
+//        //t = ( float )(pwn - ii) * 0.0001f;
+//        t = ( float )ii * 0.0001f;
+//        m = ( float )ii * chirpRate * M_PI;
+//        // I / Q
+//        *sample++ = ( int16_t )( roundf( 15000.0f * cosf( m * t ) ) );
+//        *sample++ = ( int16_t )( roundf( 15000.0f * sinf( m * t ) ) );
+//    }
+//    for ( ; ii < txBufLength; ii++ )
+//    {
+//        *sample++ = 0;
+//        *sample++ = 0;
+//    }
+//    
+//    memcpy( MOD->txDmaBuf[ 2 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
+//    memcpy( MOD->txDmaBuf[ 3 ].usrBuf, MOD->txDmaBuf[ 1 ].usrBuf, MOD->txBufSize );
     
     if ( MOD->verb )
     {

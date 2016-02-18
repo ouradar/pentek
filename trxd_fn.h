@@ -109,5 +109,6 @@ int moduleInit( MODULE_RESRC *MOD );
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
 void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
+void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult );
 
 #endif // trxd_fn_h
