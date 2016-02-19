@@ -450,7 +450,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
-        status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf[ k ], TRUE );
+        status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize << 1, &MOD->txDmaBuf[ k ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -961,9 +961,8 @@ int moduleInit( MODULE_RESRC *MOD )
         txLListDef.delay = 10;
         txLListDef.repeat = 1;
         txLListDef.length = ( MOD->txBufSize >> 2 ) - 1;                             // Sample count
-        txLListDef.ramLength = MOD->txBufSize - 1;                                   // NOTE: Different for QDR memory
+        txLListDef.ramLength = MOD->txBufSize >> 2 - 1;                              // NOTE: Different for QDR memory
         txLListDef.ramOffset = k * ( MOD->txBufSize >> 2 );                          // Read data from the corresponding RAM offset
-        //txLListDef.ramOffset = 0;                          // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 
@@ -991,20 +990,6 @@ int moduleInit( MODULE_RESRC *MOD )
 
     // Abort any existing transfers
     P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 + dacChan );
-    
-    
-    // Toggle sync to synchronize all DAC channels
-    //    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
-    
-    // Reset & release DMA controller & the DMA FIFO; then abort any existing transfers
-//    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
-//    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
-//    P716xSetDacDmaCtrlDmaAdvanceState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_ADV_WAIT );
-
-    
-
-    //P716xDacDmaReset( &MOD->p716xRegs, P716x_DAC1 + dacChan );
-
 
     // Set up DMA descriptor
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++) {
@@ -1065,9 +1050,9 @@ int moduleInit( MODULE_RESRC *MOD )
 //    P716xSetDacGateTrigCtrlOutLListResetState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_OUT_CTRL_LLIST_RUN );
 //    P716xSetDacGateTrigCtrlTrigClearState(     MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_RUN );
 //    
-//    // Flush the CPU caches, DAC input FIFOs
-//    PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
-//    P716xDacFifoFlush( &MOD->p716xRegs, P716x_DAC1 + dacChan );
+    // Flush the CPU caches, DAC input FIFOs
+    PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
+    P716xDacFifoFlush( &MOD->p716xRegs, P716x_DAC1 + dacChan );
 
     //  Clear all DAC interrupt flags
     P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL );
@@ -1118,10 +1103,10 @@ int moduleInit( MODULE_RESRC *MOD )
 //    P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL );
 //    status = P716xGetDacDmaStatus( MOD->p716xRegs.dacRegs[ dacChan ].dmaStatus, P716x_DAC_DMA_STAT_ALL_DATA_RCV );
     // Clear Chain End interrupt flag
-    P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[dacChan].interruptFlag, P716x_DAC_INTR_CHAIN_END );
+    P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[dacChan].interruptFlag, P716x_DAC_INTR_ALL );
 
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
-    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY | P716x_DAC_INTR_LINK_END, MOD, dacDmaIntHandler );
+    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY | P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
@@ -1168,8 +1153,8 @@ int moduleInit( MODULE_RESRC *MOD )
 //    }
 //    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END | P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
 
-    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
-    printf( "Before DMA is started, All Data Receive flag = 0x%x\n", status );
+//    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
+//    printf( "Before DMA is started, All Data Receive flag = 0x%x\n", status );
 
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
@@ -1185,9 +1170,6 @@ int moduleInit( MODULE_RESRC *MOD )
 
     BaseboardDelayuS( 500 );
     
-    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
-    printf( "After DMA is started for 500 us, All Data Receive flag = 0x%x\n", status );
-
     return 0;
 }
 
@@ -1204,8 +1186,8 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
         fprintf(stderr, "DAC FIFO empty %d\n", intResult->intCounter );
     }
     
-    // Confirm this is a DUC DMA interrupt
-    if ( intResult->intFlag & P716x_DAC_INTR_LINK_END )
+    // Confirm this is a wanted interrupt
+    if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT )
     {
         if ( M->loopCount-- <= 0 )
         {
