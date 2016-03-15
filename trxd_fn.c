@@ -550,8 +550,8 @@ int moduleInit( MODULE_RESRC *MOD )
     
     if ( NUM_RX_DMA_BUFS == 1 )
     {
-        RKLog( "I am not programmed to execute single-descriptor operations." );
         MOD->exitCode = TRXD_EXIT_CODE_INVALID_PREPROCESSOR;
+        RKLog( "I am not programmed to execute single-descriptor operations." );
         return exitHandler( MOD );
     }
     
@@ -581,6 +581,16 @@ int moduleInit( MODULE_RESRC *MOD )
         RKLog( "FPGA @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.brdClkFreq ) );
         RKLog( " ADC @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockAFreq ) );
         RKLog( " DAC @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.clockBFreq ) );
+    }
+    
+    status = P716xCdcCalcDividers( &MOD->p716xRegs,
+                                  &MOD->p716xGlobalParams.cdcParams,
+                                  MOD->p716xGlobalParams.brdClkFreq,
+                                  MOD->p716xGlobalParams.extRefClkFreq );
+    if ( status != PTK716X_STATUS_OK ) {
+        MOD->exitCode = TRXD_EXIT_CODE_BAD_CDC_PARAMS_FOR_REF_CLK;
+        RKLog( "Unable to derive CDC parameters for the reference clock. ");
+        return exitHandler( MOD );
     }
     
     // Apply the global parameters: CDC, SBUS, ADC, DDC, DAC, etc.
@@ -673,8 +683,8 @@ int moduleInit( MODULE_RESRC *MOD )
         status = P716xInitAdcRegs( &MOD->p716xAdcParams[ i ], &MOD->p716xRegs, i );
         if ( status )
         {
-            RKLog( "Error applying ADC parameters for cahnnel %d.", i );
             MOD->exitCode = TRXD_EXIT_CODE_RX_PARAMS;
+            RKLog( "Error applying ADC parameters for cahnnel %d.", i );
             return exitHandler( MOD );
         }
 
@@ -961,7 +971,7 @@ int moduleInit( MODULE_RESRC *MOD )
         txLListDef.delay = 10;
         txLListDef.repeat = 1;
         txLListDef.length = ( MOD->txBufSize >> 2 ) - 1;                             // Sample count
-        txLListDef.ramLength = MOD->txBufSize >> 2 - 1;                              // NOTE: Different for QDR memory
+        txLListDef.ramLength = ( MOD->txBufSize >> 2 ) - 1;                          // NOTE: Different for QDR memory
         txLListDef.ramOffset = k * ( MOD->txBufSize >> 2 );                          // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
@@ -985,8 +995,8 @@ int moduleInit( MODULE_RESRC *MOD )
     P716xSetDacOutCtrlLListStart( MOD->p716xRegs.dacRegs[ dacChan ].outCtrllerLListStart, 0 );
 
     // Reset & release DMA controller & the DMA FIFO
-    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
-    P716xSetDacDmaCtrlDmaResetState(   MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
+    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
+    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
 
     // Abort any existing transfers
     P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 + dacChan );
@@ -1043,8 +1053,9 @@ int moduleInit( MODULE_RESRC *MOD )
         // works fine with QDR memory.  But for DDR memory, this value
         // needs to be higher
         //
-        P716xSetDacOutGateDelayValue( MOD->p716xRegs.dacRegs[ dacChan ].outGateDelay, 0x6F );
-        RKLog( "DAC Gate delay set to 0x6F" );
+        const unsigned int gate_delay = 0x7F;
+        P716xSetDacOutGateDelayValue( MOD->p716xRegs.dacRegs[ dacChan ].outGateDelay, gate_delay );
+        RKLog( "DAC Gate delay set to 0x%X", gate_delay );
     }
     
 //    P716xSetDacGateTrigCtrlOutLListResetState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_OUT_CTRL_LLIST_RUN );
@@ -1085,7 +1096,7 @@ int moduleInit( MODULE_RESRC *MOD )
     } while ( status != P716x_DAC_DMA_STAT_ALL_DATA_RCV );
 
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
-    RKLog( "Capture count = %d / %d", status, MOD->txBufSize );
+    RKLog( "Capture count = \033[1;33m%d / %d\033[0m", status, MOD->txBufSize );
 
     // Flush the CPU caches again
 //    for (k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
