@@ -44,6 +44,7 @@ int loadWaveform( MODULE_RESRC *MOD )
 
     for ( ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2 ) {
         memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
+        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ ii ] );
     }
     
     // Now we scale the samples
@@ -56,6 +57,7 @@ int loadWaveform( MODULE_RESRC *MOD )
     for ( ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2 )
     {
         memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
+        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ ii ] );
     }
 
     free(localBuff);
