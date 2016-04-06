@@ -929,7 +929,7 @@ int moduleInit( MODULE_RESRC *MOD )
     {
         pllLock = DAC5688_REG_READ( ( unsigned int * )MOD->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
     } while ( ! pllLock );
-    RKLog( "DAC5688 intialized." );
+    RKLog( "DAC5688 intialized. PLL locked." );
 
     // Sync
     DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
@@ -957,6 +957,7 @@ int moduleInit( MODULE_RESRC *MOD )
         status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         BaseboardDelayuS( 10 );
     } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
+    RKLog( "FPGA clock detected." );
 
     // Clear the Trigger; Set into Gate/Trig mode; Activate; Reset the DMA
     P716xSetDacGateTrigCtrlTrigClearState(     MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );  // ASSERT = RESET
@@ -1008,8 +1009,8 @@ int moduleInit( MODULE_RESRC *MOD )
             // Everyone else besides the last descriptor
             txDmaDesc.linkCtrlWord
             = ( ( k + 1 ) << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_128
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_AUTO
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_256
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
             | P716x_DAC_DMA_CWORD_CHAIN_END_INTR_DISABLE
@@ -1020,8 +1021,8 @@ int moduleInit( MODULE_RESRC *MOD )
             // The last descriptors
             txDmaDesc.linkCtrlWord
             = ( 0 << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_128
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_AUTO
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_256
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
             | P716x_DAC_DMA_CWORD_CHAIN_END_INTR_ENABLE
