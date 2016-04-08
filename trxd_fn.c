@@ -1193,10 +1193,10 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     
     const int i = ( int )dacChan - P716x_DAC1;
     
-    DWORD tem = P716xGetDacInterruptFlag( M->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
-    if ( tem ) {
-        fprintf(stderr, "DAC FIFO empty %d\n", intResult->intCounter );
-    }
+    //DWORD tem = P716xGetDacInterruptFlag( M->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
+    //if ( tem ) {
+    //    fprintf(stderr, "DAC FIFO empty %d\n", intResult->intCounter );
+    //}
     
     // Confirm this is a wanted interrupt
     if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT )
