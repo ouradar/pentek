@@ -23,6 +23,9 @@
 #define min(a, b)  ((a) < (b) ? (a) : (b))
 #endif
 
+#define timeval_delta(T_begin, T_end)  ((double)(T_end.tv_sec - T_begin.tv_sec) + 1.0e-6 * (double)(T_end.tv_usec - T_begin.tv_usec))
+
+
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
 typedef struct MODULE_RESRC
 {

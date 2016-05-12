@@ -548,6 +548,8 @@ int moduleInit( MODULE_RESRC *MOD )
     DWORD status;
     unsigned int ret;
     
+    struct timeval t0, t1;
+    
     if ( NUM_RX_DMA_BUFS == 1 )
     {
         MOD->exitCode = TRXD_EXIT_CODE_INVALID_PREPROCESSOR;
@@ -1009,7 +1011,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // Everyone else besides the last descriptor
             txDmaDesc.linkCtrlWord
             = ( ( k + 1 ) << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_256
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_1024
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
@@ -1021,7 +1023,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // The last descriptors
             txDmaDesc.linkCtrlWord
             = ( 0 << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_256
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_1024
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
@@ -1078,6 +1080,8 @@ int moduleInit( MODULE_RESRC *MOD )
         return exitHandler( MOD );
     }
     
+    gettimeofday( &t0, NULL );
+    
     // Start the DAC DMA
     P716xDacDmaStart( &MOD->p716xRegs, dacChan );
 
@@ -1096,6 +1100,10 @@ int moduleInit( MODULE_RESRC *MOD )
         BaseboardDelayuS( 10 );
     } while ( status != P716x_DAC_DMA_STAT_ALL_DATA_RCV );
 
+    gettimeofday( &t1, NULL );
+    
+    RKLog( "DAC buffering took %.3f ms", timeval_delta(t0, t1) * 1000.0 );
+    
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
     RKLog( "Capture count = \033[1;33m%d / %d\033[0m", status, MOD->txBufSize );
 
