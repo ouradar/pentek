@@ -13,6 +13,10 @@
 // include Pentek High-Level Library routines
 #include "ptkhll.c"
 
+#define HIGHLIGHT_GREEN(x)     "\033[1;32m" x "\033[0m"
+#define HIGHLIGHT_YELLOW(x)    "\033[1;33m" x "\033[0m"
+#define HIGHLIGHT_RED(x)       "\033[1;31m" x "\033[0m"
+
 // -------------------------------------------------------------------------------------------------
 
 void *dataCollector( void *input )
@@ -1105,7 +1109,11 @@ int moduleInit( MODULE_RESRC *MOD )
     RKLog( "DAC buffering took %.3f ms", timeval_delta(t0, t1) * 1000.0 );
     
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
-    RKLog( "Capture count = \033[1;33m%d / %d\033[0m", status, MOD->txBufSize );
+    if (status == MOD->txBufSize) {
+        RKLog( "Capture count = " HIGHLIGHT_GREEN( "%d" ) " / " HIGHLIGHT_GREEN( "%d" ), status, MOD->txBufSize );
+    } else {
+        RKLog( "Capture count = " HIGHLIGHT_RED( "%d" ) " / " HIGHLIGHT_RED( "%d" ), status, MOD->txBufSize );
+    }
 
     // Flush the CPU caches again
 //    for (k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
