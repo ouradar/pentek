@@ -1015,7 +1015,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // Everyone else besides the last descriptor
             txDmaDesc.linkCtrlWord
             = ( ( k + 1 ) << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_1024
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_2048
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
@@ -1027,7 +1027,7 @@ int moduleInit( MODULE_RESRC *MOD )
             // The last descriptors
             txDmaDesc.linkCtrlWord
             = ( 0 << P716x_DAC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_1024
+            | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_2048
             | P716x_DAC_DMA_CWORD_READ_REQ_SIZE_MODE_MANUAL
             | P716x_DAC_DMA_CWORD_START_MODE_AUTO
             | P716x_DAC_DMA_CWORD_LINK_END_INTR_DISABLE
