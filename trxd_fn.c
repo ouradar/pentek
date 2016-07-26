@@ -534,11 +534,11 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         return exitHandler( MOD );
     }
 
-    RKLog( "BAR2 Base @ %p\n", ( void * )MOD->BAR2Base );
-    RKLog( "ADC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "ADC[1] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "ADC[2] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "DAC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+    RKLog( "BAR2Base @ %p\n", ( void * )MOD->BAR2Base );
+    RKLog( "ADC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 0 ] - ( void * )MOD->BAR2Base ) );
+    RKLog( "ADC[1] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 1 ] - ( void * )MOD->BAR2Base ) );
+    RKLog( "ADC[2] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 2 ] - ( void * )MOD->BAR2Base ) );
+    RKLog( "DAC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( unsigned long )( ( void * )&MOD->p716xRegs.dacRegs[ 0 ] - ( void * )MOD->BAR2Base ) );
 
     return 0;
 }
