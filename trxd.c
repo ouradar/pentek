@@ -118,7 +118,10 @@ int main( int argc, char **argv )
     }
 
     // -------------------------------------------------- body ---------------------------------------------------
+
+    //P716x_REG_WRITE( MOD->p716xRegs., <#_Value_#>)
     
+
     MOD->loopCount = NUM_PULSES - 2;
     
     RKLog( "Loop count = %d\n", MOD->loopCount );

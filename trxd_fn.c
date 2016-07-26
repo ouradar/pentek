@@ -533,7 +533,13 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         RKLog( "Error allocating mutex." );
         return exitHandler( MOD );
     }
-    
+
+    RKLog( "BAR2 Base @ %p\n", ( void * )MOD->BAR2Base );
+    RKLog( "ADC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+    RKLog( "ADC[1] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+    RKLog( "ADC[2] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+    RKLog( "DAC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+
     return 0;
 }
 
