@@ -534,11 +534,15 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         return exitHandler( MOD );
     }
 
-    RKLog( "BAR2Base @ %p\n", ( void * )MOD->BAR2Base );
-    RKLog( "ADC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 0 ] - ( void * )MOD->BAR2Base ) );
-    RKLog( "ADC[1] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 1 ] - ( void * )MOD->BAR2Base ) );
-    RKLog( "ADC[2] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( unsigned long )( ( void * )&MOD->p716xRegs.adcRegs[ 2 ] - ( void * )MOD->BAR2Base ) );
-    RKLog( "DAC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( unsigned long )( ( void * )&MOD->p716xRegs.dacRegs[ 0 ] - ( void * )MOD->BAR2Base ) );
+    RKLog( "sizeof(DWORD) = %u B = %u bit\n", sizeof( DWORD ), 8 * sizeof( DWORD ) );
+    RKLog( "BAR2Base @ %08p\n", MOD->BAR2Base );
+    DWORD o = MOD->BAR2Base;
+    RKLog( "ADC[0] Registers @ %08p  (%08x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( DWORD )&MOD->p716xRegs.adcRegs[ 0 ] - o );
+    RKLog( "ADC[1] Registers @ %08p  (%08x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( DWORD )&MOD->p716xRegs.adcRegs[ 1 ] - o );
+    RKLog( "ADC[2] Registers @ %08p  (%08x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( DWORD )&MOD->p716xRegs.adcRegs[ 2 ] - o );
+    RKLog( "DAC[0] Registers @ %08p  (%08x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( DWORD )&MOD->p716xRegs.dacRegs[ 0 ] - o );
+    RKLog( "DDC[0] Registers @ %08p  (%08x)\n", &MOD->p716xDdcRegs.channel[ 0 ].chanDecimation, ( DWORD )&MOD->p716xDdcRegs - o );
+    RKLog( "DDC[0] Registers @ %08p  (%08x)\n", &MOD->p716xDdcRegs, ( DWORD )&MOD->p716xDdcRegs - o );
 
     return 0;
 }

@@ -27,6 +27,9 @@
 
 
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
+// #define DWORD              unsigned long
+// #define BAR_ADDR           DWORD
+
 typedef struct MODULE_RESRC
 {
     DWORD                  moduleId;
