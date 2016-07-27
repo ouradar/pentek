@@ -535,10 +535,10 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     }
 
     RKLog( "BAR2 Base @ %p\n", ( void * )MOD->BAR2Base );
-    RKLog( "ADC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "ADC[1] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 1 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "ADC[2] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.adcRegs[ 2 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
-    RKLog( "DAC[0] Regiters @ %08p  (%x)\n", &MOD->p716xRegs.dacRegs[ 0 ], ( ( unsigned int )MOD->BAR2Base - ( unsigned int )&MOD->p716xRegs.adcRegs[ 0 ] ) );
+    RKLog( "ADC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
+    RKLog( "ADC[1] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
+    RKLog( "ADC[2] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
+    RKLog( "DAC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
 
     return 0;
 }
