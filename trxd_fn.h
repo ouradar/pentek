@@ -39,18 +39,20 @@ typedef struct MODULE_RESRC
     BAR_ADDR               BAR0Base;
     BAR_ADDR               BAR2Base;
     BAR_ADDR               BAR4Base;
+    P716x_BOARD_RESOURCE   p716xBrdResrc;
     P716x_REG_ADDR         p716xRegs;
     P716x_DDC_REG_ADDR     p716xDdcRegs;
-    P716x_BOARD_RESOURCE   p716xBrdResrc;
+    P716x_BFORM_REG_ADDR   p716xBFormRegs;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
-    
+
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
     PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
     unsigned long          txTic;
-    
+
+
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];

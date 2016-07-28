@@ -290,6 +290,7 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     P716xInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc, ( unsigned int )moduleResrc->moduleId );
     
     P716xInitDdcRegAddr( moduleResrc->BAR2Base, &moduleResrc->p716xDdcRegs );
+    P716xInitBFormRegAddr( moduleResrc->BAR2Base, &moduleResrc->p716xBFormRegs );
     
     // reset all registers to default values
     P716xResetRegs( &moduleResrc->p716xRegs );
@@ -534,11 +535,20 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         return exitHandler( MOD );
     }
 
+#define TRIG_REG_OFFSET   0x180000
+
+    unsigned int *trig_reg = (unsigned int *)MOD->BAR2Base + TRIG_REG_OFFSET;
+
     RKLog( "BAR2 Base @ %p\n", ( void * )MOD->BAR2Base );
-    RKLog( "ADC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
-    RKLog( "ADC[1] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
-    RKLog( "ADC[2] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
-    RKLog( "DAC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt, ( ( unsigned int )MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base ) );
+    RKLog( "ADC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base );
+    RKLog( "ADC[1] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt - MOD->BAR2Base );
+    RKLog( "ADC[2] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt - MOD->BAR2Base );
+    RKLog( "DAC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base );
+
+    RKLog( "DDC[0] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 0 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 0 ].chanDecimation - MOD->BAR2Base );
+    RKLog( "DDC[1] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 1 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 1 ].chanDecimation - MOD->BAR2Base );
+    RKLog( "DDC[2] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 2 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 2 ].chanDecimation - MOD->BAR2Base );
+    RKLog( "BFORM_SUM_CTRL  @ %p  (%x)\n", MOD->p716xBFormRegs.bformSumCtrl, ( unsigned int )MOD->p716xBFormRegs.bformSumCtrl - MOD->BAR2Base );
 
     return 0;
 }
