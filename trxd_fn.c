@@ -1235,7 +1235,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     {
         if ( M->loopCount-- <= 0 )
         {
-            printf( "\033[1;35m <-   Deactivate\n" );
+            printf( "\033[1;35m <-   Deactivate\033[0m\n" );
             // Deactivate the master
             M->active = 0;
             
@@ -1243,7 +1243,6 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             
             // Disable the interrupt end
             P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
-            
         }
         M->txTic++;
         // Post semaphore for dataCollector()
