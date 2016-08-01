@@ -151,20 +151,23 @@ int main( int argc, char **argv )
 //    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
 //    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
+    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
+    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
+
     unsigned int *trig_reg = ( unsigned int * )(MOD->BAR2Base + TRIG_REG_OFFSET);
 
     unsigned int m = 1;
 
+    P716xSetLedCtrlUserLedSource( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
+
     for ( i = 0; i < 32; i++ )
     {
-        P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-        P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-        //usleep( 20000 );
-        sleep( 1 );
+        //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
+        RKLog( "m = %d\n", m );
         *trig_reg = m++;
-
         P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
         P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
+        sleep( 1 );
     }
     
 //    RKLog( "Pulse B" );
@@ -188,23 +191,23 @@ int main( int argc, char **argv )
     // --------------------------------------------------   --------------------------------------------------
     
     struct timespec ts = {1, 0};
-    
-    i = 0;
-    while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
-    {
-        if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
-            fprintf( stderr, "Error in clock_gettime().\n" );
-        }
-        ts.tv_sec += 1;
-
-        i = sem_timedwait( &MOD->semHead, &ts );
-        
-        if ( i < 0 && errno != ETIMEDOUT ) {
-            fprintf( stderr, "Error in sem_timedwait().  i = %d / %d\n", i, errno );
-            sleep( 1 );
-        }
-    }
-    
+//
+//    i = 0;
+//    while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
+//    {
+//        if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
+//            fprintf( stderr, "Error in clock_gettime().\n" );
+//        }
+//        ts.tv_sec += 1;
+//
+//        i = sem_timedwait( &MOD->semHead, &ts );
+//        
+//        if ( i < 0 && errno != ETIMEDOUT ) {
+//            fprintf( stderr, "Error in sem_timedwait().  i = %d / %d\n", i, errno );
+//            sleep( 1 );
+//        }
+//    }
+//    
     MOD->active = 0;
     
     // stop the gate --------------------------------------------------------------------
