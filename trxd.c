@@ -122,7 +122,8 @@ int main( int argc, char **argv )
     //P716x_REG_WRITE( MOD->p716xRegs., <#_Value_#>)
     
 
-    MOD->loopCount = NUM_PULSES - 2;
+    //MOD->loopCount = NUM_PULSES - 2;
+    MOD->loopCount = 2000;
     
     RKLog( "Loop count = %d\n", MOD->loopCount );
     
@@ -150,11 +151,18 @@ int main( int argc, char **argv )
 //    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
 //    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
 
+    unsigned int *trig_reg = ( unsigned int * )(MOD->BAR2Base + TRIG_REG_OFFSET);
+
+    unsigned int m = 1;
+
     for ( i = 0; i < 32; i++ )
     {
         P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
         P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-        usleep( 20000 );
+        //usleep( 20000 );
+        sleep( 1 );
+        *trig_reg = m++;
+
         P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
         P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
     }

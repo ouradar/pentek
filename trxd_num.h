@@ -18,6 +18,6 @@
 #define NUM_TX_DMA_BUFS              4             // Maximum of 512
 #define NUM_PULSES                  32
 
-#define TRIG_REG_OFFSET            0x02000000
+#define TRIG_REG_OFFSET            0x00180000      // 0000 0000 0001 1000 , 0000 0000 0000 0000
 
 #endif
