@@ -15,10 +15,24 @@
 
 #define TRX_TRIG_REG_ORIGIN            0x001C0000      // 0000 0000 000(1 10)00 , 0000 0000 0000 0000
 #define TRX_TRIG_REG_GENERICS          0x00000000
-#define TRX_TRIG_REG_PARAMETERS        0x0000000A
+#define TRX_TRIG_REG_PARAMETERS        10
 
-#define TRX_TRIG_REG_INFO_MASK         0x0000000F
-#define TRX_TRIG_REG_CONFIG_MASK       0x000000F0
+//#define TRX_TRIG_REG_INFO_MASK         0x000000FF
+
+#define TRX_TRIG_CONTROL_RESET         0x0001
+#define TRX_TRIG_CONTROL_START         0x0002
+#define TRX_TRIG_CONTROL_UPDATE        0x0004
+
+#define TRX_TRIG_ENABLE_0              0x001
+#define TRX_TRIG_ENABLE_1              0x002
+#define TRX_TRIG_ENABLE_2              0x004
+#define TRX_TRIG_ENABLE_3              0x008
+#define TRX_TRIG_ENABLE_4              0x010
+#define TRX_TRIG_ENABLE_5              0x020
+#define TRX_TRIG_ENABLE_6              0x040
+#define TRX_TRIG_ENABLE_7              0x080
+#define TRX_TRIG_ENABLE_8              0x100
+#define TRX_TRIG_ENABLE_ALL            0x1FF
 
 typedef struct TRXD_TRIG_PORT {
     volatile unsigned int   delay;
@@ -31,10 +45,11 @@ typedef struct TRXD_TRIG_REG_PTR {
         uint32_t h[TRX_TRIG_REG_PARAMETERS];
         struct {
             uint32_t info;
+            uint32_t control;
             uint32_t config;
             uint32_t prt_1;
             uint32_t prt_2;
-            uint32_t reserved[4];
+            uint32_t reserved[3];
             uint32_t trig_en;
             uint32_t invert;
         };
@@ -45,5 +60,6 @@ typedef struct TRXD_TRIG_REG_PTR {
 typedef TRXD_TRIG_REG_PTR*  TRXD_TRIG_REG_ADDR;
 
 TRXD_TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base);
+void trigModuleInit(TRXD_TRIG_REG_ADDR trig);
 
 #endif /* trxd_trig_h */
