@@ -10,9 +10,6 @@
 #include <string.h>
 #include <time.h>
 
-#include <716x.h>                                  // 716x-family general header
-#include <716xddc.h>                               // DDC header file
-
 #include "trxd_fn.h"
 
 // PROGRAM_ID - this character string is used for output file names and output messages.

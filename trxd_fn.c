@@ -535,20 +535,19 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         return exitHandler( MOD );
     }
 
-    unsigned int *trig_reg = ( unsigned int * )(MOD->BAR2Base + TRIG_REG_OFFSET);
+    MOD->trig = trigModuleAlloc( MOD->BAR2Base );
 
-    RKLog( "BAR2 Base @ %p\n", ( void * )MOD->BAR2Base );
-    RKLog( "ADC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base );
-    RKLog( "ADC[1] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 1 ].chanStatPowerMgmnt - MOD->BAR2Base );
-    RKLog( "ADC[2] Regiters @ %p  (%x)\n", MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.adcRegs[ 2 ].chanStatPowerMgmnt - MOD->BAR2Base );
-    RKLog( "DAC[0] Regiters @ %p  (%x)\n", MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt, ( unsigned int )MOD->p716xRegs.dacRegs[ 0 ].chanStatPowerMgmnt - MOD->BAR2Base );
+    unsigned int *ptr = ( unsigned int * )( MOD->BAR2Base + TRX_TRIG_REG_ORIGIN );
 
-    RKLog( "DDC[0] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 0 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 0 ].chanDecimation - MOD->BAR2Base );
-    RKLog( "DDC[1] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 1 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 1 ].chanDecimation - MOD->BAR2Base );
-    RKLog( "DDC[2] Regiters @ %p  (%x)\n", MOD->p716xDdcRegs.channel[ 2 ].chanDecimation, ( unsigned int )MOD->p716xDdcRegs.channel[ 2 ].chanDecimation - MOD->BAR2Base );
-    RKLog( "BFORM_SUM_CTRL  @ %p  (%x)\n", MOD->p716xBFormRegs.bformSumCtrl, ( unsigned int )MOD->p716xBFormRegs.bformSumCtrl - MOD->BAR2Base );
+    unsigned int info = MOD->trig->info;
 
-    RKLog( "TRIG            @ %p  (%x)\n", trig_reg, ( unsigned int )trig_reg - MOD->BAR2Base );
+    RKLog( "ptr                     @ %p\n", ptr );
+    RKLog( "MOD->trig               @ %p\n", MOD->trig );
+    RKLog( "MOD->trig.info          = %x", info );
+    RKLog( "MOD->trig.port[0].delay @ %p\n", &MOD->trig->port[ 0 ].delay );
+    RKLog( "MOD->trig.port[0].width @ %p\n", &MOD->trig->port[ 0 ].width );
+    RKLog( "MOD->trig.port[1].delay @ %p\n", &MOD->trig->port[ 1 ].delay );
+    RKLog( "MOD->trig.port[1].width @ %p\n", &MOD->trig->port[ 1 ].width );
 
     return 0;
 }

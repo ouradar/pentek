@@ -12,8 +12,12 @@
 #include <semaphore.h>
 #include <errno.h>
 
+#include <716x.h>                                  // 716x-family general header
+#include <716xddc.h>                               // DDC header file
+
 #include "rk_misc.h"
 #include "trxd_num.h"
+#include "trxd_trig.h"
 
 #ifndef max
 #define max(a, b)  ((a) > (b) ? (a) : (b))
@@ -44,6 +48,7 @@ typedef struct MODULE_RESRC
     P716x_DDC_REG_ADDR     p716xDdcRegs;
     P716x_BFORM_REG_ADDR   p716xBFormRegs;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
+    TRXD_TRIG_REG_ADDR     trig;
 
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
