@@ -155,8 +155,6 @@ int main( int argc, char **argv )
     P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
     P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
 
-    //unsigned int *trig_reg = ( unsigned int * )(MOD->BAR2Base + TRX_TRIG_REG_ORIGIN);
-
     unsigned int m = 1;
 
     P716xSetLedCtrlUserLedSource( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
@@ -165,7 +163,6 @@ int main( int argc, char **argv )
     {
         //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
         RKLog( "m = %d\n", m );
-        //*trig_reg = m++;
         MOD->trig->port[ 0 ].delay = m++;
         P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
         P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
