@@ -14,7 +14,6 @@
 #define TRX_TRIG_COUNT                 9               // Number of output channels
 
 #define TRX_TRIG_REG_ORIGIN            0x001C0000      // 0000 0000 000(1 10)00 , 0000 0000 0000 0000
-#define TRX_TRIG_REG_GENERICS          0x00000000
 #define TRX_TRIG_REG_PARAMETERS        10
 
 //#define TRX_TRIG_REG_INFO_MASK         0x000000FF
@@ -49,7 +48,9 @@ typedef struct TRXD_TRIG_REG_PTR {
             uint32_t config;
             uint32_t prt_1;
             uint32_t prt_2;
-            uint32_t reserved[3];
+            uint32_t word_5_reseved;
+            uint32_t word_6_reseved;
+            uint32_t word_7_reseved;
             uint32_t trig_en;
             uint32_t invert;
         };

@@ -9,7 +9,7 @@
 
 TRXD_TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     TRXD_TRIG_REG_ADDR trig;
-    trig = (TRXD_TRIG_REG_ADDR)(BAR2Base + TRX_TRIG_REG_ORIGIN + TRX_TRIG_REG_GENERICS);
+    trig = (TRXD_TRIG_REG_ADDR)(BAR2Base + TRX_TRIG_REG_ORIGIN);
     return trig;
 }
 
