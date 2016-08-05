@@ -119,8 +119,6 @@ int main( int argc, char **argv )
     }
 
     // -------------------------------------------------- body ---------------------------------------------------
-
-    //P716x_REG_WRITE( MOD->p716xRegs., <#_Value_#>)
     
 
     //MOD->loopCount = NUM_PULSES - 2;
@@ -163,7 +161,7 @@ int main( int argc, char **argv )
     {
         //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
         RKLog( "m = %d\n", m );
-        MOD->trig->port[ 0 ].delay = m++;
+        //MOD->trig->port[ 0 ].delay = m++;
         P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
         P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
         sleep( 1 );

@@ -1211,8 +1211,10 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
+    trigModuleInit( MOD->trig );
+
     BaseboardDelayuS( 500 );
-    
+
     return 0;
 }
 

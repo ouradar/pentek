@@ -16,11 +16,10 @@
 #define TRX_TRIG_REG_ORIGIN            0x001C0000      // 0000 0000 000(1 10)00 , 0000 0000 0000 0000
 #define TRX_TRIG_REG_PARAMETERS        10
 
-//#define TRX_TRIG_REG_INFO_MASK         0x000000FF
-
-#define TRX_TRIG_CONTROL_RESET         0x0001
-#define TRX_TRIG_CONTROL_START         0x0002
-#define TRX_TRIG_CONTROL_UPDATE        0x0004
+#define TRX_TRIG_CONTROL_STANDBY       0
+#define TRX_TRIG_CONTROL_RESET         1
+#define TRX_TRIG_CONTROL_UPDATE        1 << 1
+#define TRX_TRIG_CONTROL_START         1 << 2
 
 #define TRX_TRIG_ENABLE_0              0x001
 #define TRX_TRIG_ENABLE_1              0x002
@@ -63,4 +62,7 @@ typedef TRXD_TRIG_REG_PTR*  TRXD_TRIG_REG_ADDR;
 TRXD_TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base);
 void trigModuleInit(TRXD_TRIG_REG_ADDR trig);
 
+void trigModuleStart(TRXD_TRIG_REG_ADDR trig);
+
 #endif /* trxd_trig_h */
+
