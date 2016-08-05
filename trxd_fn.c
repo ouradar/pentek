@@ -537,18 +537,6 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
     MOD->trig = trigModuleAlloc( MOD->BAR2Base );
 
-    unsigned int *ptr = ( unsigned int * )( MOD->BAR2Base + TRX_TRIG_REG_ORIGIN );
-
-    unsigned int info = MOD->trig->info;
-
-    RKLog( "ptr                     @ %p\n", ptr );
-    RKLog( "MOD->trig               @ %p\n", MOD->trig );
-    RKLog( "MOD->trig.info          = %x", info );
-    RKLog( "MOD->trig.port[0].delay @ %p\n", &MOD->trig->port[ 0 ].delay );
-    RKLog( "MOD->trig.port[0].width @ %p\n", &MOD->trig->port[ 0 ].width );
-    RKLog( "MOD->trig.port[1].delay @ %p\n", &MOD->trig->port[ 1 ].delay );
-    RKLog( "MOD->trig.port[1].width @ %p\n", &MOD->trig->port[ 1 ].width );
-
     return 0;
 }
 
@@ -1298,3 +1286,16 @@ void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_
     fprintf(stderr, "DAC FIFO empty %d\n", intResult->intCounter );
 }
 
+// ----------------------------------------------------------------------------------------------------
+
+void setPRT( MODULE_RESRC *MOD, const float period )
+{
+    return setDualPRT( MOD, period, period );
+}
+
+void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 )
+{
+
+    MOD->trig->prt_1 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period1);
+    MOD->trig->prt_2 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period2);
+}

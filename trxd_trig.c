@@ -7,18 +7,18 @@
 
 #include "trxd_trig.h"
 
-TRXD_TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
-    TRXD_TRIG_REG_ADDR trig;
-    trig = (TRXD_TRIG_REG_ADDR)(BAR2Base + TRX_TRIG_REG_ORIGIN);
+TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
+    TRIG_REG_ADDR trig;
+    trig = (TRIG_REG_ADDR)(BAR2Base + TRIG_REG_ORIGIN);
     return trig;
 }
 
-void trigModuleInit(TRXD_TRIG_REG_ADDR trig) {
-    trig->control = TRX_TRIG_CONTROL_RESET;
+void trigModuleInit(TRIG_REG_ADDR trig) {
+    trig->control = TRIG_CONTROL_RESET;
     trig->control = 0;
     trig->config = 0;
     trig->prt_1 = 100000;
-    trig->prt_2 = 200000;
+    trig->prt_2 = 100000;
     trig->invert = 0;
     trig->port[0].delay = 0;
     trig->port[0].width = 2000;
@@ -31,5 +31,23 @@ void trigModuleInit(TRXD_TRIG_REG_ADDR trig) {
     trig->port[4].delay = 0;
     trig->port[4].width = 100;
     trig->trig_en = 0x1F;
-    trig->control = TRX_TRIG_CONTROL_UPDATE;
+    trig->control = TRIG_CONTROL_UPDATE;
+    usleep(1);
+    trig->control = TRIG_CONTROL_STANDBY;
 }
+
+void trigModuleStart(TRIG_REG_ADDR trig) {
+    trig->control |= TRIG_CONTROL_RUN;
+}
+
+void trigModuleStop(TRIG_REG_ADDR trig) {
+    trig->control &= ~TRIG_CONTROL_RUN;
+}
+
+
+//RKLog( "MOD->trig               @ %p\n", MOD->trig );
+//RKLog( "MOD->trig.info          = %x\n", MOD->trig->info );
+//RKLog( "MOD->trig.port[0].delay @ %p\n", &MOD->trig->port[ 0 ].delay );
+//RKLog( "MOD->trig.port[0].width @ %p\n", &MOD->trig->port[ 0 ].width );
+//RKLog( "MOD->trig.port[1].delay @ %p\n", &MOD->trig->port[ 1 ].delay );
+//RKLog( "MOD->trig.port[1].width @ %p\n", &MOD->trig->port[ 1 ].width );

@@ -48,7 +48,7 @@ typedef struct MODULE_RESRC
     P716x_DDC_REG_ADDR     p716xDdcRegs;
     P716x_BFORM_REG_ADDR   p716xBFormRegs;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
-    TRXD_TRIG_REG_ADDR     trig;
+    TRIG_REG_ADDR          trig;
 
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
@@ -124,5 +124,10 @@ int moduleInit( MODULE_RESRC *MOD );
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
 void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult );
+
+// Trigger module
+void setPRT( MODULE_RESRC *MOD, const float period );
+void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 );
+uint32_t countForTime( const float time );
 
 #endif // trxd_fn_h

@@ -4,8 +4,7 @@
 #include "trxd_fn.c"
 #include "trxd_trig.c"
 
-int loadWaveform( MODULE_RESRC *MOD )
-{
+int loadWaveform(MODULE_RESRC *MOD) {
     // Convert samples to the required format
     
     // generate channel-packed IQ data
@@ -16,47 +15,41 @@ int loadWaveform( MODULE_RESRC *MOD )
     const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
     const int pwn = min( 41000, txBufLength );
     
-    if ( MOD->verb )
-    {
-        RKLog( "Expected pulsewidth = %.2f us   (pwn = %d / %d)\n", ( float )pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq, pwn, txBufLength );
+    if (MOD->verb) {
+        RKLog("Expected pulsewidth = %.2f us   (pwn = %d / %d)\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq, pwn, txBufLength);
     }
-    
-    
-    int16_t *localBuff = ( int16_t *)malloc( MOD->txBufSize );
+
+    int16_t *localBuff = (int16_t *)malloc(MOD->txBufSize);
     int16_t *sample = localBuff;
     
     // emulate < 100% duty cycle
     const float chirpRate = 0.001f;
-    for ( ii = 0; ii < pwn; ii++ )
-    {
-        t = ( float )ii * 0.0001f;
-        m = ( float )( ii + 5000 ) * chirpRate * M_PI;
+    for (ii = 0; ii < pwn; ii++) {
+        t = (float)ii * 0.0001f;
+        m = (float)(ii + 5000) * chirpRate * M_PI;
 
         // I / Q
-        *sample++ = ( int16_t )( roundf( 32000.0f * cosf( m * t ) ) );
-        *sample++ = ( int16_t )( roundf( 32000.0f * sinf( m * t ) ) );
+        *sample++ = (int16_t)(roundf(32000.0f * cosf(m * t)));
+        *sample++ = (int16_t)(roundf(32000.0f * sinf(m * t)));
     }
     
-    for ( ; ii < txBufLength; ii++ )
-    {
+    for (; ii < txBufLength; ii++) {
         *sample++ = 0;
         *sample++ = 0;
     }
 
-    for ( ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2 ) {
-        memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
-        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ ii ] );
+    for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2) {
+        memcpy(MOD->txDmaBuf[ii].usrBuf, localBuff, MOD->txBufSize);
+        PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
     
     // Now we scale the samples
     sample = localBuff;
-    for ( ii = 0; ii < pwn; ii++ )
-    {
+    for (ii = 0; ii < pwn; ii++) {
         *sample++ >>= 1;
         *sample++ >>= 1;
     }
-    for ( ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2 )
-    {
+    for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2) {
         memcpy( MOD->txDmaBuf[ ii ].usrBuf, localBuff, MOD->txBufSize );
         PTK716X_DMASyncCpu( &MOD->txDmaBuf[ ii ] );
     }
@@ -82,10 +75,9 @@ int loadWaveform( MODULE_RESRC *MOD )
 //    memcpy( MOD->txDmaBuf[ 2 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
 //    memcpy( MOD->txDmaBuf[ 3 ].usrBuf, MOD->txDmaBuf[ 1 ].usrBuf, MOD->txBufSize );
     
-    if ( MOD->verb )
-    {
-        RKLog( "Total buffer width = %.2f us\n", ( float )MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq );
-        RKLog( "Duty cycle = %.2f %\n", ( float )pwn / txBufLength * 100.0f );
+    if (MOD->verb) {
+        RKLog("Total buffer width = %.2f us\n", (float)MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("Duty cycle = %.2f %\n", (float)pwn / txBufLength * 100.0f);
     }
 
     return 0;
@@ -95,8 +87,7 @@ int loadWaveform( MODULE_RESRC *MOD )
 
 /**************************************************************************/
 
-int main( int argc, char **argv )
-{
+int main(int argc, char **argv) {
     int i;
     
     DWORD                status           = PTK716X_STATUS_OK;
@@ -104,23 +95,13 @@ int main( int argc, char **argv )
 
     int                  ret;
 
-    // -------------------------------------------------- alloc --------------------------------------------------
+    // ---------------------------------------------- alloc + init -----------------------------------------------
 
-    if ( ret = moduleAlloc( &MOD ) )
-    {
-        return ret;
-    }
-
-    // -------------------------------------------------- init  --------------------------------------------------
-    
-    if ( ret = moduleInit( MOD ) )
-    {
-        return ret;
-    }
+    if (ret = moduleAlloc(&MOD)) { return ret; }
+    if (ret = moduleInit(MOD)) { return ret; }
 
     // -------------------------------------------------- body ---------------------------------------------------
     
-
     //MOD->loopCount = NUM_PULSES - 2;
     MOD->loopCount = 2000;
     
@@ -130,20 +111,16 @@ int main( int argc, char **argv )
     
     pthread_t tid;
     
-    ret = pthread_create( &tid, NULL, boardBusMonitor, ( void * )MOD );
-    if ( ret )
-    {
+    if ((ret = pthread_create(&tid, NULL, boardBusMonitor, (void *)MOD)) > 0) {
         RKLog( "Error setting up sync bus monitor.\n" );
     }
     
-    ret = pthread_create( &tid, NULL, dataCollector, ( void * )MOD );
-    if ( ret )
-    {
+    if ((ret = pthread_create(&tid, NULL, dataCollector, (void *)MOD)) > 0) {
         RKLog( "Error setting up data collector.\n" );
     }
     
-    RKLog( "Wait until dataCollector() is ready to fire ..." );
-    sem_wait( &MOD->semHead );
+    RKLog("Wait until dataCollector() is ready to fire ...");
+    sem_wait(&MOD->semHead);
     
     // fire the gate --------------------------------------------------------------------
     
@@ -161,21 +138,11 @@ int main( int argc, char **argv )
     {
         //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
         RKLog( "m = %d\n", m );
-        //MOD->trig->port[ 0 ].delay = m++;
         P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
         P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
         sleep( 1 );
     }
     
-//    RKLog( "Pulse B" );
-//    RKLog( "Pulse A" );
-
-//    RKLog( "Gate B" );
-//    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_ACTIVE );
-//    
-//    RKLog( "Gate A" );
-//    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_ACTIVE );
-
 #ifdef DEBUG_HEAVY
     
     FILE *fid = fopen( "dac5866-reg.txt", "w" );
@@ -209,22 +176,16 @@ int main( int argc, char **argv )
     
     // stop the gate --------------------------------------------------------------------
 
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-
-    for ( i = 0; i < MOD->loopCount; i++ )
-    {
-        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+    for (i = 0; i < MOD->loopCount; i++) {
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 0);
     }
     
-    if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
-    {
-        fprintf( stderr, "Error in clock_gettime().\n" );
+    if (clock_gettime(CLOCK_REALTIME, &ts) == -1) {
+        RKLog("Error. Failed in clock_gettime().\n");
     }
     ts.tv_sec += 1;
-    sem_timedwait( &MOD->semHead, &ts );
+    sem_timedwait(&MOD->semHead, &ts);
     
     // done
-    return exitHandler( MOD );
-    
+    return exitHandler(MOD);
 }
