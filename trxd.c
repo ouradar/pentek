@@ -97,8 +97,8 @@ int main(int argc, char **argv) {
 
     // ---------------------------------------------- alloc + init -----------------------------------------------
 
-    if (ret = moduleAlloc(&MOD)) { return ret; }
-    if (ret = moduleInit(MOD)) { return ret; }
+    if ((ret = moduleAlloc(&MOD)) != 0) { return ret; }
+    if ((ret = moduleInit(MOD)) != 0) { return ret; }
 
     // -------------------------------------------------- body ---------------------------------------------------
     
@@ -124,30 +124,23 @@ int main(int argc, char **argv) {
     
     // fire the gate --------------------------------------------------------------------
     
-//    P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
-//    P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
-
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-
     unsigned int m = 1;
 
-    P716xSetLedCtrlUserLedSource( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
+    P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
 
-    for ( i = 0; i < 32; i++ )
-    {
+    for (i = 0; i < 32; i++) {
         //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
-        RKLog( "m = %d\n", m );
-        P716xPulseGenerate( MOD->p716xRegs.gateAGenerate );
-        P716xPulseGenerate( MOD->p716xRegs.gateBGenerate );
-        sleep( 1 );
+        RKLog("m = %d\n", m);
+        P716xPulseGenerate(MOD->p716xRegs.gateAGenerate);
+        P716xPulseGenerate(MOD->p716xRegs.gateBGenerate);
+        sleep(1);
     }
     
 #ifdef DEBUG_HEAVY
     
-    FILE *fid = fopen( "dac5866-reg.txt", "w" );
-    DAC5688RegDump( ( unsigned int * )MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, fid );
-    fclose( fid );
+    FILE *fid = fopen("dac5866-reg.txt", "w");
+    DAC5688RegDump((unsigned int *)MOD->p716xRegs.dacRegs[dacChan].serialAddr, fid);
+    fclose(fid);
     
 #endif
     
@@ -177,7 +170,7 @@ int main(int argc, char **argv) {
     // stop the gate --------------------------------------------------------------------
 
     for (i = 0; i < MOD->loopCount; i++) {
-        PTKIFC_SemaphorePost( MOD->ifcArgs, 0);
+        PTKIFC_SemaphorePost(MOD->ifcArgs, 0);
     }
     
     if (clock_gettime(CLOCK_REALTIME, &ts) == -1) {
