@@ -357,7 +357,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     if ( status == 0 )
     {
         // No module found
-        RKLog( "Could not find any transceiver modules." );
+        RKLog( "ERROR. Could not find any transceiver modules." );
         return EXIT_FAILURE;
     }
     else if ( status > 1 )
@@ -368,13 +368,10 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
     if ( MOD->moduleId == P71641_MODULE_ID || MOD->moduleId == P71741_MODULE_ID )
     {
-        printf( "I should have incorporated some codes for 641 or 741\n" );
+        RKLog( "ERROR: I should have incorporated some codes for 641 or 741\n" );
+        return EXIT_FAILURE;
     }
-    
-    // De-assert Gate A & Gate B
-    P716xSetGateGenState( MOD->p716xRegs.gateAGenerate, P716x_GATE_INACTIVE );
-    P716xSetGateGenState( MOD->p716xRegs.gateBGenerate, P716x_GATE_INACTIVE );
-    
+
     // Assign the output pointer for return
     *modRes = MOD;
     
@@ -385,7 +382,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 6;
+    MOD->loopCount = 16;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = 16384 * 8;
     MOD->rxBufSize = MOD->txBufSize;
@@ -480,7 +477,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
-            RKLog( "Error opening ADC DMA[%d].", i );
+            RKLog( "ERROR. Unable to open ADC DMA[%d].", i );
             return exitHandler( MOD );
         }
         if ( MOD->verb )
@@ -531,7 +528,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_MUTEX_ALLOCATION;
-        RKLog( "Error allocating mutex." );
+        RKLog( "ERROR. Failed to allocate mutex." );
         return exitHandler( MOD );
     }
 
@@ -576,13 +573,13 @@ int moduleInit( MODULE_RESRC *MOD )
     
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
-//    MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
-//    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
+    //MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
+    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
 
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
     MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
-//    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
-//    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
+    //MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
+    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
 
     if ( MOD->verb )
     {
@@ -1228,11 +1225,15 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             printf( "\033[1;35m <-   Deactivate\033[0m\n" );
             // Deactivate the master
             M->active = 0;
-            
+
+            stopPulsing( M );
+
             P716xDacDmaAbort( &M->p716xRegs, P716x_DAC1 );
             
             // Disable the interrupt end
             P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
+
+            usleep(1);
         }
         M->txTic++;
         // Post semaphore for dataCollector()
@@ -1282,8 +1283,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
-   // MODULE_RESRC *M = ( MODULE_RESRC * )userData;
-
+    // MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     fprintf(stderr, "DAC FIFO empty %d\n", intResult->intCounter );
 }
 

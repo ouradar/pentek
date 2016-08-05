@@ -9,12 +9,12 @@
 #define trxd_trig_h
 
 #include <stdio.h>
-#include <716x.h>                                      // 716x-family general header
+#include <716x.h>                                  // 716x-family general header
 
-#define TRIG_COUNT                 9               // Number of output channels
+#define TRIG_COUNT                 11              // Number of output channels, must match TRIGGER_COUNT in trig.vhd
 
-#define TRIG_REG_ORIGIN            0x001C0000      // 0000 0000 000(1 10)00 , 0000 0000 0000 0000
-#define TRIG_REG_PARAMETERS        10
+#define TRIG_REG_ORIGIN            0x001C0000      // BAR2 address: 0000 0000 000(1 11)00 , 0000 0000 0000 0000.
+#define TRIG_REG_PARAMETERS        10              // First 10 registers are for info, control, masing, etc.
 
 #define TRIG_CONTROL_STANDBY       0x00000000
 #define TRIG_CONTROL_RESET         0x00000001
@@ -30,9 +30,23 @@
 #define TRIG_ENABLE_6              0x040
 #define TRIG_ENABLE_7              0x080
 #define TRIG_ENABLE_8              0x100
-#define TRIG_ENABLE_ALL            0x1FF
+#define TRIG_ENABLE_TX             0x200
+#define TRIG_ENABLE_RX             0x400
+#define TRIG_ENABLE_ALL            0x7FF
 
-#define TRIG_CLK_FREQ              200.0e6
+enum TRIG_PORT {
+    TRIG_PORT_0 = 0,
+    TRIG_PORT_1 = 1,
+    TRIG_PORT_2 = 2,
+    TRIG_PORT_3 = 3,
+    TRIG_PORT_4 = 4,
+    TRIG_PORT_5 = 5,
+    TRIG_PORT_6 = 6,
+    TRIG_PORT_7 = 7,
+    TRIG_PORT_8 = 8,
+    TRIG_PORT_TX = 9,
+    TRIG_PORT_RX = 10
+};
 
 // Structure definitions
 typedef struct TRX_TRIG_PORT {
@@ -44,16 +58,16 @@ typedef struct TRIG_REG_PTR {
     union {
         uint32_t h[TRIG_REG_PARAMETERS];
         struct {
-            uint32_t info;
-            uint32_t control;
-            uint32_t config;
-            uint32_t prt_1;
-            uint32_t prt_2;
-            uint32_t word_5_reseved;
-            uint32_t word_6_reseved;
-            uint32_t word_7_reseved;
-            uint32_t trig_en;
-            uint32_t invert;
+            uint32_t info;                // Info: revision number, etc.
+            uint32_t control;             // Reset, update and start bits.
+            uint32_t config;              // Configuration.
+            uint32_t prt_1;               // PRT counter 1
+            uint32_t prt_2;               // PRT counter 2
+            uint32_t word_5_reseved;      // No use
+            uint32_t word_6_reseved;      // No use
+            uint32_t word_7_reseved;      // No use
+            uint32_t trig_en;             // Trigger mask, check TRIG_ENABLE_ALL
+            uint32_t invert;              // Active low option
         };
     };
     TRIG_PORT port[TRIG_COUNT];
@@ -69,5 +83,6 @@ void trigModuleInit(TRIG_REG_ADDR trig);
 // Common functions
 void trigModuleStart(TRIG_REG_ADDR trig);
 void trigModuleStop(TRIG_REG_ADDR trig);
+void trigModuleUpdate(TRIG_REG_ADDR trig);
 
 #endif /* trxd_trig_h */

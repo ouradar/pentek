@@ -30,10 +30,15 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->port[3].width = 3500;
     trig->port[4].delay = 0;
     trig->port[4].width = 100;
-    trig->trig_en = 0x1F;
+    trig->port[TRIG_PORT_TX].width = 2;
+    trig->port[TRIG_PORT_TX].delay = 400000;
+    trig->port[TRIG_PORT_RX].width = 2;
+    trig->port[TRIG_PORT_RX].delay = 0;
+    trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
     usleep(1);
     trig->control = TRIG_CONTROL_STANDBY;
+    printf("RX[%d] DELAY = %d\n", TRIG_PORT_RX, trig->port[TRIG_PORT_RX].delay);
 }
 
 void trigModuleStart(TRIG_REG_ADDR trig) {
@@ -46,9 +51,9 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
-    usleep(5);
+    usleep(1);
     trig->control &= ~TRIG_CONTROL_UPDATE;
-    usleep(5);
+    usleep(1);
 }
 
 //RKLog( "MOD->trig               @ %p\n", MOD->trig );

@@ -102,10 +102,9 @@ int main(int argc, char **argv) {
 
     // -------------------------------------------------- body ---------------------------------------------------
    
-    //setPRT(MOD, 0.25e-3);
-    setDualPRT(MOD, 0.5e-3, 0.25e-3);
-    startPulsing(MOD);
-    
+    setPRT(MOD, 0.5e-3);
+    //setDualPRT(MOD, 0.5e-3, 0.25e-3);
+
     // -------------------------------------------- other threads ------------------------------------------------
     
     pthread_t tid;
@@ -120,13 +119,13 @@ int main(int argc, char **argv) {
     
     RKLog("Wait until dataCollector() is ready to fire ...");
     sem_wait(&MOD->semHead);
-    
-    // fire the gate --------------------------------------------------------------------
-    
-    for (i = 0; i < 32; i++) {
-        RKLog("m = %d\n", i);
-        sleep(1);
-    }
+
+    usleep(1000);
+
+    startPulsing(MOD);
+
+    // wait a while for something to happen
+    usleep(500000);
     
 #ifdef DEBUG_HEAVY
     
@@ -166,7 +165,7 @@ int main(int argc, char **argv) {
     }
     
     if (clock_gettime(CLOCK_REALTIME, &ts) == -1) {
-        RKLog("Error. Failed in clock_gettime().\n");
+        RKLog("ERROR. Failed in clock_gettime().\n");
     }
     ts.tv_sec += 1;
     sem_timedwait(&MOD->semHead, &ts);
@@ -174,3 +173,4 @@ int main(int argc, char **argv) {
     // done
     return exitHandler(MOD);
 }
+
