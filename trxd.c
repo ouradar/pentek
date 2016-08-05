@@ -120,11 +120,11 @@ int main(int argc, char **argv) {
     pthread_t tid;
     
     if ((ret = pthread_create(&tid, NULL, boardBusMonitor, (void *)MOD)) > 0) {
-        RKLog( "Error setting up sync bus monitor.\n" );
+        RKLog("ERROR. Failed setting up sync bus monitor.\n");
     }
     
     if ((ret = pthread_create(&tid, NULL, dataCollector, (void *)MOD)) > 0) {
-        RKLog( "Error setting up data collector.\n" );
+        RKLog("ERROR. Failed setting up data collector.\n");
     }
     
     RKLog("Wait until dataCollector() is ready to fire ...");
