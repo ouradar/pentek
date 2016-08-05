@@ -20,25 +20,19 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->prt_1 = 100000;
     trig->prt_2 = 100000;
     trig->invert = 0;
-    trig->port[0].delay = 0;
-    trig->port[0].width = 2000;
-    trig->port[1].delay = 0;
-    trig->port[1].width = 2500;
-    trig->port[2].delay = 100;
-    trig->port[2].width = 4000;
-    trig->port[3].delay = 200;
-    trig->port[3].width = 3500;
-    trig->port[4].delay = 0;
-    trig->port[4].width = 100;
+    for (int i = 0; i < 9; i++) {
+        trig->port[i].width = 2;
+        trig->port[i].delay = 0;
+    }
     trig->port[TRIG_PORT_TX].width = 2;
-    trig->port[TRIG_PORT_TX].delay = 400000;
+    trig->port[TRIG_PORT_TX].delay = 0;
     trig->port[TRIG_PORT_RX].width = 2;
     trig->port[TRIG_PORT_RX].delay = 0;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
     usleep(1);
     trig->control = TRIG_CONTROL_STANDBY;
-    printf("RX[%d] DELAY = %d\n", TRIG_PORT_RX, trig->port[TRIG_PORT_RX].delay);
+    usleep(1);
 }
 
 void trigModuleStart(TRIG_REG_ADDR trig) {
@@ -56,9 +50,16 @@ void trigModuleUpdate(TRIG_REG_ADDR trig) {
     usleep(1);
 }
 
-//RKLog( "MOD->trig               @ %p\n", MOD->trig );
-//RKLog( "MOD->trig.info          = %x\n", MOD->trig->info );
-//RKLog( "MOD->trig.port[0].delay @ %p\n", &MOD->trig->port[ 0 ].delay );
-//RKLog( "MOD->trig.port[0].width @ %p\n", &MOD->trig->port[ 0 ].width );
-//RKLog( "MOD->trig.port[1].delay @ %p\n", &MOD->trig->port[ 1 ].delay );
-//RKLog( "MOD->trig.port[1].width @ %p\n", &MOD->trig->port[ 1 ].width );
+void trigModuleRegDump(const TRIG_REG_ADDR trig) {
+    printf("    trig                @ %p\n", trig);
+    printf("    trig->info          = %x\n", trig->info);
+    printf("    trig->control       = %x\n", trig->control);
+    printf("    trig->prt_1         = %d\n", trig->prt_1);
+    printf("    trig->prt_2         = %d\n", trig->prt_2);
+    printf("    trig->trig_en       = %x\n", trig->trig_en);
+    printf("    trig->invert        = %x\n", trig->invert);
+    for (int i = 0; i < TRIG_COUNT; i++) {
+        printf("    trig->port[%x].delay = %u\n", i, trig->port[i].delay);
+        printf("    trig->port[%x].width = %u\n", i, trig->port[i].width);
+    }
+}

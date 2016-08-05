@@ -84,5 +84,6 @@ void trigModuleInit(TRIG_REG_ADDR trig);
 void trigModuleStart(TRIG_REG_ADDR trig);
 void trigModuleStop(TRIG_REG_ADDR trig);
 void trigModuleUpdate(TRIG_REG_ADDR trig);
+void trigModuleRegDump(const TRIG_REG_ADDR trig);
 
 #endif /* trxd_trig_h */
