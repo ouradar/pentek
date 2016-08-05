@@ -576,14 +576,14 @@ int moduleInit( MODULE_RESRC *MOD )
     
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
-    MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
-    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
-    
+//    MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
+//    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
+
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
     MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
-    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
-    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
-    
+//    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
+//    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
+
     if ( MOD->verb )
     {
         RKLog( "ERef @ %11s Hz", RKIntegerToCommaStyleString( MOD->p716xGlobalParams.extRefClkFreq ) );
@@ -1191,9 +1191,10 @@ int moduleInit( MODULE_RESRC *MOD )
 
     //P716xRegDump( &MOD->p716xRegs, stderr );
 
+    P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
+
     P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
-    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
-    
+
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
     for ( i = 0; i < NUM_RX; i++ ) {
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
@@ -1295,9 +1296,17 @@ void setPRT( MODULE_RESRC *MOD, const float period )
 
 void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 )
 {
-
-    MOD->trig->prt_1 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period1);
-    MOD->trig->prt_2 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period2);
-    trigModuleUpdate(MOD->trig);
+    MOD->trig->prt_1 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period1 );
+    MOD->trig->prt_2 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period2 );
+    trigModuleUpdate( MOD->trig );
 }
 
+void startPulsing( MODULE_RESRC *MOD )
+{
+    trigModuleStart( MOD->trig );
+}
+
+void stopPulsing( MODULE_RESRC *MOD )
+{
+    trigModuleStop( MOD->trig );
+}

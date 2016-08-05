@@ -29,9 +29,9 @@
 
 #define timeval_delta(T_begin, T_end)  ((double)(T_end.tv_sec - T_begin.tv_sec) + 1.0e-6 * (double)(T_end.tv_usec - T_begin.tv_usec))
 
-
+// Some notes for convenient reference:
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
-// #define DWORD              unsigned long
+// #define DWORD              unsigned long (32-bit)
 // #define BAR_ADDR           DWORD
 
 typedef struct MODULE_RESRC
@@ -128,6 +128,7 @@ void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_
 // Trigger module
 void setPRT( MODULE_RESRC *MOD, const float period );
 void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 );
-uint32_t countForTime( const float time );
+void startPulsing( MODULE_RESRC *MOD );
+void stopPulsing( MODULE_RESRC *MOD );
 
 #endif // trxd_fn_h

@@ -104,10 +104,7 @@ int main(int argc, char **argv) {
    
     //setPRT(MOD, 0.25e-3);
     setDualPRT(MOD, 0.5e-3, 0.25e-3);
-    MOD->trig->control |= TRIG_CONTROL_RUN;
- 
-    //MOD->loopCount = NUM_PULSES - 2;
-    
+    startPulsing(MOD);
     
     // -------------------------------------------- other threads ------------------------------------------------
     
@@ -126,17 +123,8 @@ int main(int argc, char **argv) {
     
     // fire the gate --------------------------------------------------------------------
     
-    unsigned int m = 1;
-
-    
-
-    P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
-
     for (i = 0; i < 32; i++) {
-        //P716xSetUserLedState( MOD->p716xRegs.userLED, m % 2);
-        RKLog("m = %d\n", m);
-        P716xPulseGenerate(MOD->p716xRegs.gateAGenerate);
-        P716xPulseGenerate(MOD->p716xRegs.gateBGenerate);
+        RKLog("m = %d\n", i);
         sleep(1);
     }
     
