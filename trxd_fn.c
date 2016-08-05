@@ -1298,4 +1298,6 @@ void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 )
 
     MOD->trig->prt_1 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period1);
     MOD->trig->prt_2 = (uint32_t)(MOD->p716xGlobalParams.brdClkFreq * period2);
+    trigModuleUpdate(MOD->trig);
 }
+

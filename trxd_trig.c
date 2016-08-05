@@ -44,6 +44,12 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
     trig->control &= ~TRIG_CONTROL_RUN;
 }
 
+void trigModuleUpdate(TRIG_REG_ADDR trig) {
+    trig->control |= TRIG_CONTROL_UPDATE;
+    usleep(5);
+    trig->control &= ~TRIG_CONTROL_UPDATE;
+    usleep(5);
+}
 
 //RKLog( "MOD->trig               @ %p\n", MOD->trig );
 //RKLog( "MOD->trig.info          = %x\n", MOD->trig->info );

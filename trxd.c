@@ -101,11 +101,13 @@ int main(int argc, char **argv) {
     if ((ret = moduleInit(MOD)) != 0) { return ret; }
 
     // -------------------------------------------------- body ---------------------------------------------------
-    
+   
+    //setPRT(MOD, 0.25e-3);
+    setDualPRT(MOD, 0.5e-3, 0.25e-3);
+    MOD->trig->control |= TRIG_CONTROL_RUN;
+ 
     //MOD->loopCount = NUM_PULSES - 2;
-    MOD->loopCount = 2000;
     
-    RKLog( "Loop count = %d\n", MOD->loopCount );
     
     // -------------------------------------------- other threads ------------------------------------------------
     
@@ -125,6 +127,8 @@ int main(int argc, char **argv) {
     // fire the gate --------------------------------------------------------------------
     
     unsigned int m = 1;
+
+    
 
     P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
 
