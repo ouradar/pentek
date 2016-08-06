@@ -84,16 +84,16 @@ int main(int argc, char **argv) {
     setPRT(MOD, 0.5e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
-    MOD->trig->port[0].delay = 0;
+    MOD->trig->port[0].delay = 100;
     MOD->trig->port[0].width = 2000;
-    MOD->trig->port[1].delay = 0;
+    MOD->trig->port[1].delay = 100;
     MOD->trig->port[1].width = 2500;
-    MOD->trig->port[2].delay = 100;
+    MOD->trig->port[2].delay = 200;
     MOD->trig->port[2].width = 4000;
-    MOD->trig->port[3].delay = 200;
+    MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
-    MOD->trig->port[TRIG_PORT_TX].delay = 2000;
-    MOD->trig->port[TRIG_PORT_RX].delay = 30;
+    MOD->trig->port[TRIG_PORT_TX].delay = 10;
+    MOD->trig->port[TRIG_PORT_RX].delay = 50;
 
     // -------------------------------------------- other threads ------------------------------------------------
     
@@ -110,9 +110,7 @@ int main(int argc, char **argv) {
     RKLog("Wait until dataCollector() is ready to fire ...");
     sem_wait(&MOD->semHead);
 
-    usleep(10);
-
-    trigModuleRegDump(MOD->trig);
+    usleep(1000);
 
     startPulsing(MOD);
 

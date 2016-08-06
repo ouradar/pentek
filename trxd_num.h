@@ -12,10 +12,11 @@
 #define TRXD_DAC_CLK_FREQ          800.0e6         // Maximum DAC5688 output 800 Msps
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA in Hz
 #define TRXD_IF_FREQ               150.0e6         // IF of the DAC output in Hz
+#define TRXD_MAX_TX_SAMPLES      16384
 
 #define NUM_RX                       3
 #define NUM_RX_DMA_BUFS              8             // Maximum of 256 (256 data + 256 metadata)
 #define NUM_TX_DMA_BUFS              8             // Maximum of 512
-#define NUM_PULSES                  32
+#define NUM_PULSES                  16             // Number of pulses for test, this is np in vis.m
 
 #endif

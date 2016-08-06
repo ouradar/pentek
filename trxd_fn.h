@@ -57,6 +57,7 @@ typedef struct MODULE_RESRC
     unsigned int           txBufSize;
     unsigned long          txTic;
 
+    unsigned int           expectedTxCaptureCount;
 
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];

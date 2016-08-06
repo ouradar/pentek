@@ -7,13 +7,14 @@ clear variables
 % fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r');
 !scp -p root@anastasia:/root/trx/test.bin ~/Downloads/
 fid = fopen('~/Downloads/test.bin', 'r');
+np = fread(fid, 1, 'int16');
 r = fread(fid, inf, 'int16=>single');
 fclose(fid);
 
 d = r(1:2:end) + 1i * r(2:2:end);
 
 % Number of samples per channel
-np = 32;
+% np = 16;
 nc = numel(d) / 3;
 ns = nc / np;
 
@@ -48,6 +49,7 @@ end
 fprintf('%d ... %d (%d)\n', [ks, diff(ks, 1, 2)].');
 
 %% Plot
+fs = 200e6;
 if np <= 8
     clf
     ha = zeros(1, 2 * np);
@@ -66,17 +68,21 @@ if np <= 8
     title('DDC Samples')
 else
     clf
+    %down-sampling factor to ease the screen
+    ds = 16;
     axes('Unit', 'Normalized', 'Position', [0.05 0.03 0.9 0.94])
-    %scale = 0.40 / max(rx1_abs(:));
     scale = 0.0001;
-    hm = plot(rx1_abs * scale + ones(ns, 1) * (1:np));
+    t = repmat((0 : ds : ns - 1).' / fs * 1e6, [1, np]);
+    offset = repmat((1 : np), [size(t, 1), 1]);
+    hm = plot(t, rx1_abs(1 : ds : end, :) * scale + offset);
     hold on
-    hraw = plot(real(rx1) * scale + ones(ns, 1) * (1:np));
+    hraw = plot(t, real(rx1(1 : ds : end, :)) * scale + offset);
     hold off
-    set(gca, 'YDir', 'Reverse')
+    set(gca, 'YDir', 'Reverse', 'YTick', 1 : np)
     for ii = 1 : numel(hraw)
         c = get(hraw(ii), 'Color');
         set(hm(ii), 'Color', 0.25 * c + 0.7 * [1 1 1]);
     end
-    axis([0, ns + 1, 0, np])
+    axis([0, ns / fs * 1e6, 0.5, np + 0.5])
+    xlabel('Time (us)')
 end

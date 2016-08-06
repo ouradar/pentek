@@ -97,6 +97,8 @@ void *dataCollector( void *input )
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
     FILE *fid = fopen( "test.bin", "w" );
+    int16_t np = NUM_PULSES;
+    fwrite(&np, sizeof(int16_t), 1, fid);
     for ( i = 0; i < NUM_RX; i ++ )
     {
         fwrite( MOD->rxHostBuf[ i ], sizeof(char), NUM_PULSES * MOD->rxBufSize, fid );
@@ -378,16 +380,19 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Copy over the ifc, etc.
     MOD->exitCode = TRXD_EXIT_CODE_NO_ERROR;
     MOD->ifcArgs = ifcArgs;
-    
-    // other parameters that I added
+
+    // Other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
     MOD->loopCount = 16;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    MOD->txBufSize = 16384 * 8;
+    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * ( TRXD_DAC_CLK_FREQ / ( TRXD_BRD_CLK_FREQ / MOD->p716xBrdResrc.DDCDecMin ) );
     MOD->rxBufSize = MOD->txBufSize;
     MOD->fid = NULL;
 
+    // Derived expected returns for sanity checks
+    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof(uint32_t);
+    
     // My own semaphore
     if ( sem_init( &MOD->semHead, 0, 0 ) )
     {
@@ -452,7 +457,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
-        status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize << 1, &MOD->txDmaBuf[ k ], TRUE );
+        status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf[ k ], TRUE );
+        //status = PTK716X_DMAAllocMem( MOD->txDmaHandle, MOD->txBufSize / NUM_TX_DMA_BUFS, &MOD->txDmaBuf[ k ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -572,14 +578,14 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
     
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
-    //MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
-    //MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
-    //MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
+    MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
+    MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
+    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
 
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-    //MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
-    //MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
-    //MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
+    MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
+    MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
+    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
 
     if ( MOD->verb )
     {
@@ -719,13 +725,13 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Toggle sync to synchronize all DDC channels
-    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
     
-    //if ( MOD->verb )
-    //{
-    //    RKLog( "Bus A (DDC) synchronized." );
-    //}
-    
+    if ( MOD->verb )
+    {
+        RKLog( "Bus A (DDC) synchronized." );
+    }
+
     // Receive link list & descriptors
     P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
     P716x_ADC_DMA_LLIST_DESCRIPTOR        rxDmaDesc;
@@ -1109,10 +1115,11 @@ int moduleInit( MODULE_RESRC *MOD )
     RKLog( "DAC buffering took %.3f ms", timeval_delta(t0, t1) * 1000.0 );
     
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
-    if (status == MOD->txBufSize) {
-        RKLog( "Capture count = " HIGHLIGHT_GREEN( "%d" ) " / " HIGHLIGHT_GREEN( "%d" ), status, MOD->txBufSize );
+
+    if (status == MOD->expectedTxCaptureCount) {
+        RKLog( "Capture count = " HIGHLIGHT_GREEN( "%d" ) " / " HIGHLIGHT_GREEN( "%d" ), status, MOD->expectedTxCaptureCount );
     } else {
-        RKLog( "Capture count = " HIGHLIGHT_RED( "%d" ) " / " HIGHLIGHT_RED( "%d" ), status, MOD->txBufSize );
+        RKLog( "Capture count = " HIGHLIGHT_RED( "%d" ) " / " HIGHLIGHT_RED( "%d" ), status, MOD->expectedTxCaptureCount );
     }
 
     // Flush the CPU caches again
@@ -1256,12 +1263,14 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     if ( ! M->active ) {
         return;
     }
-    
+
 //    int k = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_RX_DMA_BUFS );
 //    int p = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_PULSES );
     int k = ( int )( ( intResult->intCounter - 1 ) % NUM_RX_DMA_BUFS );
     int p = ( int )( ( intResult->intCounter - 1 ) % NUM_PULSES );
-    
+
+    //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
+
     memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
 
     while ( intResult->intLost > 0 )
