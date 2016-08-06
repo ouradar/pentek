@@ -9,7 +9,8 @@ The main program to operate the Pentek 78621 digital transceiver board. This a P
 - One DUC (digial upconversion)
 - Reference clock at 5 MHz or 10 MHz
 - PCI Express Gen. 1 & 2
-- Self triggering / gating
+- Self triggering / gating (custom FPGA)
+- 8 external synchronized triggers (custom FPGA)
 
 Theory of Operations
 --------------------
@@ -17,6 +18,7 @@ Theory of Operations
 
 Main Program
 ------------
+`trxd` is the main transceiver daemon that runs continuously to operate the digital transceiver hardware.
 
 Dependency
 ----------
