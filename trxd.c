@@ -16,7 +16,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     
     if (MOD->verb) {
         RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %d / %d)\n", (float)pwn / txBufLength * 100.0f, pwn, txBufLength);
+        RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
     int16_t *wave_hi = (int16_t *)malloc(MOD->txBufSize);

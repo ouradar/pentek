@@ -1113,9 +1113,9 @@ int moduleInit( MODULE_RESRC *MOD )
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
 
     if (status == MOD->expectedTxCaptureCount) {
-        RKLog( "Capture count = " HIGHLIGHT_GREEN( "%d" ) " / " HIGHLIGHT_GREEN( "%d" ), status, MOD->expectedTxCaptureCount );
+        RKLog( "Capture count = " HIGHLIGHT_GREEN( "%s" ) " / " HIGHLIGHT_GREEN( "%s" ), RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
     } else {
-        RKLog( "Capture count = " HIGHLIGHT_RED( "%d" ) " / " HIGHLIGHT_RED( "%d" ), status, MOD->expectedTxCaptureCount );
+        RKLog( "Capture count = " HIGHLIGHT_RED( "%s" ) " / " HIGHLIGHT_GREEN( "%s" ), RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
     }
 
     // Flush the CPU caches again
