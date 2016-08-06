@@ -72,7 +72,6 @@ int loadWaveform(MODULE_RESRC *MOD) {
 /**************************************************************************/
 
 int main(int argc, char **argv) {
-    int i;
     
     DWORD                status           = PTK716X_STATUS_OK;
     MODULE_RESRC        *MOD              = NULL;
@@ -115,4 +114,3 @@ int main(int argc, char **argv) {
     // done
     return exitHandler(MOD);
 }
-

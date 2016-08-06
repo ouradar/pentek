@@ -103,13 +103,12 @@ void *dataCollector( void *input )
     {
         fwrite( MOD->rxHostBuf[ i ], sizeof(char), NUM_TEST_PULSES * MOD->rxBufSize, fid );
     }
-    RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_RX_DMA_BUFS * MOD->rxBufSize );
     fclose(fid);
     
     // Signal the main thread
     if ( ( i = sem_post( &MOD->semHead ) ) )
     {
-        RKLog( "Error posting semHead" );
+        RKLog( "ERROR. Failed posting semHead" );
     }
 
     return (void *)NULL;
@@ -384,7 +383,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 16;
+    MOD->loopCount = 12;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * ( TRXD_DAC_CLK_FREQ / ( TRXD_BRD_CLK_FREQ / MOD->p716xBrdResrc.DDCDecMin ) );
     MOD->rxBufSize = MOD->txBufSize;
@@ -1356,9 +1355,9 @@ void stopModule( MODULE_RESRC *MOD )
 
     // stop the gate --------------------------------------------------------------------
 
-    for ( i = 0; i < MOD->loopCount; i++ ) {
-        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
-    }
+//    for ( i = 0; i < MOD->loopCount; i++ ) {
+//        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+//    }
 
     if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
         RKLog("ERROR. Failed in clock_gettime().\n");

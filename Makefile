@@ -40,3 +40,4 @@ clean:
 	rm -f *.o *.a
 	rm -f $(MYLIB) $(PROGS)
 	rm -rf *.dSYM
+
