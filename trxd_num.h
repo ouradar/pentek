@@ -15,8 +15,8 @@
 #define TRXD_MAX_TX_SAMPLES      16384
 
 #define NUM_RX                       3
-#define NUM_RX_DMA_BUFS              8             // Maximum of 256 (256 data + 256 metadata)
-#define NUM_TX_DMA_BUFS              8             // Maximum of 512
-#define NUM_PULSES                  16             // Number of pulses for test, this is np in vis.m
+#define NUM_RX_DMA_BUFS             16             // Maximum of 256 (256 data + 256 metadata)
+#define NUM_TX_DMA_BUFS             16             // Maximum of 512
+#define NUM_TEST_PULSES             16             // Number of pulses for test, this is np in vis.m
 
 #endif

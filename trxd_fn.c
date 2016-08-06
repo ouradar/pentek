@@ -97,11 +97,11 @@ void *dataCollector( void *input )
     //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
     
     FILE *fid = fopen( "test.bin", "w" );
-    int16_t np = NUM_PULSES;
+    int16_t np = NUM_TEST_PULSES;
     fwrite(&np, sizeof(int16_t), 1, fid);
     for ( i = 0; i < NUM_RX; i ++ )
     {
-        fwrite( MOD->rxHostBuf[ i ], sizeof(char), NUM_PULSES * MOD->rxBufSize, fid );
+        fwrite( MOD->rxHostBuf[ i ], sizeof(char), NUM_TEST_PULSES * MOD->rxBufSize, fid );
     }
     RKLog( "fpos = %d / %d\n", ftell( fid ), NUM_RX * NUM_RX_DMA_BUFS * MOD->rxBufSize );
     fclose(fid);
@@ -523,8 +523,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         }
         
         // Actual data is in 16-bit I, 16-bit Q
-        MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_PULSES * MOD->rxBufSize );
-        memset( MOD->rxHostBuf[ i ], 0x5a, NUM_PULSES * MOD->rxBufSize );
+        MOD->rxHostBuf[ i ] = ( char * )malloc( NUM_TEST_PULSES * MOD->rxBufSize );
+        //memset( MOD->rxHostBuf[ i ], 0x5a, NUM_TEST_PULSES * MOD->rxBufSize );
 
         // Set the rx counter to 0
         MOD->rxTic[ i ] = 0;
@@ -1265,9 +1265,9 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     }
 
 //    int k = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_RX_DMA_BUFS );
-//    int p = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_PULSES );
+//    int p = ( int )( ( intResult->intCounter + NUM_RX_DMA_BUFS - 2 ) % NUM_TEST_PULSES );
     int k = ( int )( ( intResult->intCounter - 1 ) % NUM_RX_DMA_BUFS );
-    int p = ( int )( ( intResult->intCounter - 1 ) % NUM_PULSES );
+    int p = ( int )( ( intResult->intCounter - 1 ) % NUM_TEST_PULSES );
 
     //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
 
@@ -1279,7 +1279,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
         intResult->intCounter++;
 
         k = k == NUM_RX_DMA_BUFS - 1 ? 0 : k + 1;
-        p = p == NUM_PULSES - 1 ? 0 : p + 1;
+        p = p == NUM_TEST_PULSES - 1 ? 0 : p + 1;
         memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
         
         M->rxTic[ i ]++;
