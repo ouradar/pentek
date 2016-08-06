@@ -19,19 +19,33 @@ ns = nc / np;
 
 rx1 = reshape(d(1:nc), [ns, np]);
 rx2 = reshape(d(nc+1:nc+nc), [ns np]);
+rx1_abs = abs(rx1);
+
+%% Find a good threshold
+ii = find(rx1_abs(:, 1) > 500, 1);
+jj = find(rx1_abs(:, 1) > 500, 1, 'last');
+th_even = mean(abs(rx1_abs(ii:jj, 1))) * 0.25;
+th_odd = mean(abs(rx1_abs(ii:jj, 2))) * 0.25;
+fprintf('even @ %.0f   odd @ %.0f\n', th_even, th_odd);
 
 % Find the edge
-ids = zeros(np, 2);
-rx1_abs = abs(rx1);
-for id = 1: np
-    ii = find(rx1_abs(:, id) > 100, 1);
-    jj = find(rx1_abs(:, id) > 100, 1, 'last');
+ks = zeros(np, 2);
+for k = 1: 2 : np
+    ii = find(rx1_abs(:, k) > th_even, 1);
+    jj = find(rx1_abs(:, k) > th_even, 1, 'last');
     if ~isempty(ii) && ~isempty(jj)
-        ids(id, 1) = ii;
-        ids(id, 2) = jj;
+        ks(k, 1) = ii;
+        ks(k, 2) = jj;
+    end
+    
+    ii = find(rx1_abs(:, k + 1) > th_odd, 1);
+    jj = find(rx1_abs(:, k + 1) > th_odd, 1, 'last');
+    if ~isempty(ii) && ~isempty(jj)
+        ks(k + 1, 1) = ii;
+        ks(k + 1, 2) = jj;
     end
 end
-disp(ids)
+fprintf('%d ... %d (%d)\n', [ks, diff(ks, 1, 2)].');
 
 %% Plot
 if np <= 8

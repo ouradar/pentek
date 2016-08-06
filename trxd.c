@@ -10,10 +10,9 @@ int loadWaveform(MODULE_RESRC *MOD) {
     // generate channel-packed IQ data
     int ii = 0;
     float m, t;
-    //int16_t *sample = ( int16_t * )MOD->txDmaBuf[ 0 ].usrBuf;
-    
+
     const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
-    const int pwn = min( 41000, txBufLength );
+    const int pwn = min(20000, txBufLength);
     
     if (MOD->verb) {
         RKLog("Expected pulsewidth = %.2f us   (pwn = %d / %d)\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq, pwn, txBufLength);
@@ -27,17 +26,15 @@ int loadWaveform(MODULE_RESRC *MOD) {
     for (ii = 0; ii < pwn; ii++) {
         t = (float)ii * 0.0001f;
         m = (float)(ii + 5000) * chirpRate * M_PI;
-
-        // I / Q
         *sample++ = (int16_t)(roundf(32000.0f * cosf(m * t)));
         *sample++ = (int16_t)(roundf(32000.0f * sinf(m * t)));
     }
-    
     for (; ii < txBufLength; ii++) {
         *sample++ = 0;
         *sample++ = 0;
     }
 
+    // Even buffer
     for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2) {
         memcpy(MOD->txDmaBuf[ii].usrBuf, localBuff, MOD->txBufSize);
         PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
@@ -49,32 +46,14 @@ int loadWaveform(MODULE_RESRC *MOD) {
         *sample++ >>= 1;
         *sample++ >>= 1;
     }
+    // Odd buffer
     for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2) {
         memcpy(MOD->txDmaBuf[ii].usrBuf, localBuff, MOD->txBufSize);
         PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
 
     free(localBuff);
-    
-//    // 2nd buffer
-//    sample = ( int16_t * )MOD->txDmaBuf[ 1 ].usrBuf;
-//    for ( ii = 0; ii < pwn; ii++ ) {
-//        //t = ( float )(pwn - ii) * 0.0001f;
-//        t = ( float )ii * 0.0001f;
-//        m = ( float )ii * chirpRate * M_PI;
-//        // I / Q
-//        *sample++ = ( int16_t )( roundf( 15000.0f * cosf( m * t ) ) );
-//        *sample++ = ( int16_t )( roundf( 15000.0f * sinf( m * t ) ) );
-//    }
-//    for ( ; ii < txBufLength; ii++ )
-//    {
-//        *sample++ = 0;
-//        *sample++ = 0;
-//    }
-//    
-//    memcpy( MOD->txDmaBuf[ 2 ].usrBuf, MOD->txDmaBuf[ 0 ].usrBuf, MOD->txBufSize );
-//    memcpy( MOD->txDmaBuf[ 3 ].usrBuf, MOD->txDmaBuf[ 1 ].usrBuf, MOD->txBufSize );
-    
+
     if (MOD->verb) {
         RKLog("Total buffer width = %.2f us\n", (float)MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
         RKLog("Duty cycle = %.2f %\n", (float)pwn / txBufLength * 100.0f);
@@ -104,6 +83,7 @@ int main(int argc, char **argv) {
    
     setPRT(MOD, 0.5e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
+
     MOD->trig->port[0].delay = 0;
     MOD->trig->port[0].width = 2000;
     MOD->trig->port[1].delay = 0;
@@ -112,8 +92,8 @@ int main(int argc, char **argv) {
     MOD->trig->port[2].width = 4000;
     MOD->trig->port[3].delay = 200;
     MOD->trig->port[3].width = 3500;
-    MOD->trig->port[TRIG_PORT_TX].delay = 0;
-    MOD->trig->port[TRIG_PORT_RX].delay = 10;
+    MOD->trig->port[TRIG_PORT_TX].delay = 2000;
+    MOD->trig->port[TRIG_PORT_RX].delay = 30;
 
     // -------------------------------------------- other threads ------------------------------------------------
     

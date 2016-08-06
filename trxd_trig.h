@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <716x.h>                                  // 716x-family general header
 
-#define TRIG_COUNT                 11              // Number of output channels, must match TRIGGER_COUNT in trig.vhd
+#define TRIG_COUNT                 12              // Number of output channels, must match TRIGGER_COUNT in trig.vhd
 
 #define TRIG_REG_ORIGIN            0x001C0000      // BAR2 address: 0000 0000 000(1 11)00 , 0000 0000 0000 0000.
 #define TRIG_REG_PARAMETERS        10              // First 10 registers are for info, control, masing, etc.
@@ -30,22 +30,24 @@
 #define TRIG_ENABLE_6              0x040
 #define TRIG_ENABLE_7              0x080
 #define TRIG_ENABLE_8              0x100
-#define TRIG_ENABLE_TX             0x200
-#define TRIG_ENABLE_RX             0x400
-#define TRIG_ENABLE_ALL            0x7FF
+#define TRIG_ENABLE_SYNC           0x200
+#define TRIG_ENABLE_TX             0x400
+#define TRIG_ENABLE_RX             0x800
+#define TRIG_ENABLE_ALL            0xFFF
 
 enum TRIG_PORT {
-    TRIG_PORT_0 = 0,
-    TRIG_PORT_1 = 1,
-    TRIG_PORT_2 = 2,
-    TRIG_PORT_3 = 3,
-    TRIG_PORT_4 = 4,
-    TRIG_PORT_5 = 5,
-    TRIG_PORT_6 = 6,
-    TRIG_PORT_7 = 7,
-    TRIG_PORT_8 = 8,
-    TRIG_PORT_TX = 9,
-    TRIG_PORT_RX = 10
+    TRIG_PORT_0    = 0,
+    TRIG_PORT_1    = 1,
+    TRIG_PORT_2    = 2,
+    TRIG_PORT_3    = 3,
+    TRIG_PORT_4    = 4,
+    TRIG_PORT_5    = 5,
+    TRIG_PORT_6    = 6,
+    TRIG_PORT_7    = 7,
+    TRIG_PORT_8    = 8,
+    TRIG_PORT_SYNC = 9,
+    TRIG_PORT_TX   = 10,
+    TRIG_PORT_RX   = 11
 };
 
 // Structure definitions

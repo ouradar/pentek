@@ -572,14 +572,14 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
     
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
-    MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
+    //MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
     //MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
-    MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
+    //MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
 
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-    MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
+    //MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
     //MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
-    MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
+    //MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
 
     if ( MOD->verb )
     {
@@ -719,12 +719,12 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Toggle sync to synchronize all DDC channels
-    P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
     
-    if ( MOD->verb )
-    {
-        RKLog( "Bus A (DDC) synchronized." );
-    }
+    //if ( MOD->verb )
+    //{
+    //    RKLog( "Bus A (DDC) synchronized." );
+    //}
     
     // Receive link list & descriptors
     P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
@@ -944,11 +944,11 @@ int moduleInit( MODULE_RESRC *MOD )
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
     
     // Toggle sync to synchronize all DDC channels
-    P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
+    //P716xPulseGenerate( MOD->p716xRegs.syncBGenerate );
     
-    if ( MOD->verb ) {
-        RKLog( "Bus B (DAC) synchronized." );
-    }
+    //if ( MOD->verb ) {
+    //    RKLog( "Bus B (DAC) synchronized." );
+    //}
 
     //    ret = P716xGetDacGateTrigCtrlGateSelect( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl );
 //    RKLog( "DAC Gate Select = %s", ret == P716x_DAC_GATE_TRIG_CTRL_GATE_AB_SEL_NORM ? "A" : "B" );
@@ -1190,7 +1190,7 @@ int moduleInit( MODULE_RESRC *MOD )
 
     P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
 
-    P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
 
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
     for ( i = 0; i < NUM_RX; i++ ) {
@@ -1220,7 +1220,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     // Confirm this is a wanted interrupt
     if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT )
     {
-        if ( M->loopCount-- <= 0 )
+        if ( M->loopCount-- <= 0 && M->active )
         {
             printf( "\033[1;35m <-   Deactivate\033[0m\n" );
             // Deactivate the master
