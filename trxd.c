@@ -11,53 +11,58 @@ int loadWaveform(MODULE_RESRC *MOD) {
     int ii = 0;
     float m, t;
 
-    const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t per I/Q samples
-    const int pwn = min(20000, txBufLength);
+    const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t (4 bytes) per I/Q samples
+    const int pwn = min(40000, txBufLength);
     
     if (MOD->verb) {
-        RKLog("Expected pulsewidth = %.2f us   (pwn = %d / %d)\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq, pwn, txBufLength);
+        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %d / %d)\n", (float)pwn / txBufLength * 100.0f, pwn, txBufLength);
     }
 
-    int16_t *localBuff = (int16_t *)malloc(MOD->txBufSize);
-    int16_t *sample = localBuff;
-    
+    int16_t *wave_hi = (int16_t *)malloc(MOD->txBufSize);
+    int16_t *wave_lo = (int16_t *)malloc(MOD->txBufSize);
+    int16_t *x = wave_hi;
+    int16_t *y = wave_lo;
+
+    memset(wave_hi, 0, MOD->txBufSize);
+    memset(wave_lo, 0, MOD->txBufSize);
+
     // emulate < 100% duty cycle
     const float chirpRate = 0.001f;
     for (ii = 0; ii < pwn; ii++) {
         t = (float)ii * 0.0001f;
         m = (float)(ii + 5000) * chirpRate * M_PI;
-        *sample++ = (int16_t)(roundf(32000.0f * cosf(m * t)));
-        *sample++ = (int16_t)(roundf(32000.0f * sinf(m * t)));
+        *x++ = (int16_t)(roundf(32000.0f * cosf(m * t)));
+        *x++ = (int16_t)(roundf(32000.0f * sinf(m * t)));
     }
-    for (; ii < txBufLength; ii++) {
-        *sample++ = 0;
-        *sample++ = 0;
+    x = &wave_hi[2 * pwn - 1];
+    for (ii = 0; ii < 2 * pwn - 1; ii++) {
+        *y++ = *x--;
     }
 
-    // Even buffer
-    for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 2) {
-        memcpy(MOD->txDmaBuf[ii].usrBuf, localBuff, MOD->txBufSize);
+    // 0's & 2's
+    for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 4) {
+        memcpy(MOD->txDmaBuf[ii    ].usrBuf, wave_hi, MOD->txBufSize);
+        memcpy(MOD->txDmaBuf[ii + 2].usrBuf, wave_lo, MOD->txBufSize);
         PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
     
     // Now we scale the samples
-    sample = localBuff;
-    for (ii = 0; ii < pwn; ii++) {
-        *sample++ >>= 1;
-        *sample++ >>= 1;
+    x = wave_hi;
+    y = wave_lo;
+    for (ii = 0; ii < 2 * pwn - 1; ii++) {
+        *x++ >>= 1;
+        *y++ >>= 1;
     }
-    // Odd buffer
-    for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 2) {
-        memcpy(MOD->txDmaBuf[ii].usrBuf, localBuff, MOD->txBufSize);
+    // 1's & 3's
+    for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 4) {
+        memcpy(MOD->txDmaBuf[ii    ].usrBuf, wave_hi, MOD->txBufSize);
+        memcpy(MOD->txDmaBuf[ii + 2].usrBuf, wave_lo, MOD->txBufSize);
         PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
 
-    free(localBuff);
-
-    if (MOD->verb) {
-        RKLog("Total buffer width = %.2f us\n", (float)MOD->txBufSize * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("Duty cycle = %.2f %\n", (float)pwn / txBufLength * 100.0f);
-    }
+    free(wave_hi);
+    free(wave_lo);
 
     return 0;
 }
@@ -92,8 +97,11 @@ int main(int argc, char **argv) {
     MOD->trig->port[2].width = 4000;
     MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
-    MOD->trig->port[TRIG_PORT_TX].delay = 10;
-    MOD->trig->port[TRIG_PORT_RX].delay = 50;
+    MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
+    MOD->trig->port[TRIG_PORT_TX].delay = 500;
+    MOD->trig->port[TRIG_PORT_RX].delay = 628;
+
+    trigModuleUpdate(MOD->trig);
 
     // -------------------------------------------- other threads ------------------------------------------------
     
