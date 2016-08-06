@@ -13,10 +13,6 @@
 // include Pentek High-Level Library routines
 #include "ptkhll.c"
 
-#define HIGHLIGHT_GREEN(x)     "\033[1;32m" x "\033[0m"
-#define HIGHLIGHT_YELLOW(x)    "\033[1;33m" x "\033[0m"
-#define HIGHLIGHT_RED(x)       "\033[1;31m" x "\033[0m"
-
 // -------------------------------------------------------------------------------------------------
 
 void *dataCollector( void *input )
