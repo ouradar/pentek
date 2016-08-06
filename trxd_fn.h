@@ -83,7 +83,9 @@ typedef struct MODULE_RESRC
     IFC_ARGS              *ifcArgs;
     
     sem_t                  semHead;
-    
+
+    pthread_t             tidBoardBusMonitor;
+    pthread_t             tidDataCollector;
     FILE                  *fid;
 } MODULE_RESRC;
 

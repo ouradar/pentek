@@ -105,68 +105,12 @@ int main(int argc, char **argv) {
 
     // -------------------------------------------- other threads ------------------------------------------------
     
-    pthread_t tid;
+    startModule(MOD);
     
-    if ((ret = pthread_create(&tid, NULL, boardBusMonitor, (void *)MOD)) > 0) {
-        RKLog("ERROR. Failed setting up sync bus monitor.\n");
-    }
-    
-    if ((ret = pthread_create(&tid, NULL, dataCollector, (void *)MOD)) > 0) {
-        RKLog("ERROR. Failed setting up data collector.\n");
-    }
-    
-    RKLog("Wait until dataCollector() is ready to fire ...");
-    sem_wait(&MOD->semHead);
-
-    usleep(1000);
-
-    startPulsing(MOD);
-
     // wait a while for something to happen
     usleep(500000);
     
-#ifdef DEBUG_HEAVY
-    
-    FILE *fid = fopen("dac5866-reg.txt", "w");
-    DAC5688RegDump((unsigned int *)MOD->p716xRegs.dacRegs[dacChan].serialAddr, fid);
-    fclose(fid);
-    
-#endif
-    
- 
-    // --------------------------------------------------   --------------------------------------------------
-    
-    struct timespec ts = {1, 0};
-//
-//    i = 0;
-//    while ( ! PTKIFC_Kbhit() && MOD->loopCount > 0 )
-//    {
-//        if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
-//            fprintf( stderr, "Error in clock_gettime().\n" );
-//        }
-//        ts.tv_sec += 1;
-//
-//        i = sem_timedwait( &MOD->semHead, &ts );
-//        
-//        if ( i < 0 && errno != ETIMEDOUT ) {
-//            fprintf( stderr, "Error in sem_timedwait().  i = %d / %d\n", i, errno );
-//            sleep( 1 );
-//        }
-//    }
-//    
-    MOD->active = 0;
-    
-    // stop the gate --------------------------------------------------------------------
-
-    for (i = 0; i < MOD->loopCount; i++) {
-        PTKIFC_SemaphorePost(MOD->ifcArgs, 0);
-    }
-    
-    if (clock_gettime(CLOCK_REALTIME, &ts) == -1) {
-        RKLog("ERROR. Failed in clock_gettime().\n");
-    }
-    ts.tv_sec += 1;
-    sem_timedwait(&MOD->semHead, &ts);
+    stopModule(MOD);
     
     // done
     return exitHandler(MOD);
