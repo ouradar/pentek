@@ -991,7 +991,7 @@ int moduleInit( MODULE_RESRC *MOD )
         txLListDef.repeat = 1;
         txLListDef.length = ( MOD->txBufSize / sizeof( cint16_t ) ) - 1;             // Sample count
         txLListDef.ramLength = ( MOD->txBufSize / sizeof( cint16_t ) ) - 1;          // NOTE: Different for QDR memory
-        txLListDef.ramOffset = k * ( MOD->txBufSize  / sizeof(cint16_t) );           // Read data from the corresponding RAM offset
+        txLListDef.ramOffset = k * ( MOD->txBufSize  / sizeof( cint16_t ) );         // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 
@@ -1142,6 +1142,7 @@ int moduleInit( MODULE_RESRC *MOD )
 
 //    P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL );
 //    status = P716xGetDacDmaStatus( MOD->p716xRegs.dacRegs[ dacChan ].dmaStatus, P716x_DAC_DMA_STAT_ALL_DATA_RCV );
+
     // Clear Chain End interrupt flag
     P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[dacChan].interruptFlag, P716x_DAC_INTR_ALL );
 
@@ -1168,7 +1169,10 @@ int moduleInit( MODULE_RESRC *MOD )
         P716xSetDacRamCtrlDDRDataDirection( MOD->p716xRegs.dacRegs[dacChan].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
     }
     
-    // Arm trigger */
+    // Arm trigger
+    //unsigned int gateSel = P716xGetDacGateTrigCtrlGateSelect( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl );
+    //printf( "DAC gateSel = %d\n", gateSel);
+    //P716xSetDacGateTrigCtrlGateSelect( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_GATE_AB_SEL_NORM );
     P716xSetDacGateTrigCtrlTrigClearState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_DEASSERT );
     
 
@@ -1193,19 +1197,18 @@ int moduleInit( MODULE_RESRC *MOD )
 //    }
 //    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END | P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
 
-//    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
-//    printf( "Before DMA is started, All Data Receive flag = 0x%x\n", status );
+    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
+    printf( "Data Receive flag = 0x%016lx\n", status );
 
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump( &MOD->p716xRegs, stderr );
 
-    P716xSetLedCtrlUserLedSource(MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE);
-
-    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
+    P716xSetLedCtrlUserLedSource( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
 
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
-    for ( i = 0; i < NUM_RX; i++ ) {
+    for ( i = 0; i < NUM_RX; i++ )
+    {
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
@@ -1245,7 +1248,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             // Disable the interrupt end
             P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
 
-            usleep(1);
+            BaseboardDelayuS( 500 );
         }
         M->txTic++;
         // Post semaphore for dataCollector()
