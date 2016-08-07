@@ -1,3 +1,9 @@
+/* This is the main script
+ *
+ * Should have no pentek API calls here.
+ *
+ */
+
 #include "trxd.h"
 
 // include some outside functions
@@ -9,9 +15,9 @@ int loadWaveform(MODULE_RESRC *MOD) {
     
     // generate channel-packed IQ data
     int ii = 0;
-    float m, t;
+    float m;
 
-    const int txBufLength = MOD->txBufSize >> 2; // 2 x int16_t (4 bytes) per I/Q samples
+    const int txBufLength = MOD->txBufSize / sizeof(cint16_t); // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
     const int pwn = min(40000, txBufLength);
     
     if (MOD->verb) {
@@ -19,24 +25,24 @@ int loadWaveform(MODULE_RESRC *MOD) {
         RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
-    int16_t *wave_hi = (int16_t *)malloc(MOD->txBufSize);
-    int16_t *wave_lo = (int16_t *)malloc(MOD->txBufSize);
-    int16_t *x = wave_hi;
-    int16_t *y = wave_lo;
+    cint16_t *wave_hi = (cint16_t *)malloc(MOD->txBufSize);
+    cint16_t *wave_lo = (cint16_t *)malloc(MOD->txBufSize);
+    cint16_t *x = wave_hi;
+    cint16_t *y = wave_lo;
 
     memset(wave_hi, 0, MOD->txBufSize);
     memset(wave_lo, 0, MOD->txBufSize);
 
     // emulate < 100% duty cycle
-    const float chirpRate = 0.001f;
+    const float chirpRate = 2.0e-7f;
     for (ii = 0; ii < pwn; ii++) {
-        t = (float)ii * 0.0001f;
-        m = (float)(ii + 5000) * chirpRate * M_PI;
-        *x++ = (int16_t)(roundf(32000.0f * cosf(m * t)));
-        *x++ = (int16_t)(roundf(32000.0f * sinf(m * t)));
+        m = ii * ii * chirpRate;
+        x->i = (int16_t)(roundf(32000.0f * cosf(m)));
+        x->q = (int16_t)(roundf(32000.0f * sinf(m)));
+        x++;
     }
-    x = &wave_hi[2 * pwn - 1];
-    for (ii = 0; ii < 2 * pwn - 1; ii++) {
+    x = &wave_hi[pwn - 1];
+    for (ii = 0; ii < pwn; ii++) {
         *y++ = *x--;
     }
 
@@ -44,21 +50,23 @@ int loadWaveform(MODULE_RESRC *MOD) {
     for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 4) {
         memcpy(MOD->txDmaBuf[ii    ].usrBuf, wave_hi, MOD->txBufSize);
         memcpy(MOD->txDmaBuf[ii + 2].usrBuf, wave_lo, MOD->txBufSize);
-        PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
     
     // Now we scale the samples
     x = wave_hi;
     y = wave_lo;
-    for (ii = 0; ii < 2 * pwn - 1; ii++) {
-        *x++ >>= 1;
-        *y++ >>= 1;
+    for (ii = 0; ii < pwn; ii++) {
+        x->i >>= 1;
+        x->q >>= 1;
+        y->i >>= 1;
+        y->q >>= 1;
+        x++;
+        y++;
     }
     // 1's & 3's
     for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 4) {
         memcpy(MOD->txDmaBuf[ii    ].usrBuf, wave_hi, MOD->txBufSize);
         memcpy(MOD->txDmaBuf[ii + 2].usrBuf, wave_lo, MOD->txBufSize);
-        PTK716X_DMASyncCpu(&MOD->txDmaBuf[ii]);
     }
 
     free(wave_hi);

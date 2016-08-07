@@ -19,4 +19,9 @@
 #define NUM_TX_DMA_BUFS             16             // Maximum of 512
 #define NUM_TEST_PULSES             16             // Number of pulses for test, this is np in vis.m
 
+typedef struct cint16_t {
+    int16_t i;
+    int16_t q;
+} cint16_t;
+
 #endif

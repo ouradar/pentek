@@ -381,7 +381,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->active = 1;
     MOD->loopCount = 12;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * ( TRXD_DAC_CLK_FREQ / ( TRXD_BRD_CLK_FREQ / MOD->p716xBrdResrc.DDCDecMin ) );
+    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * MOD->p716xBrdResrc.DDCDecMin * sizeof(int16_t) * 2;
     MOD->rxBufSize = MOD->txBufSize;
     MOD->fid = NULL;
 
@@ -948,7 +948,7 @@ int moduleInit( MODULE_RESRC *MOD )
     RKLog( "DAC5688 intialized. PLL locked." );
 
     // Sync
-    DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
+    //DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
     
     // Flush the CPU caches
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
@@ -989,9 +989,9 @@ int moduleInit( MODULE_RESRC *MOD )
     {
         txLListDef.delay = 10;
         txLListDef.repeat = 1;
-        txLListDef.length = ( MOD->txBufSize >> 2 ) - 1;                             // Sample count
-        txLListDef.ramLength = ( MOD->txBufSize >> 2 ) - 1;                          // NOTE: Different for QDR memory
-        txLListDef.ramOffset = k * ( MOD->txBufSize >> 2 );                          // Read data from the corresponding RAM offset
+        txLListDef.length = ( MOD->txBufSize / sizeof( cint16_t ) ) - 1;             // Sample count
+        txLListDef.ramLength = ( MOD->txBufSize / sizeof( cint16_t ) ) - 1;          // NOTE: Different for QDR memory
+        txLListDef.ramOffset = k * ( MOD->txBufSize  / sizeof(cint16_t) );           // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 
