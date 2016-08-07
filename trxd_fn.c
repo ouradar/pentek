@@ -77,21 +77,21 @@ void *dataCollector( void *input )
     }
 
     // Flushes the data in FIFO buffers between PCI and RAM
-    for ( i = 0; i < NUM_RX; i++)
-    {
-        PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ 0 ] );
-        PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ 0 ] );
-    }
+    //for ( i = 0; i < NUM_RX; i++)
+    //{
+    //    PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ 0 ] );
+    //    PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ 0 ] );
+    //}
     
+    RKLog( "dataCollector() ending ...  rxTic = %d %d %d", MOD->rxTic[0], MOD->rxTic[1], MOD->rxTic[2] );
+
     printf( "\033[1;37m" );
 
     RKLog( "Writing last frame of data ..." );
 
     printf( "\033[0m" );
 
-    // Use this to read into MATLAB
-    //   clear all; fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r'); d = fread(fid, inf, 'char'); fclose(fid);
-    
+    // There is a MATLAB script vis.m in this collection. Use it to view the data in MATLAB.
     FILE *fid = fopen( "test.bin", "w" );
     int16_t np = NUM_TEST_PULSES;
     fwrite(&np, sizeof(int16_t), 1, fid);
@@ -616,20 +616,28 @@ int moduleInit( MODULE_RESRC *MOD )
     
     for ( i = 0; i < NUM_RX; i++ )
     {
-        MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
-        MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
-        MOD->p716xAdcParams[ i ].rateDivide          = 1;
-        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DEFAULT_ADC;
         //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
+        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DEFAULT_ADC;
+        MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
+        MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
+        MOD->p716xAdcParams[ i ].rateDivide          = 1;
         
-        MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;          // set channel data select to the DDC
         MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;      // set channel data select to the DDC
+        MOD->p716xAdcParams[ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
         
-        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
+        MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
+
+        MOD->p716xDdcParams[ i ].freqLdMode          = P716x_DDC_CH_CTRL1_FREQ_LOAD_ON_SYNC;
+        MOD->p716xDdcParams[ i ].freqSync            = P716x_DDC_CH_CTRL1_FREQ_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].phaseLdMode         = P716x_DDC_CH_CTRL1_PHS_LOAD_ON_SYNC;
+        MOD->p716xDdcParams[ i ].phaseSync           = P716x_DDC_CH_CTRL1_PHS_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
+
+        MOD->p716xDdcParams[ i ].firStage2           = P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE;
+
+        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
         MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        //MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_DISABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
         
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
@@ -959,13 +967,15 @@ int moduleInit( MODULE_RESRC *MOD )
     P716x_DAC_OCTRL_LLIST_DEFINITION     txLListDef;
     P716x_DAC_DMA_LLIST_DESCRIPTOR       txDmaDesc;
     
-    RKLog( "Verify FPGA clock is present");
+    RKLog( "Verifying DAC CLK from FPGA is present ...");
     do
     {
         status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         BaseboardDelayuS( 10 );
     } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
     RKLog( "FPGA clock detected." );
+
+    P716xSetDacDataCtrlSyncSelect( MOD->p716xRegs.dacRegs[ dacChan ].dataControl, P716x_DAC_DATA_CTRL_SYNC_SEL_SYNCB );
 
     // Clear the Trigger; Set into Gate/Trig mode; Activate; Reset the DMA
     P716xSetDacGateTrigCtrlTrigClearState(     MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );  // ASSERT = RESET
@@ -1064,7 +1074,6 @@ int moduleInit( MODULE_RESRC *MOD )
         //
         const unsigned int gate_delay = 0x7F;
         P716xSetDacOutGateDelayValue( MOD->p716xRegs.dacRegs[ dacChan ].outGateDelay, gate_delay );
-        RKLog( "DAC Gate delay set to 0x%X", gate_delay );
     }
     
 //    P716xSetDacGateTrigCtrlOutLListResetState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_OUT_CTRL_LLIST_RUN );
@@ -1268,6 +1277,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
 
     memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
+    M->rxTic[ i ]++;
 
     while ( intResult->intLost > 0 )
     {
@@ -1349,15 +1359,12 @@ void stopModule( MODULE_RESRC *MOD )
 
     MOD->active = 0;
 
-    // stop the gate --------------------------------------------------------------------
-
-//    for ( i = 0; i < MOD->loopCount; i++ ) {
-//        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
-//    }
-
     if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 ) {
         RKLog("ERROR. Failed in clock_gettime().\n");
     }
+
+    // Wait for dataCollector() to end
     ts.tv_sec += 1;
     sem_timedwait( &MOD->semHead, &ts );
 }
+
