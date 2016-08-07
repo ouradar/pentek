@@ -70,19 +70,21 @@ else
     clf
     %down-sampling factor to ease the screen
     ds = 16;
-    axes('Unit', 'Normalized', 'Position', [0.05 0.03 0.9 0.94])
-    scale = 0.0001;
+    axes('Unit', 'Normalized', 'Position', [0.04 0.035 0.93 0.94])
+    scale = 0.00012;
     t = repmat((0 : ds : ns - 1).' / fs * 1e6, [1, np]);
     offset = repmat((1 : np), [size(t, 1), 1]);
-    hm = plot(t, rx1_abs(1 : ds : end, :) * scale + offset);
+    hm = plot(t, rx1_abs(1 : ds : end, :) * scale + offset, t, -rx1_abs(1 : ds : end, :) * scale + offset);
     hold on
     hraw = plot(t, real(rx1(1 : ds : end, :)) * scale + offset);
     hold off
     set(gca, 'YDir', 'Reverse', 'YTick', 1 : np)
-    for ii = 1 : numel(hraw)
+    for ii = 1 : np
         c = get(hraw(ii), 'Color');
-        set(hm(ii), 'Color', 0.25 * c + 0.7 * [1 1 1]);
+        set([hm(ii), hm(ii + np)], 'Color', 0.25 * c + 0.7 * [1 1 1]);
     end
     axis([0, ns / fs * 1e6, 0.5, np + 0.5])
     xlabel('Time (us)')
+    ylabel('Pulse #');
+    title('First N Pulses')
 end

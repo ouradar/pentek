@@ -616,37 +616,32 @@ int moduleInit( MODULE_RESRC *MOD )
     
     for ( i = 0; i < NUM_RX; i++ )
     {
-        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
-        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DEFAULT_ADC;
+        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
         MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
         MOD->p716xAdcParams[ i ].rateDivide          = 1;
-        
-        MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;      // set channel data select to the DDC
+        MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;
         MOD->p716xAdcParams[ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
-        
         MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
+        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
+        MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+        MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
+        MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
         MOD->p716xDdcParams[ i ].freqLdMode          = P716x_DDC_CH_CTRL1_FREQ_LOAD_ON_SYNC;
         MOD->p716xDdcParams[ i ].freqSync            = P716x_DDC_CH_CTRL1_FREQ_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].phaseLdMode         = P716x_DDC_CH_CTRL1_PHS_LOAD_ON_SYNC;
         MOD->p716xDdcParams[ i ].phaseSync           = P716x_DDC_CH_CTRL1_PHS_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
-
         MOD->p716xDdcParams[ i ].firStage2           = P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE;
-
-        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
-        MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
-        
-        MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
-        MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
-        MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
-        
         MOD->p716xDdcParams[ i ].offsetSpectrum      = P716x_DDC_CH_CTRL2_OFST_SPEC_DISABLE;
         MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
-        
+        MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
+        MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].stage[ 0 ].firSync  = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].stage[ 1 ].firSync  = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
+
         status = PTKHLL_VerifyRamPath( P716x_ADC1 + i, &MOD->p716xRegs, &MOD->p716xAdcParams[ i ] );
         if ( status == 0 )
         {
@@ -671,10 +666,6 @@ int moduleInit( MODULE_RESRC *MOD )
         {
             RKLog( "Decimation[%d] reset to %d", i, actualDecimation );
         }
-        
-        // Enable FIR sync for both stages
-        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].firSync = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].firSync = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
     }
     
     if ( MOD->verb > 1 )

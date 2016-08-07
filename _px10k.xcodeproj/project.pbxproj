@@ -29,7 +29,6 @@
 		B5109E4F1BEAC06B004EC812 /* rk_misc.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = rk_misc.h; sourceTree = "<group>"; };
 		B562E5B71BFBCA9700640044 /* trxd_fn.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_fn.c; sourceTree = "<group>"; };
 		B56A7CEB1C0FA07F00133ACF /* trxd_num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_num.h; sourceTree = "<group>"; };
-		B58F315A1C62B74000E589D6 /* dac5866-reg.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "dac5866-reg.txt"; sourceTree = "<group>"; };
 		B5A25C951D50DEE600C3C70D /* trxd_trig.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_trig.c; sourceTree = "<group>"; };
 		B5A25C961D50DEE600C3C70D /* trxd_trig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_trig.h; sourceTree = "<group>"; };
 		B5C62AA81B7E79180050ADD2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -54,7 +53,6 @@
 		B5C62AA11B7E78FD0050ADD2 = {
 			isa = PBXGroup;
 			children = (
-				B58F315A1C62B74000E589D6 /* dac5866-reg.txt */,
 				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
 				B5C62AA81B7E79180050ADD2 /* README.md */,
 				B5109E4F1BEAC06B004EC812 /* rk_misc.h */,
