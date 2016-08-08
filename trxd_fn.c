@@ -26,27 +26,42 @@ void *dataCollector( void *input )
     sem_getvalue( &MOD->semHead, &value );
     RKLog( "Start value of the semHead is %d", value );
     
-    for ( k = 0; k < NUM_RX; k++ ) {
+    // Flushes the data in FIFO buffers between PCI and RAM
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ 0 ] );
+        PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ 0 ] );
+    }
+    for ( i = 0; i < NUM_RX; i++ )
+    {
         PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
         PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
     }
+
+    BaseboardDelayuS( 100 );
     
-    if ( ( i = sem_post( &MOD->semHead ) ) ) {
+    if ( ( i = sem_post( &MOD->semHead ) ) )
+    {
         RKLog( "Error posting semHead" );
     }
 
-    RKLog( "dataCollector() started.  rxTic = %d %d %d", MOD->rxTic[0], MOD->rxTic[1], MOD->rxTic[2] );
+    RKLog( "dataCollector() started.  rxTic = %d %d %d", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
     int err_count = 0;
     while ( MOD->active )
     {
         #ifdef WAIT_FOR_RX_SEM
-        for ( k = 0; k < NUM_RX; k++ ) {
+        for ( k = 0; k < NUM_RX; k++ )
+        {
             status = PTKIFC_SemaphoreWait( moduleResrc->ifcArgs, 4 + k, 0 );
-            if ( status != 0 ) {
-                if ( err_count++ < 3 ) {
+            if ( status != 0 )
+            {
+                if ( err_count++ < 3 )
+                {
                     fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-                } else if ( err_count == 3 ) {
+                }
+                else if ( err_count == 3 )
+                {
                     fprintf( stderr, "Last message repeated 3 times.\n" );
                     break;
                 }
@@ -66,24 +81,18 @@ void *dataCollector( void *input )
                 break;
             }
         }
-        if ( ( MOD->txTic - 1 ) % 100 == 0 )
+        if ( ( MOD->txTic - 1 ) % 500 == 0 )
         {
-            printf( "\033[1;35m <-   dacDmaIntHandler[0]   %zu   (loopCount:%d)\n", MOD->txTic, MOD->loopCount );
-            for ( k = 0; k < NUM_RX; k++ )
-            {
-                printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %zu\n", (k > 1 ? 6 : k + 2), k, MOD->rxTic[ k ] );
-            }
+            printf( "\033[1;35m <-   dacDmaIntHandler\033[0m   %8zu   (loopCount:%d)\n", MOD->txTic, MOD->loopCount );
+            printf( "\033[1;33m   -> adcDmaIntHandler\033[0m   %8zu  %8zu  %8zu\n", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
+            //for ( k = 0; k < NUM_RX; k++ )
+            //{
+            //    printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]\033[0m   %zu\n", (k > 1 ? 6 : k + 2), k, MOD->rxTic[ k ] );
+            //}
         }
     }
 
-    // Flushes the data in FIFO buffers between PCI and RAM
-    //for ( i = 0; i < NUM_RX; i++)
-    //{
-    //    PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ 0 ] );
-    //    PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ 0 ] );
-    //}
-    
-    RKLog( "dataCollector() ending ...  rxTic = %d %d %d", MOD->rxTic[0], MOD->rxTic[1], MOD->rxTic[2] );
+    RKLog( "dataCollector() ending ...  rxTic = %d %d %d", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
     printf( "\033[1;37m" );
 
@@ -381,12 +390,12 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->active = 1;
     MOD->loopCount = 30 * 2000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * MOD->p716xBrdResrc.DDCDecMin * sizeof(cint16_t);
+    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * MOD->p716xBrdResrc.DDCDecMin * sizeof( cint16_t );
     MOD->rxBufSize = MOD->txBufSize;
     MOD->fid = NULL;
 
     // Derived expected returns for sanity checks
-    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof(uint32_t);
+    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof( cint16_t );
     
     // My own semaphore
     if ( sem_init( &MOD->semHead, 0, 0 ) )
@@ -572,12 +581,12 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
     
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
-    //MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
+    MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_ENABLE;
     //MOD->p716xGlobalParams.sbusParams.gateARecSource   = P716x_SBUS_CTRL2_GATEA_RCV_SRC_GATE_REG;
     //MOD->p716xGlobalParams.sbusParams.syncARecSource   = P716x_SBUS_CTRL2_SYNCA_RCV_SRC_SYNC_REG;
 
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-    //MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
+    MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_ENABLE;
     //MOD->p716xGlobalParams.sbusParams.gateBRecSource   = P716x_SBUS_CTRL2_GATEB_RCV_SRC_GATE_REG;
     //MOD->p716xGlobalParams.sbusParams.syncBRecSource   = P716x_SBUS_CTRL2_SYNCB_RCV_SRC_SYNC_REG;
 
@@ -615,7 +624,7 @@ int moduleInit( MODULE_RESRC *MOD )
     
     for ( i = 0; i < NUM_RX; i++ )
     {
-        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
+        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
         MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
         MOD->p716xAdcParams[ i ].rateDivide          = 1;
@@ -627,17 +636,13 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
-//        MOD->p716xDdcParams[ i ].freqLdMode          = P716x_DDC_CH_CTRL1_FREQ_LOAD_ON_SYNC;
-//        MOD->p716xDdcParams[ i ].freqSync            = P716x_DDC_CH_CTRL1_FREQ_SYNC_ENABLE;
-//        MOD->p716xDdcParams[ i ].phaseLdMode         = P716x_DDC_CH_CTRL1_PHS_LOAD_ON_SYNC;
-//        MOD->p716xDdcParams[ i ].phaseSync           = P716x_DDC_CH_CTRL1_PHS_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].firStage2           = P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE;
         MOD->p716xDdcParams[ i ].offsetSpectrum      = P716x_DDC_CH_CTRL2_OFST_SPEC_DISABLE;
         MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
         MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_DISABLE;
 
         MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].firSync  = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].firSync  = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
@@ -874,25 +879,18 @@ int moduleInit( MODULE_RESRC *MOD )
     // set DAC5688 parameters
     MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             //
+    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable because we want to use the PLL
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_CLEAR;
     MOD->dac5688Params.ncoPhase        = 0;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-//    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;               // Default: DAC5688_CONFIG22_SYNC_SIF_SIG
-//    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
-//    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;      // Default: DAC5688_CONFIG22_SYNC_SIF_SIG
-//    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_ALWAYS_ZERO;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_ALWAYS_ZERO;
-//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
-//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
-    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
+    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
     MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - (b4, b5, b6, b7)
@@ -929,10 +927,10 @@ int moduleInit( MODULE_RESRC *MOD )
     // Detect clock B
     do
     {
-        P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
+        P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         BaseboardDelayuS( 10 );
-        status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[dacChan].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
-    } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
+        status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    } while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
     
     // Wait until the PLL is locked
     do
@@ -942,7 +940,7 @@ int moduleInit( MODULE_RESRC *MOD )
     RKLog( "DAC5688 intialized. PLL locked." );
 
     // Sync
-    //DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
+    //DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ) );
     
     // Flush the CPU caches
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
@@ -1246,11 +1244,12 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             BaseboardDelayuS( 500 );
         }
         M->txTic++;
+
         // Post semaphore for dataCollector()
         PTKIFC_SemaphorePost( M->ifcArgs, i );
     }
     
-    if ( intResult->intFlag & P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY)
+    if ( intResult->intFlag & P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY )
     {
         fprintf(stderr, "DAC FIFO empty %d\n", ( int )intResult->intCounter );
     }
@@ -1271,7 +1270,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 //    int p = ( int )( ( intResult->intCounter - 1 ) % NUM_TEST_PULSES );
     int p = k;
 
-    //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
+    //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]\033[0m   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
 
     memcpy( &M->rxHostBuf[ i ][ p * M->rxBufSize ], M->rxDmaBuf[ i ][ k ].usrBuf, M->rxBufSize );
     M->rxTic[ i ]++;

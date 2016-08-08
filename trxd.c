@@ -110,8 +110,8 @@ int main(int argc, char **argv) {
     MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 1500;
-    MOD->trig->port[TRIG_PORT_RX].delay = 1628;
+    MOD->trig->port[TRIG_PORT_TX].delay = 500;
+    MOD->trig->port[TRIG_PORT_RX].delay = 628;
 
     trigModuleUpdate(MOD->trig);
 
