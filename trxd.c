@@ -18,10 +18,10 @@ int loadWaveform(MODULE_RESRC *MOD) {
     float m;
 
     const int txBufLength = MOD->txBufSize / sizeof(cint16_t); // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
-    const int pwn = min(40000, txBufLength);
+    const int pwn = min(20000, txBufLength);
     
     if (MOD->verb) {
-        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 0.5e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
         RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
 
     // -------------------------------------------------- body ---------------------------------------------------
    
-    setPRT(MOD, 0.5e-3);
+    setPRT(MOD, 1.0e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[0].delay = 100;
@@ -110,8 +110,8 @@ int main(int argc, char **argv) {
     MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 500;
-    MOD->trig->port[TRIG_PORT_RX].delay = 628;
+    MOD->trig->port[TRIG_PORT_TX].delay = 10500;
+    MOD->trig->port[TRIG_PORT_RX].delay = 10628;
 
     trigModuleUpdate(MOD->trig);
 
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
     
     // wait a while for something to happen
     usleep(500000);
-    sleep(30);
+    sleep(3);
     
     stopModule(MOD);
     

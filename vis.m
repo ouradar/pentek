@@ -49,7 +49,7 @@ end
 fprintf('%d ... %d (%d)\n', [ks, diff(ks, 1, 2)].');
 
 %% Plot
-fs = 200e6;
+fs = 100e6;
 if np <= 8
     clf
     ha = zeros(1, 2 * np);
@@ -69,7 +69,7 @@ if np <= 8
 else
     clf
     %down-sampling factor to ease the screen
-    ds = 16;
+    ds = 32;
     axes('Unit', 'Normalized', 'Position', [0.04 0.035 0.93 0.94])
     scale = 0.00012;
     t = repmat((0 : ds : ns - 1).' / fs * 1e6, [1, np]);
