@@ -41,10 +41,13 @@ int loadWaveform(MODULE_RESRC *MOD) {
         x->q = (int16_t)(roundf(32000.0f * sinf(m)));
         x++;
     }
+/*
     x = &wave_hi[pwn - 1];
     for (ii = 0; ii < pwn; ii++) {
         *y++ = *x--;
     }
+*/
+    memcpy(wave_lo, wave_hi, MOD->txBufSize);
 
     // 0's & 2's
     for (ii = 0; ii < NUM_TX_DMA_BUFS; ii += 4) {
@@ -53,6 +56,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     }
     
     // Now we scale the samples
+/*
     x = wave_hi;
     y = wave_lo;
     for (ii = 0; ii < pwn; ii++) {
@@ -63,6 +67,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
         x++;
         y++;
     }
+*/
     // 1's & 3's
     for (ii = 1; ii < NUM_TX_DMA_BUFS; ii += 4) {
         memcpy(MOD->txDmaBuf[ii    ].usrBuf, wave_hi, MOD->txBufSize);
@@ -105,8 +110,8 @@ int main(int argc, char **argv) {
     MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 500;
-    MOD->trig->port[TRIG_PORT_RX].delay = 628;
+    MOD->trig->port[TRIG_PORT_TX].delay = 1500;
+    MOD->trig->port[TRIG_PORT_RX].delay = 1628;
 
     trigModuleUpdate(MOD->trig);
 
@@ -116,6 +121,7 @@ int main(int argc, char **argv) {
     
     // wait a while for something to happen
     usleep(500000);
+    sleep(30);
     
     stopModule(MOD);
     
