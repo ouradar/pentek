@@ -882,7 +882,7 @@ int moduleInit( MODULE_RESRC *MOD )
     // set DAC5688 parameters
     MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable because we want to use the PLL
+    //MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable because we want to use the PLL
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
@@ -891,17 +891,22 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
+    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
+    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
+    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG22_SYNC_SIF_SIG;
 //    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
 //    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
-    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_ALWAYS_ZERO;
-    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_ALWAYS_ZERO;
-    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
+//    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_ALWAYS_ZERO;
+//    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_ALWAYS_ZERO;
+//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
     MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - (b4, b5, b6, b7)
     MOD->dac5688Params.dacBCoarseGain  = 0x07;                                        // CONFIG27 - coarse_daca - (b0, b1, b2, b3)
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;             // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;              // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;             // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;              // M / N = 4 --> 800 Msps output
+//    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;             // M / N = 4 --> 800 Msps output
+//    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;              // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - (b4, b5)
     MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - (b0, b1, b2, b3)
     
@@ -928,6 +933,9 @@ int moduleInit( MODULE_RESRC *MOD )
                    ( ret == 3 ? "> 32-bits and violates the Nyquist limit" : "is unexplainable" ) ) );
         }
     }
+
+    // Sif Sync
+    DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
 
     // Detect clock B
     do
