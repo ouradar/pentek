@@ -24,8 +24,8 @@ void *dataCollector( void *input )
     
     int value;
     sem_getvalue( &MOD->semHead, &value );
-    RKLog( "Start value of the semHead is %d", value );
-    
+    RKLog( "Start value of MOD->semHead is %d @ %p", value, &MOD->semHead );
+
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -42,7 +42,7 @@ void *dataCollector( void *input )
     
     if ( ( i = sem_post( &MOD->semHead ) ) )
     {
-        RKLog( "Error posting semHead" );
+        RKLog( "ERROR. Failed in posting semHead" );
     }
 
     RKLog( "dataCollector() started.  rxTic = %d %d %d", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
@@ -113,7 +113,7 @@ void *dataCollector( void *input )
     // Signal the main thread
     if ( ( i = sem_post( &MOD->semHead ) ) )
     {
-        RKLog( "ERROR. Failed posting semHead" );
+        RKLog( "ERROR. Failed in posting semHead" );
     }
 
     return (void *)NULL;
@@ -173,7 +173,8 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     
     // Abort Tx DMA
     status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
-    if ( status != PTK716X_STATUS_OK ) {
+    if ( status != PTK716X_STATUS_OK )
+    {
         RKLog( "Error disabling interrupt of DAC." );
     }
     RKLog( "DAC interrupt aborted." );
@@ -181,7 +182,8 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     P716xDacDmaAbort( &moduleResrc->p716xRegs, P716x_DAC1 );
     
     // Free the DAC DMA buffer
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
+    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
         if ( moduleResrc->txDmaBuf[ k ].usrBuf != NULL )
         {
             PTK716X_DMAFreeMem( moduleResrc->txDmaHandle, &moduleResrc->txDmaBuf[ k ] );
@@ -309,17 +311,20 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     P716xSetDacDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xDacParams );
     
     // load DAC5688 parameter tables with default values;
-    DAC5688SetParamsDefaults( &moduleResrc->dac5688Params )
+    DAC5688SetParamsDefaults( &moduleResrc->dac5688Params );
     
     // Set all buffers to NULL
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
+    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
         moduleResrc->txDmaBuf[ k ].usrBuf = NULL;
     }
     // load ADC & DDC parameter rables with default values
-    for ( i = 0; i < NUM_RX; i++ ) {
+    for ( i = 0; i < NUM_RX; i++ )
+    {
         P716xSetAdcDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xAdcParams[ i ] );
         P716xSetDdcDefaults( &moduleResrc->p716xDdcParams[ i ] );
-        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ ) {
+        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        {
             moduleResrc->rxDmaBuf[ i ][ k ].usrBuf = NULL;
             moduleResrc->mdDmaBuf[ i ][ k ].usrBuf = NULL;
         }
@@ -390,11 +395,9 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 1 * 1000;
+    MOD->loopCount = 10 * 1000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    //MOD->txBufSize = TRXD_MAX_TX_SAMPLES * MOD->p716xBrdResrc.DDCDecMin * sizeof( cint16_t );
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( cint16_t );
-    //MOD->rxBufSize = MOD->txBufSize;
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( cint16_t );
     MOD->fid = NULL;
 
@@ -443,11 +446,11 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
               MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     }
     
-    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
-    }
+//    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
+//    for ( i = 0; i < NUM_RX; i++ )
+//    {
+//        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
+//    }
 
     if ( MOD->verb )
     {
@@ -648,7 +651,7 @@ int moduleInit( MODULE_RESRC *MOD )
         MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
         MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
         MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_DISABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
 
         MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].firSync  = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
         MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].firSync  = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
@@ -915,14 +918,25 @@ int moduleInit( MODULE_RESRC *MOD )
 //    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - s45
 //    MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - s0123
 
+    // Detect clock B
+    RKLog( "Verifying DAC CLK from FPGA is present ...");
+    do
+    {
+        status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+        BaseboardDelayuS( 10 );
+    } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
+    RKLog( "FPGA clock detected." );
+
     // set DAC5688 parameters
     MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable because we want to use the PLL
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
-    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;
+    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
-    MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_CLEAR;
+    MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
+//    MOD->dac5688Params.clkDivSyncEna   = DAC5688_CONFIG5_CLK_SYNC_DIV_ENABLE;
+//    MOD->dac5688Params.clkDivSyncSel   = DAC5688_CONFIG5_CLK_SYNC_DIV_SEL_SET;
     MOD->dac5688Params.ncoPhase        = 0;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
@@ -953,7 +967,7 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Apply the DAC5688 parameters
-    ret = DAC5688InitDac5688Regs( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ), &MOD->dac5688Params, TRXD_DAC_CLK_FREQ );
+    ret = DAC5688InitDac5688Regs( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, &MOD->dac5688Params, TRXD_DAC_CLK_FREQ );
     if ( ret )
     {
         unsigned int ncoRegVal;
@@ -970,17 +984,6 @@ int moduleInit( MODULE_RESRC *MOD )
         }
     }
 
-    // Sif Sync
-    DAC5688GenerateSifSync( ( unsigned int * )( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr ));
-
-    // Detect clock B
-    do
-    {
-        P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-        BaseboardDelayuS( 10 );
-        status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-    } while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-    
     // Wait until the PLL is locked
     unsigned char pllLock;
     do
@@ -991,7 +994,10 @@ int moduleInit( MODULE_RESRC *MOD )
 
     // Flush the CPU caches
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
-    
+
+//    DAC5688SetDacNcoSel( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT );
+//    DAC5688SetDacNcoRegSel( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT );
+
     // Toggle sync to synchronize all DAC channels
     
     //if ( MOD->verb ) {
@@ -1002,14 +1008,6 @@ int moduleInit( MODULE_RESRC *MOD )
     P716x_DAC_OCTRL_LLIST_DEFINITION     txLListDef;
     P716x_DAC_DMA_LLIST_DESCRIPTOR       txDmaDesc;
     
-    RKLog( "Verifying DAC CLK from FPGA is present ...");
-    do
-    {
-        status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-        BaseboardDelayuS( 10 );
-    } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
-    RKLog( "FPGA clock detected." );
-
     //P716xSetDacDataCtrlSyncSelect( MOD->p716xRegs.dacRegs[ dacChan ].dataControl, P716x_DAC_DATA_CTRL_SYNC_SEL_SYNCB );
     //P716xSetDacDataCtrlSyncSelect( MOD->p716xRegs.dacRegs[ dacChan ].dataControl, P716x_DAC_DATA_CTRL_SYNC_SEL_SYNC );
 
@@ -1019,6 +1017,10 @@ int moduleInit( MODULE_RESRC *MOD )
     P716xSetDacGateTrigCtrlOutLListResetState( MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_OUT_CTRL_LLIST_RESET );
 
 //    P716xSetDacDmaCtrlDmaResetState(       MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
+
+    // Reset & release DMA controller & the DMA FIFO
+    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
+    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
 
     // Set up DMA descriptor
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++)
@@ -1048,10 +1050,6 @@ int moduleInit( MODULE_RESRC *MOD )
 
     // Set output controller linked list start address
     P716xSetDacOutCtrlLListStart( MOD->p716xRegs.dacRegs[ dacChan ].outCtrllerLListStart, 0 );
-
-    // Reset & release DMA controller & the DMA FIFO
-    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RESET );
-    P716xSetDacDmaCtrlDmaResetState( MOD->p716xRegs.dacRegs[ dacChan ].dmaControl, P716x_DAC_DMA_CTRL_DMA_RUN );
 
     // Abort any existing transfers
     //P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 + dacChan );
@@ -1130,7 +1128,7 @@ int moduleInit( MODULE_RESRC *MOD )
         RKLog( "ERROR. Premature DAC interrupt flag." );
         return exitHandler( MOD );
     }
-    
+
     gettimeofday( &t0, NULL );
     
     // Start the DAC DMA
@@ -1167,9 +1165,10 @@ int moduleInit( MODULE_RESRC *MOD )
     }
 
     // Flush the CPU caches again
-//    for (k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
-//        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ k ] );
-//    }
+    for (k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
+        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ k ] );
+    }
     
     // Create a DMA Complete semaphore for this DAC
     if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
@@ -1270,7 +1269,8 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
 {
     MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     
-    const int i = ( int )dacChan - P716x_DAC1;
+    // const int i = ( int )dacChan - P716x_DAC1;
+    const int i = 0;
     
     // Confirm this is a wanted interrupt
     if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT )
@@ -1281,9 +1281,9 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
             // Deactivate the master
             M->active = 0;
 
-            stopPulsing( M );
+            //stopPulsing( M );
 
-            P716xDacDmaAbort( &M->p716xRegs, P716x_DAC1 );
+            //P716xDacDmaAbort( &M->p716xRegs, P716x_DAC1 );
             
             // Disable the interrupt end
             P716xMaskDacInterrupt( M->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
@@ -1401,15 +1401,33 @@ void stopModule( MODULE_RESRC *MOD )
 
     #endif
 
-    MOD->active = 0;
-
+    // One second ahead to time out
     if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
     {
         RKLog( "ERROR. Failed in clock_gettime().\n" );
     }
+    ts.tv_sec += 1;
 
     // Wait for dataCollector() to end
+    sem_timedwait( &MOD->semHead, &ts );
+}
+
+void waitUntilModuleEnded( MODULE_RESRC *MOD )
+{
+    int i;
+    struct timespec ts = {0, 0};
+
+    while ( MOD->active )
+        usleep( 100000 );
+
+    // One second ahead to time out
+    if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
+    {
+        RKLog( "ERROR. Failed in clock_gettime().\n" );
+    }
     ts.tv_sec += 1;
+
+    // Wait for dataCollector() to end
     sem_timedwait( &MOD->semHead, &ts );
 }
 

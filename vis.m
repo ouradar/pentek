@@ -20,7 +20,7 @@ ns = nc / np;
 
 rx1 = reshape(d(1:nc), [ns, np]);
 rx2 = reshape(d(nc+1:nc+nc), [ns np]);
-rx1_abs = abs(rx1);
+rx1_abs = imag(rx1);
 
 %% Find a good threshold
 ii = find(rx1_abs(:, 1) > 500, 1);

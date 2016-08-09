@@ -22,7 +22,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     
     if (MOD->verb) {
         RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("Duty cycle = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+        RKLog("Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
     cint16_t *wave_hi = (cint16_t *)malloc(MOD->txBufSize);
@@ -35,6 +35,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
 
     // emulate < 100% duty cycle
     const float chirpRate = 2.0e-7f;
+    //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
         m = ii * ii * chirpRate;
         x->i = (int16_t)(roundf(32000.0f * cosf(m)));
@@ -105,25 +106,21 @@ int main(int argc, char **argv) {
     MOD->trig->port[0].width = 2000;
     MOD->trig->port[1].delay = 100;
     MOD->trig->port[1].width = 2500;
-    MOD->trig->port[2].delay = 200;
-    MOD->trig->port[2].width = 4000;
+    MOD->trig->port[2].delay = 250;
+    MOD->trig->port[2].width = 20500;
     MOD->trig->port[3].delay = 300;
     MOD->trig->port[3].width = 3500;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 10500;
-    MOD->trig->port[TRIG_PORT_RX].delay = 10628;
+    MOD->trig->port[TRIG_PORT_TX].delay = 500;
+    MOD->trig->port[TRIG_PORT_RX].delay = 628;
 
     trigModuleUpdate(MOD->trig);
 
     // -------------------------------------------- other threads ------------------------------------------------
     
     startModule(MOD);
-    
-    // wait a while for something to happen
-    usleep(500000);
-    sleep(3);
-    
-    stopModule(MOD);
+
+    waitUntilModuleEnded(MOD);
     
     // done
     return exitHandler(MOD);

@@ -142,4 +142,8 @@ void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 );
 void startPulsing( MODULE_RESRC *MOD );
 void stopPulsing( MODULE_RESRC *MOD );
 
+void startModule( MODULE_RESRC *MOD );
+void stopModule( MODULE_RESRC *MOD );
+void waitUntilModuleEnded( MODULE_RESRC *MOD );
+
 #endif // trxd_fn_h
