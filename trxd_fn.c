@@ -296,6 +296,7 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     P716xInitRegAddr( moduleResrc->BAR0Base, &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc, ( unsigned int )moduleResrc->moduleId );
     
     P716xInitDdcRegAddr( moduleResrc->BAR2Base, &moduleResrc->p716xDdcRegs );
+
     //P716xInitBFormRegAddr( moduleResrc->BAR2Base, &moduleResrc->p716xBFormRegs );
     
     // reset all registers to default values
@@ -308,12 +309,13 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     P716xSetDacDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xDacParams );
     
     // load DAC5688 parameter tables with default values;
-    DAC5688SetParamsDefaults( &moduleResrc->dac5688Params );
+    DAC5688SetParamsDefaults( &moduleResrc->dac5688Params )
     
     // Set all buffers to NULL
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
         moduleResrc->txDmaBuf[ k ].usrBuf = NULL;
     }
+    // load ADC & DDC parameter rables with default values
     for ( i = 0; i < NUM_RX; i++ ) {
         P716xSetAdcDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xAdcParams[ i ] );
         P716xSetDdcDefaults( &moduleResrc->p716xDdcParams[ i ] );
@@ -510,8 +512,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], MOD->rxBufSize, &MOD->rxDmaBuf[ i ][ k ], TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
-                MOD->exitCode = TRXD_EXIT_CODE_RX0_DMA_ALLOCATION + i;
-                RKLog( "Error allocating receive RX DMA buf[%d][%d]", i, k );
+                MOD->exitCode = TRXD_EXIT_CODE_ADC0_DMA_ALLOCATION + i;
+                RKLog( "ERROR. Failed to allocate receive ADC DMA buf[%d][%d]", i, k );
                 return exitHandler( MOD );
             }
             if ( MOD->verb > 2 )
@@ -524,8 +526,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ][ k ], TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
-                MOD->exitCode = TRXD_EXIT_CODE_RX0_META_DATA_ALLOCATION + i;
-                RKLog( "Error allocating metadata DMA buf[%d][%d].", i, k );
+                MOD->exitCode = TRXD_EXIT_CODE_ADC0_META_DATA_ALLOCATION + i;
+                RKLog( "ERROR. Failed to allocate metadata ADC DMA buf[%d][%d].", i, k );
                 return exitHandler( MOD );
             }
             if ( MOD->verb > 2 )
@@ -562,7 +564,9 @@ int moduleAlloc( MODULE_RESRC **MOD )
 }
 
 // -------------------------------------------------------------------------------------------------
-
+//
+// 716xInitXXXXRegs() − applies parameter table to registers
+//
 int moduleInit( MODULE_RESRC *MOD )
 {
     int   i, k;
@@ -611,7 +615,7 @@ int moduleInit( MODULE_RESRC *MOD )
         return exitHandler( MOD );
     }
     
-    // Apply the global parameters: CDC, SBUS, ADC, DDC, DAC, etc.
+    // Initialize the global address table: CDC, SBUS, ADC, DDC, DAC, etc.
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
     // Wait for clocks to lock
@@ -621,7 +625,6 @@ int moduleInit( MODULE_RESRC *MOD )
     } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
     // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
     RKLog( "Clocks locked." );
-    unsigned char pllLock;
 
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
     
@@ -692,17 +695,18 @@ int moduleInit( MODULE_RESRC *MOD )
               );
     }
     
-    // Setup all the receive channels
+    // Initialize address table of all the receive channels
     for ( i = 0; i < NUM_RX; i++ )
     {
         status = P716xInitAdcRegs( &MOD->p716xAdcParams[ i ], &MOD->p716xRegs, i );
         if ( status )
         {
-            MOD->exitCode = TRXD_EXIT_CODE_RX_PARAMS;
-            RKLog( "Error applying ADC parameters for cahnnel %d.", i );
+            MOD->exitCode = TRXD_EXIT_CODE_ADC_PARAMS;
+            RKLog( "ERROR. Unable to apply ADC parameters for cahnnel %d.", i );
             return exitHandler( MOD );
         }
 
+        // Somehow no return from this function
         P716xInitDdcRegs( &MOD->p716xDdcParams[ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
         
         status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
@@ -978,6 +982,7 @@ int moduleInit( MODULE_RESRC *MOD )
     } while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
     
     // Wait until the PLL is locked
+    unsigned char pllLock;
     do
     {
         pllLock = DAC5688_REG_READ( ( unsigned int * )MOD->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
@@ -1121,8 +1126,8 @@ int moduleInit( MODULE_RESRC *MOD )
     status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[dacChan].interruptFlag, P716x_DAC_INTR_CHAIN_END );
     if ( status != 0 )
     {
-        MOD->exitCode = TRXD_EXIT_CODE_TX_SET_TOO_EARLY;
-        RKLog( "Premature TX interrupt flag." );
+        MOD->exitCode = TRXD_EXIT_CODE_DAC_SET_TOO_EARLY;
+        RKLog( "ERROR. Premature DAC interrupt flag." );
         return exitHandler( MOD );
     }
     
