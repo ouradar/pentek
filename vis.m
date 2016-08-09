@@ -20,7 +20,7 @@ ns = nc / np;
 
 rx1 = reshape(d(1:nc), [ns, np]);
 rx2 = reshape(d(nc+1:nc+nc), [ns np]);
-rx1_abs = imag(rx1);
+rx1_abs = abs(rx1);
 
 %% Find a good threshold
 ii = find(rx1_abs(:, 1) > 500, 1);
@@ -71,7 +71,7 @@ else
     %down-sampling factor to ease the screen
     ds = 32;
     axes('Unit', 'Normalized', 'Position', [0.04 0.035 0.93 0.94])
-    scale = 0.00012;
+    scale = 0.00005;
     t = repmat((0 : ds : ns - 1).' / fs * 1e6, [1, np]);
     offset = repmat((1 : np), [size(t, 1), 1]);
     hm = plot(t, rx1_abs(1 : ds : end, :) * scale + offset, t, -rx1_abs(1 : ds : end, :) * scale + offset);

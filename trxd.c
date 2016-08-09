@@ -34,8 +34,8 @@ int loadWaveform(MODULE_RESRC *MOD) {
     memset(wave_lo, 0, MOD->txBufSize);
 
     // emulate < 100% duty cycle
-    //const float chirpRate = 2.0e-7f;
-    const float chirpRate = 0.0f;
+    const float chirpRate = 1.0e-7f;
+    //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
         m = ii * ii * chirpRate;
         x->i = (int16_t)(roundf(32000.0f * cosf(m)));
