@@ -102,16 +102,17 @@ int main(int argc, char **argv) {
     setPRT(MOD, 1.0e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
-    MOD->trig->port[0].delay = 100;
-    MOD->trig->port[0].width = 2000;
-    MOD->trig->port[1].delay = 100;
-    MOD->trig->port[1].width = 2500;
-    MOD->trig->port[2].delay = 900;
+    MOD->trig->port[0].delay = 3500;
+    MOD->trig->port[0].width = 1;
+    MOD->trig->port[1].delay = 3501;
+    MOD->trig->port[1].width = 1;
+    MOD->trig->port[2].delay = 3500;
     MOD->trig->port[2].width = 20500;
-    MOD->trig->port[3].delay = 300;
-    MOD->trig->port[3].width = 3500;
+    MOD->trig->port[3].delay = 800;
+    MOD->trig->port[3].width = 1;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 500;
+    MOD->trig->port[TRIG_PORT_TX].delay = 800;
+    MOD->trig->port[TRIG_PORT_TX].width = 20000;
     MOD->trig->port[TRIG_PORT_RX].delay = 628;
 
     trigModuleUpdate(MOD->trig);

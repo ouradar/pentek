@@ -11,8 +11,8 @@
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_DAC_CLK_FREQ          800.0e6         // Maximum DAC5688 output 800 Msps
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA in Hz
-#define TRXD_IF_FREQ                52.0e6         // IF of the DAC output in Hz
-#define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps)
+#define TRXD_IF_FREQ                 2.0e6         // IF of the DAC output in Hz
+#define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Must be a multiple of 8 (pg 483)
 #define TRXD_MAX_RX_SAMPLES     100000             // 100k samples = 1000 us (100 Msps)
 
 #define NUM_RX                       3
