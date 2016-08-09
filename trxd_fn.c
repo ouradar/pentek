@@ -152,10 +152,13 @@ void *boardBusMonitor( void *input )
         }
         
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-        unsigned char pllLock = DAC5688_REG_READ( ( unsigned int * )moduleResrc->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
-        if ( ! pllLock )
+	if ( moduleResrc->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
         {
-            RKLog( "PLL on DAC5688 is not locked." );
+            unsigned char pllLock = DAC5688_REG_READ( ( unsigned int * )moduleResrc->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
+            if ( ! pllLock )
+            {
+                RKLog( "PLL on DAC5688 is not locked." );
+            }
         }
         
         sleep( 1 );
@@ -303,6 +306,7 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     
     // reset all registers to default values
     P716xResetRegs( &moduleResrc->p716xRegs );
+    //DAC5688ResetDac5688Regs( moduleResrc->p716xRegs.dacRegs[ 0 ].serialAddr );
     
     // load global parameter table with default values
     P716xSetGlobalDefaults( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xGlobalParams );
@@ -318,6 +322,7 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc )
     {
         moduleResrc->txDmaBuf[ k ].usrBuf = NULL;
     }
+
     // load ADC & DDC parameter rables with default values
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -682,22 +687,6 @@ int moduleInit( MODULE_RESRC *MOD )
         }
     }
     
-    if ( MOD->verb > 1 )
-    {
-        RKLog( "DAC PLL : [ M = %s  N = %s ]\n",
-              MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_1 ? "1" :
-              ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_2 ? "2" :
-               ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" :
-                ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_8 ? "8" :
-                 ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_16 ? "16" :
-                  ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_32 ? "32" : "Invalid" ) ) ) ) ),
-              MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_1 ? "1" :
-              ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_2 ? "2" :
-               ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_4 ? "4" :
-                ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_8 ? "8" : "Invalid" ) ) )
-              );
-    }
-    
     // Initialize address table of all the receive channels
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -871,11 +860,12 @@ int moduleInit( MODULE_RESRC *MOD )
 
     // DAC data control register
     MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
+    MOD->p716xDacParams.syncOutEnable   = P716x_DAC_DATA_CTRL_SYNC_OUT_ENABLE;
+    MOD->p716xDacParams.syncSelect      = P716x_DAC_DATA_CTRL_SYNC_SEL_SYNCB;
     MOD->p716xDacParams.rateDivide      = 1;
-    
-    // DAC Gate / Trigger control register
     MOD->p716xDacParams.triggerMode     = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG;
     MOD->p716xDacParams.gateTrigEnable  = P716x_DAC_GATE_TRIG_CTRL_GATE_TRIG_ENABLE;
+    MOD->p716xDacParams.localGate       = P716x_DAC_GATE_TRIG_CTRL_LCL_GATE_EN_ENABLE;
     MOD->p716xDacParams.llistStartIndex = 0;
     
     // Apply the DAC parameters
@@ -886,14 +876,6 @@ int moduleInit( MODULE_RESRC *MOD )
         return exitHandler( MOD );
     }
     
-//    // DAC data control register
-//    MOD->p716xDacParams.dataSource     = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
-//    MOD->p716xDacParams.rateDivide     = 1;
-//    
-//    // DAC Gate / Trigger control register
-//    MOD->p716xDacParams.triggerMode    = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_GATE;
-//    MOD->p716xDacParams.gateTrigEnable = P716x_DAC_GATE_TRIG_CTRL_GATE_TRIG_ENABLE;
-//    
 //    // set DAC5688 parameters
 //    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
 //    MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
@@ -928,37 +910,67 @@ int moduleInit( MODULE_RESRC *MOD )
     RKLog( "FPGA clock detected." );
 
     // set DAC5688 parameters
+    MOD->dac5688Params.synchrClkin     = DAC5688_CONFIG1_SYNCHR_CLKIN_CLEAR;          // No dual-clock mode
     MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
+
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // Disable because we want to use the PLL
-    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable so we can check the lock status of the PLL
-    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;
+    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // CLKO_CLK1 pin as input, which is used for the clock multiplier
+    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable to be in single ended mode and output lock status of the PLL
+    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                // FIR4 Inverse SINC filter
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                // Enable the DUC mixing
-    MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
+
 //    MOD->dac5688Params.clkDivSyncEna   = DAC5688_CONFIG5_CLK_SYNC_DIV_ENABLE;
 //    MOD->dac5688Params.clkDivSyncSel   = DAC5688_CONFIG5_CLK_SYNC_DIV_SEL_SET;
+    MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
+
     MOD->dac5688Params.ncoPhase        = 0;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
-    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
-    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG22_SYNC_SIF_SIG;
+
+//    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_SIF_SIG;
+//    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_SIF_SIG;
+//    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_SIF_SIG;
+//    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_SIF_SIG;
+//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_SIF_SIG;
+
+    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_1ST_TRANSITION_DA_MSB;
+    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
+
 //    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
 //    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
+//    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
+//    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT;
+//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
+
 //    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_ALWAYS_ZERO;
 //    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_ALWAYS_ZERO;
-//    MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_TXENABLE_FROM_PIN;
-    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
-    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable / disable the PLL
+//    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable the PLL
     MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - (b4, b5, b6, b7)
     MOD->dac5688Params.dacBCoarseGain  = 0x07;                                        // CONFIG27 - coarse_daca - (b0, b1, b2, b3)
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_8;             // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_2;              // M / N = 4 --> 800 Msps output
-//    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;             // M / N = 4 --> 800 Msps output
-//    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;              // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - (b4, b5)
     MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - (b0, b1, b2, b3)
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;             // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;              // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - (b4, b5)
+    
+    if ( MOD->verb > 1 )
+    {
+        RKLog( "DAC PLL : [ M = %s  N = %s ]\n",
+              MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_1 ? "1" :
+              ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_2 ? "2" :
+               ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_4 ? "4" :
+                ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_8 ? "8" :
+                 ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_16 ? "16" :
+                  ( MOD->dac5688Params.pllMvalue == DAC5688_CONFIG29_PLL_M_VALUE_32 ? "32" : "Invalid" ) ) ) ) ),
+              MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_1 ? "1" :
+              ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_2 ? "2" :
+               ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_4 ? "4" :
+                ( MOD->dac5688Params.pllNvalue == DAC5688_CONFIG29_PLL_N_VALUE_8 ? "8" : "Invalid" ) ) )
+              );
+    }
     
     if ( MOD->verb )
     {
@@ -983,14 +995,18 @@ int moduleInit( MODULE_RESRC *MOD )
                    ( ret == 3 ? "> 32-bits and violates the Nyquist limit" : "is unexplainable" ) ) );
         }
     }
+    RKLog( "DAC5688 intialized." );
 
-    // Wait until the PLL is locked
-    unsigned char pllLock;
-    do
+    // Wait until the PLL is locked if it is used
+    if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
     {
-        pllLock = DAC5688_REG_READ( ( unsigned int * )MOD->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
-    } while ( ! pllLock );
-    RKLog( "DAC5688 intialized. PLL locked." );
+        unsigned char pllLock;
+        do
+        {
+            pllLock = DAC5688_REG_READ( ( unsigned int * )MOD->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
+        } while ( ! pllLock );
+        RKLog( "PLL locked.");
+    }
 
     // Flush the CPU caches
     PTK716X_DMASyncCpu( &MOD->txDmaBuf[ 0 ] );
@@ -999,6 +1015,7 @@ int moduleInit( MODULE_RESRC *MOD )
 //    DAC5688SetDacNcoRegSel( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, DAC5688_CONFIG22_TXENABLE_FROM_FIFO_OUTPUT );
 
     // Toggle sync to synchronize all DAC channels
+    DAC5688GenerateSifSync( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr );
     
     //if ( MOD->verb ) {
     //    RKLog( "Bus B (DAC) synchronized." );
@@ -1008,9 +1025,6 @@ int moduleInit( MODULE_RESRC *MOD )
     P716x_DAC_OCTRL_LLIST_DEFINITION     txLListDef;
     P716x_DAC_DMA_LLIST_DESCRIPTOR       txDmaDesc;
     
-    //P716xSetDacDataCtrlSyncSelect( MOD->p716xRegs.dacRegs[ dacChan ].dataControl, P716x_DAC_DATA_CTRL_SYNC_SEL_SYNCB );
-    //P716xSetDacDataCtrlSyncSelect( MOD->p716xRegs.dacRegs[ dacChan ].dataControl, P716x_DAC_DATA_CTRL_SYNC_SEL_SYNC );
-
     // Clear the Trigger; Set into Gate/Trig mode; Activate; Reset the DMA
     P716xSetDacGateTrigCtrlTrigClearState(     MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_CLR_ASSERT );  // ASSERT = RESET
     P716xSetDacGateTrigCtrlTriggerMode(        MOD->p716xRegs.dacRegs[ dacChan ].gateTrigControl, P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
@@ -1204,7 +1218,7 @@ int moduleInit( MODULE_RESRC *MOD )
     // Restore back to 'READ' direction
     if ( ( status = P716xGetDacChanStatPwrMgmntAcquireType( MOD->p716xRegs.dacRegs[ dacChan ].chanStatPowerMgmnt ) ) == P716x_DAC_CHAN_STAT_PWR_MGMNT_ACQ_TYPE_DDR )
     {
-        P716xSetDacRamCtrlDDRDataDirection( MOD->p716xRegs.dacRegs[dacChan].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
+        P716xSetDacRamCtrlDDRDataDirection( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
     }
     
     // Arm trigger
@@ -1239,8 +1253,8 @@ int moduleInit( MODULE_RESRC *MOD )
 
     #endif
 
-    status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
-    printf( "---- Data Receive flag = 0x%016lx\n", status );
+    //status = P716xGetDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
+    //printf( "---- Data Receive flag = 0x%016lx\n", status );
 
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
