@@ -34,7 +34,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     memset(wave_lo, 0, MOD->txBufSize);
 
     // emulate < 100% duty cycle
-    const float chirpRate = 1.0e-7f;
+    const float chirpRate = 1.0e-3f;
     //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
         m = ii * ii * chirpRate;
@@ -98,15 +98,18 @@ int main(int argc, char **argv) {
     if ((ret = moduleInit(MOD)) != 0) { return ret; }
 
     // -------------------------------------------------- body ---------------------------------------------------
-   
+
+    //MOD->verb = 3;
+
     setPRT(MOD, 1.0e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
-    MOD->trig->port[0].delay = 3500;
-    MOD->trig->port[0].width = 1;
-    MOD->trig->port[1].delay = 3501;
-    MOD->trig->port[1].width = 1;
-    MOD->trig->port[2].delay = 3500;
+    MOD->trig->port[0].delay = 1100;
+    MOD->trig->port[0].width = 1000;
+    MOD->trig->port[1].delay = 1101;
+    MOD->trig->port[1].width = 1000;
+    //MOD->trig->port[2].delay = 3500;
+    MOD->trig->port[2].delay = 1100;
     MOD->trig->port[2].width = 20500;
     MOD->trig->port[3].delay = 800;
     MOD->trig->port[3].width = 1;
