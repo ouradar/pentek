@@ -34,7 +34,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     memset(wave_lo, 0, MOD->txBufSize);
 
     // emulate < 100% duty cycle
-    const float chirpRate = 1.0e-3f;
+    const float chirpRate = 1.0e-6f;
     //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
         m = ii * ii * chirpRate;
@@ -106,17 +106,16 @@ int main(int argc, char **argv) {
 
     MOD->trig->port[0].delay = 1100;
     MOD->trig->port[0].width = 1000;
-    MOD->trig->port[1].delay = 1101;
-    MOD->trig->port[1].width = 1000;
-    //MOD->trig->port[2].delay = 3500;
+    MOD->trig->port[1].delay = 1100;
+    MOD->trig->port[1].width = 1001;
     MOD->trig->port[2].delay = 1100;
     MOD->trig->port[2].width = 20500;
     MOD->trig->port[3].delay = 800;
     MOD->trig->port[3].width = 1;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 800;
+    MOD->trig->port[TRIG_PORT_TX].delay = 900;
     MOD->trig->port[TRIG_PORT_TX].width = 20000;
-    MOD->trig->port[TRIG_PORT_RX].delay = 628;
+    MOD->trig->port[TRIG_PORT_RX].delay = 828;
 
     trigModuleUpdate(MOD->trig);
 

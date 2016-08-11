@@ -8,6 +8,8 @@
 #ifndef rk_misc_h
 #define rk_misc_h
 
+#include <stdbool.h>
+
 
 typedef struct RKGlobalParameterStruct {
     char program[64];
@@ -29,6 +31,10 @@ char *RKNow() {
     time(&utc);
     strftime(timestr, 32, "%Y/%m/%d %T", localtime(&utc));
     return timestr;
+}
+
+void RKSetWantColor(const bool showColor) {
+    rkGlobalParameters.showColor = showColor;
 }
 
 int RKLog(const char *whatever, ...) {
@@ -62,16 +68,16 @@ int RKLog(const char *whatever, ...) {
         int has_warning = (strstr(msg, "WARNING") != NULL);
         if (rkGlobalParameters.showColor) {
             if (has_ok) {
-                fprintf(rkGlobalParameters.stream, "\x1B[1;32m");
+                fprintf(rkGlobalParameters.stream, "\033[1;32m");
             } else if (has_not_ok) {
-                fprintf(rkGlobalParameters.stream, "\x1B[1;31m");
+                fprintf(rkGlobalParameters.stream, "\033[1;31m");
             } else if (has_warning) {
-                fprintf(rkGlobalParameters.stream, "\x1B[1;33m");
+                fprintf(rkGlobalParameters.stream, "\033[1;33m");
             }
         }
         fprintf(rkGlobalParameters.stream, "%s", msg);
         if (rkGlobalParameters.showColor && (has_ok || has_not_ok || has_warning)) {
-            fprintf(rkGlobalParameters.stream, "\x1B[0m");
+            fprintf(rkGlobalParameters.stream, "\033[0m");
         }
         if (whatever[strlen(whatever) - 1] != '\n') {
             fprintf(rkGlobalParameters.stream, "\n");
