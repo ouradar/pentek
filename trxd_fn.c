@@ -589,19 +589,19 @@ int moduleInit( MODULE_RESRC *MOD )
         return exitHandler( MOD );
     }
     
+    MOD->rxGateCount = TRXD_MAX_RX_SAMPLES;
+    
     // -------------------------------------------------- clock / sync --------------------------------------------------
     
     MOD->p716xGlobalParams.extRefClkFreq               = TRXD_REF_CLK_FREQ;
     MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
-    MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
+    MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_DISABLE;
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
-//    MOD->p716xGlobalParams.sbusParams.gateASyncAMaster = P716x_SBUS_CTRL1_GATEA_SYNCA_MASTER_DISABLE;
- //   MOD->p716xGlobalParams.sbusParams.gateBSyncBMaster = P716x_SBUS_CTRL1_GATEB_SYNCB_MASTER_DISABLE;
 
     if ( MOD->verb )
     {
@@ -643,214 +643,12 @@ int moduleInit( MODULE_RESRC *MOD )
     // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
     RKLog( "Clocks locked." );
 
-    // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
+    // ---------------------------------------------------- ADC / DDC setup -----------------------------------------------------
+    
+    rxInit( MOD );
     
     for ( i = 0; i < NUM_RX; i++ )
     {
-        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
-        MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
-        MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
-        MOD->p716xAdcParams[ i ].rateDivide          = 1;
-        MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;
-        MOD->p716xAdcParams[ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
-        MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
-
-        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
-        MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
-        MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
-        MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
-        MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].firStage2           = P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE;
-        MOD->p716xDdcParams[ i ].offsetSpectrum      = P716x_DDC_CH_CTRL2_OFST_SPEC_DISABLE;
-        MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
-        MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
-        MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
-
-        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].firSync  = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
-        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].firSync  = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
-
-        status = PTKHLL_VerifyRamPath( P716x_ADC1 + i, &MOD->p716xRegs, &MOD->p716xAdcParams[ i ] );
-        if ( status == 0 )
-        {
-            RKLog( "INFO : No onboard RAM available for ADC channel %d.", i );
-        }
-        else
-        {
-            RKLog( "ADC[%d] RAM path activated.", i );
-        }
-        
-        unsigned int actualDecimation = 0;
-        
-        ret = P716xCalcDdcStageDecimation( MOD->ddcDecimation,
-                                          &MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].decimation,
-                                          &MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].decimation,
-                                          &actualDecimation,
-                                          &MOD->p716xDdcParams[ i ].firStage2,
-                                          &MOD->p716xBrdResrc );
-        
-        // If there was an error setting the decimation ratio
-        if ( ret )
-        {
-            RKLog( "Decimation[%d] reset to %d", i, actualDecimation );
-        }
-    }
-    
-    // Initialize address table of all the receive channels
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        status = P716xInitAdcRegs( &MOD->p716xAdcParams[ i ], &MOD->p716xRegs, i );
-        if ( status )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_ADC_PARAMS;
-            RKLog( "ERROR. Unable to apply ADC parameters for cahnnel %d.", i );
-            return exitHandler( MOD );
-        }
-
-        // Somehow no return from this function
-        P716xInitDdcRegs( &MOD->p716xDdcParams[ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
-        
-        status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
-            RKLog( "Error setting stage 1 DDC filter." );
-            return exitHandler( MOD );
-        }
-        RKLog( "Stage 1 DDC[%d] filter set.", i );
-        
-        if ( MOD->p716xDdcParams[ i ].firStage2 == P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE )
-        {
-            status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE2, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
-            if ( status != PTK716X_STATUS_OK )
-            {
-                MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
-                RKLog( "Error setting stage 2 DDC filter." );
-                return exitHandler( MOD );
-            }
-            RKLog( "Stage 2 DDC[%d] filter set.", i );
-        }
-    }
-    
-    // Toggle sync to synchronize all DDC channels
-    //P716xPulseGenerate( MOD->p716xRegs.syncAGenerate );
-    
-//    if ( MOD->verb )
-//    {
-//        RKLog( "Bus A (DDC) synchronized." );
-//    }
-
-    // Receive link list & descriptors
-    P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
-    P716x_ADC_DMA_LLIST_DESCRIPTOR        rxDmaDesc;
-    
-    // Setting up the channel triggering
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        // Trigger setup for the channel
-        P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RESET );
-        P716xSetAdcGateTrigCtrlTriggerMode(       MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
-        P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
-        
-        // NOTE: .length is in number of 32−bit words.
-        rxLListDef.delay = 1;
-        rxLListDef.repeat = 1;                                                                  // Repetitions per trigger
-        rxLListDef.length = ( MOD->rxBufSize >> 2 ) - 1;                                        // The last index
-        rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
-        
-        // Apply the link list definition, set the link list start index to 0
-        P716xInitAdcTrigCtrlLListLink( &rxLListDef, &MOD->p716xRegs, P716x_ADC1 + i, 0 );
-        P716xSetAdcTrigLinkedListStart( MOD->p716xRegs.adcRegs[ i ].trigCtrlLListStart, 0 );
-        
-        // Return the trigger clear bit to 0, release trigger linked list state machine from reset
-        P716xSetAdcGateTrigCtrlPpsLatchState(     MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_PPS_LATCH_ENABLE );
-        P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RUN );
-        P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RUN );
-        
-        // Reset the DMA linked list engine and FIFO
-        P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
-        
-        // Setup and apply the descriptor
-        int dnum = 0;
-        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
-        {
-            // Descriptors for data
-            rxDmaDesc.linkCtrlWord
-            = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-            | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-            | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
-            rxDmaDesc.xferLength = MOD->rxBufSize;
-            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
-            if ( MOD->verb > 2 )
-            {
-                RKLog( " - dmaDescriptor.linkCtrlWord = 0x%08x", rxDmaDesc.linkCtrlWord );
-            }
-            // Apply the descriptor parameters
-            P716xInitAdcDmaLListDescriptor( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
-
-            // Descriptors for corresponding metadata
-            if ( k < ( NUM_RX_DMA_BUFS - 1 ) )
-            {
-                // Not the last descriptor
-                rxDmaDesc.linkCtrlWord
-                = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
-                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
-            }
-            else
-            {
-                // The last descriptors
-                rxDmaDesc.linkCtrlWord
-                = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
-                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
-                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
-                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
-            }
-            rxDmaDesc.xferLength = P716x_META_DATA_BUF_SIZE;
-            P716xSetAdcDmaLListDescriptorAddress( MOD->mdDmaBuf[ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
-            if ( MOD->verb > 2 )
-            {
-                RKLog( " - rxDmaDesc.linkCtrlWord = 0x%08x", rxDmaDesc.linkCtrlWord );
-            }
-            // Apply the descriptor parameters
-            P716xInitAdcDmaLListDescriptor( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
-        }
-        
-        // Flush the CPU caches, ADC input FIFOs
-        PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
-        PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
-        P716xAdcFifoFlush( &MOD->p716xRegs, P716x_ADC1 + i );
-        
-        // Put Input DMA FIFO in reset
-        P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RESET );
-        
-        time_t seconds = time(NULL);
-        P716xTimestampStart( &MOD->p716xRegs, ( unsigned int )seconds );
-
-        // Enable the DMA interrupt
-        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, adcDmaIntHandler );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-            RKLog( "RX interrupt enabling error" );
-            return exitHandler( MOD );
-        }
-        RKLog( "ADC[%d] interrupt enabled.", i );
-        
-        // Clear all interrupt flags
-        P716xClearAdcInterruptFlag( MOD->p716xRegs.adcRegs[ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
-        
-        // Release Input DMA FIFO Reset
-        P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
-        
-        // Flush the CPU caches again
-        PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
-        PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
-        
-        //RKLog( "DMA[%d] will run.", i );
-        
         // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
         if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 4 + i ) < 0 )
         {
@@ -895,29 +693,31 @@ int moduleInit( MODULE_RESRC *MOD )
     // Set DAC5688 parameters
     // Note: CLK2 of DAC5688 is always connected to CLKB
     // When PLL is disabled, CLK2 directly provides clock for DAC
-    MOD->dac5688Params.synchrClkin     = DAC5688_CONFIG1_SYNCHR_CLKIN_CLEAR;          // No dual-clock mode
-    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;             // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
+    MOD->dac5688Params.synchrClkin     = DAC5688_CONFIG1_SYNCHR_CLKIN_CLEAR;             // No dual-clock mode
+    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;                // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;             // CLKO_CLK1 pin as input, which is used for the clock multiplier
-    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;            // Disable to be in single ended mode and output lock status of the PLL
-    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;                 // FIR4 Inverse SINC filter
-    MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                // Enable the DUC mixing
+    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                // CLKO_CLK1 pin as input, which is used for the clock multiplier
+    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;               // Disable to be in single ended mode and output lock status of the PLL
+    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;                    // FIR4 Inverse SINC filter
+    MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
+    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_2NS_DELAY;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
-    //MOD->dac5688Params.ncoPhase        = M_PI_2;
-    MOD->dac5688Params.ncoPhase        = 0.0;
-    MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                // Set NCO Frequency to our IF (Hz)
+    MOD->dac5688Params.ncoPhase        = M_PI_2;
+    //MOD->dac5688Params.ncoPhase        = 0.0;
+    MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                   // Set NCO Frequency to our IF (Hz)
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
-    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                 // Enable the PLL
-    MOD->dac5688Params.dacACoarseGain  = 0x07 << 4;                                   // CONFIG27 - coarse_daca - (b4, b5, b6, b7)
-    MOD->dac5688Params.dacBCoarseGain  = 0x07;                                        // CONFIG27 - coarse_daca - (b0, b1, b2, b3)
-    MOD->dac5688Params.pllRange        = 0x08;                                        // CONFIG27 - PLL_range - (b0, b1, b2, b3)
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;             // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;              // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllGain         = 0x03 << 4;                                   // CONFIG30 - PLL_gain  - (b4, b5)
+    //MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                    // Enable the PLL
+    MOD->dac5688Params.dacACoarseGain  = 0x07 << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
+    MOD->dac5688Params.dacBCoarseGain  = 0x07      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                 // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
+    MOD->dac5688Params.pllGain         = 0x03 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
     
     if ( MOD->verb > 1 )
     {
@@ -942,11 +742,11 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Apply the DAC5688 parameters
-    ret = DAC5688InitDac5688Regs( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, &MOD->dac5688Params, TRXD_DAC_CLK_FREQ );
+    ret = DAC5688InitDac5688Regs( MOD->p716xRegs.dacRegs[ dacChan ].serialAddr, &MOD->dac5688Params, 800.0e6 );
     if ( ret )
     {
         unsigned int ncoRegVal;
-        DAC5688CalcDacNcoFreqValue(TRXD_IF_FREQ, TRXD_DAC_CLK_FREQ, &MOD->dac5688Params, &ncoRegVal);
+        DAC5688CalcDacNcoFreqValue(TRXD_IF_FREQ, 800.0e6, &MOD->dac5688Params, &ncoRegVal);
         
         if ( MOD->verb > 1 || ( ret == 2 && ncoRegVal > ( 1 << 31 ) ) || ret > 3 )
         {
@@ -996,7 +796,7 @@ int moduleInit( MODULE_RESRC *MOD )
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
-        txLListDef.length = MOD->txBufSize / sizeof( cint16_t ) - 1;                 // Length in sample count
+        txLListDef.length = MOD->txBufSize / sizeof( cint16_t ) - 1;             // Length in sample count minus one
         txLListDef.ramLength = MOD->txBufSize / sizeof( cint16_t ) - 1;          // NOTE: Different for QDR memory
         if ( k == 0 )
         {
@@ -1197,14 +997,235 @@ int moduleInit( MODULE_RESRC *MOD )
 
     // Start all the DMAs
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
-    }
+//    for ( i = 0; i < NUM_RX; i++ )
+//    {
+//        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
+//    }
 
     trigModuleInit( MOD->trig );
 
     return 0;
+}
+
+void rxInit( MODULE_RESRC *MOD )
+{
+    int i, k;
+    DWORD status;
+    
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
+    }
+    
+    // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
+
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
+        MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
+        MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
+        MOD->p716xAdcParams[ i ].rateDivide          = 1;
+        MOD->p716xAdcParams[ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;
+        MOD->p716xAdcParams[ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
+        MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
+        
+        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
+        MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+        MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
+        MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
+        MOD->p716xDdcParams[ i ].accSync             = P716x_DDC_CH_CTRL1_ACC_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].firStage2           = P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE;
+        MOD->p716xDdcParams[ i ].offsetSpectrum      = P716x_DDC_CH_CTRL2_OFST_SPEC_DISABLE;
+        MOD->p716xDdcParams[ i ].inverseSpectrum     = P716x_DDC_CH_CTRL2_INVRS_SPEC_DISABLE;
+        MOD->p716xDdcParams[ i ].ddcOut              = P716x_DDC_CH_CTRL2_DDC_OUT_ENABLE;
+        MOD->p716xDdcParams[ i ].fmtrSync            = P716x_DDC_CH_CTRL2_FMTR_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].coreSync            = P716x_DDC_CORE_CTRL_CORE_SYNC_ENABLE;
+        
+        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].firSync  = P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE;
+        MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].firSync  = P716x_DDC_CH_CTRL2_ST2_FIR_SYNC_ENABLE;
+        
+        status = PTKHLL_VerifyRamPath( P716x_ADC1 + i, &MOD->p716xRegs, &MOD->p716xAdcParams[ i ] );
+        if ( status == 0 )
+        {
+            RKLog( "INFO : No onboard RAM available for ADC channel %d.", i );
+        }
+        else
+        {
+            RKLog( "ADC[%d] RAM path activated.", i );
+        }
+        
+        unsigned int actualDecimation = 0;
+        
+        k = P716xCalcDdcStageDecimation( MOD->ddcDecimation,
+                                        &MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].decimation,
+                                        &MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].decimation,
+                                        &actualDecimation,
+                                        &MOD->p716xDdcParams[ i ].firStage2,
+                                        &MOD->p716xBrdResrc );
+        
+        // If there was an error setting the decimation ratio
+        if ( k )
+        {
+            RKLog( "Decimation[%d] reset to %d", i, actualDecimation );
+        }
+    }
+    
+    // Initialize address table of all the receive channels
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        status = P716xInitAdcRegs( &MOD->p716xAdcParams[ i ], &MOD->p716xRegs, i );
+        if ( status )
+        {
+            MOD->exitCode = TRXD_EXIT_CODE_ADC_PARAMS;
+            RKLog( "ERROR. Unable to apply ADC parameters for cahnnel %d.", i );
+            return exitHandler( MOD );
+        }
+        
+        // Somehow no return from this function
+        P716xInitDdcRegs( &MOD->p716xDdcParams[ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
+        
+        status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
+            RKLog( "Error setting stage 1 DDC filter." );
+            return exitHandler( MOD );
+        }
+        RKLog( "Stage 1 DDC[%d] filter set.", i );
+        
+        if ( MOD->p716xDdcParams[ i ].firStage2 == P716x_DDC_CH_CTRL1_ST2_FIR_ENABLE )
+        {
+            status = PTKHLL_DdcLoadFilter( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE2, &MOD->p716xDdcRegs, &MOD->p716xDdcParams[ i ] );
+            if ( status != PTK716X_STATUS_OK )
+            {
+                MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
+                RKLog( "Error setting stage 2 DDC filter." );
+                return exitHandler( MOD );
+            }
+            RKLog( "Stage 2 DDC[%d] filter set.", i );
+        }
+    }
+    
+    // Receive link list & descriptors
+    P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
+    P716x_ADC_DMA_LLIST_DESCRIPTOR        rxDmaDesc;
+    
+    // Setting up the channel triggering
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        // Trigger setup for the channel
+        P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RESET );
+        P716xSetAdcGateTrigCtrlTriggerMode(       MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
+        P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
+        
+        // NOTE: .length is in number of 32−bit words.
+        rxLListDef.delay = 1;
+        rxLListDef.repeat = 1;                                                                  // Repetitions per trigger
+        //rxLListDef.length = ( MOD->rxBufSize >> 2 ) - 1;                                        // The last index
+        rxLListDef.length = MOD->rxGateCount - 1;                                      // The last index
+        rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
+        
+        // Apply the link list definition, set the link list start index to 0
+        P716xInitAdcTrigCtrlLListLink( &rxLListDef, &MOD->p716xRegs, P716x_ADC1 + i, 0 );
+        P716xSetAdcTrigLinkedListStart( MOD->p716xRegs.adcRegs[ i ].trigCtrlLListStart, 0 );
+        
+        // Return the trigger clear bit to 0, release trigger linked list state machine from reset
+        P716xSetAdcGateTrigCtrlPpsLatchState(     MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_PPS_LATCH_ENABLE );
+        P716xSetAdcGateTrigCtrlTrigLinkListState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RUN );
+        P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RUN );
+        
+        // Reset the DMA linked list engine and FIFO
+        P716xAdcDmaReset( &MOD->p716xRegs, P716x_ADC1 + i );
+        
+        // Setup and apply the descriptor
+        int dnum = 0;
+        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        {
+            // Descriptors for data
+            rxDmaDesc.linkCtrlWord
+            = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+            | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+            | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
+            //rxDmaDesc.xferLength = MOD->rxBufSize;
+            rxDmaDesc.xferLength = MOD->rxGateCount * sizeof( cint16_t );
+            P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
+            if ( MOD->verb > 2 )
+            {
+                RKLog( " - dmaDescriptor.linkCtrlWord = 0x%08x", rxDmaDesc.linkCtrlWord );
+            }
+            // Apply the descriptor parameters
+            P716xInitAdcDmaLListDescriptor( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
+            
+            // Descriptors for corresponding metadata
+            if ( k < ( NUM_RX_DMA_BUFS - 1 ) )
+            {
+                // Not the last descriptor
+                rxDmaDesc.linkCtrlWord
+                = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
+                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
+                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+            }
+            else
+            {
+                // The last descriptors
+                rxDmaDesc.linkCtrlWord
+                = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+                | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
+                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
+                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
+                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
+            }
+            rxDmaDesc.xferLength = P716x_META_DATA_BUF_SIZE;
+            P716xSetAdcDmaLListDescriptorAddress( MOD->mdDmaBuf[ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
+            if ( MOD->verb > 2 )
+            {
+                RKLog( " - rxDmaDesc.linkCtrlWord = 0x%08x", rxDmaDesc.linkCtrlWord );
+            }
+            // Apply the descriptor parameters
+            P716xInitAdcDmaLListDescriptor( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
+        }
+        
+        // Flush the CPU caches, ADC input FIFOs
+        //PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
+        //PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
+        P716xAdcFifoFlush( &MOD->p716xRegs, P716x_ADC1 + i );
+        
+        // Put Input DMA FIFO in reset
+        P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RESET );
+        
+        time_t seconds = time(NULL);
+        P716xTimestampStart( &MOD->p716xRegs, ( unsigned int )seconds );
+        
+        // Enable the DMA interrupt
+        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, adcDmaIntHandler );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+            RKLog( "RX interrupt enabling error" );
+            return exitHandler( MOD );
+        }
+        RKLog( "ADC[%d] interrupt enabled.", i );
+        
+        // Clear all interrupt flags
+        P716xClearAdcInterruptFlag( MOD->p716xRegs.adcRegs[ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
+        
+        // Release Input DMA FIFO Reset
+        P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
+        
+        // Flush the CPU caches again
+        //PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
+        //PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
+        
+        //RKLog( "DMA[%d] will run.", i );
+    }
+
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
+    }
 }
 
 // ----------------------------------------------------------------------------------------------------
@@ -1295,6 +1316,10 @@ void setPRT( MODULE_RESRC *MOD, const float period )
 
 void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 )
 {
+    // Keep a local copy
+    MOD->prt_1 = period1;
+    MOD->prt_2 = period2;
+    // Set the FPGA registers
     MOD->trig->prt_1 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period1 );
     MOD->trig->prt_2 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period2 );
     trigModuleUpdate( MOD->trig );
@@ -1379,5 +1404,15 @@ void waitUntilModuleEnded( MODULE_RESRC *MOD )
     {
         RKLog( "Module ended.\n" );
     }
+}
+
+int checkGateCount( MODULE_RESRC *MOD )
+{
+    if ( MOD->rxGateCount > TRXD_BRD_CLK_FREQ / MOD->ddcDecimation * MOD->prt_1 )
+    {
+        RKLog( "ERROR. Receive length cannot be longer than the PRT.\n" );
+        return 1;
+    }
+    return 0;
 }
 

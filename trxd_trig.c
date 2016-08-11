@@ -32,9 +32,7 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->port[TRIG_PORT_RX].delay = 10;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
-    usleep(1);
     trig->control = TRIG_CONTROL_STANDBY;
-    usleep(1);
 }
 
 void trigModuleStart(TRIG_REG_ADDR trig) {
@@ -47,9 +45,7 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
-    usleep(1);
     trig->control &= ~TRIG_CONTROL_UPDATE;
-    usleep(1);
 }
 
 void trigModuleRegDump(const TRIG_REG_ADDR trig) {
@@ -65,3 +61,4 @@ void trigModuleRegDump(const TRIG_REG_ADDR trig) {
         printf("    trig->port[%x].width = %u\n", i, trig->port[i].width);
     }
 }
+

@@ -100,8 +100,11 @@ int main(int argc, char **argv) {
     // -------------------------------------------------- body ---------------------------------------------------
 
     //MOD->verb = 3;
+    MOD->rxGateCount = 40000;
+    setPRT(MOD, 0.5e-3);
+    
+    rxInit(MOD);
 
-    setPRT(MOD, 1.0e-3);
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[0].delay = 1100;

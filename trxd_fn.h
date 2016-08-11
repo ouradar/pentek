@@ -73,7 +73,11 @@ typedef struct MODULE_RESRC
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned long          rxTic[ NUM_RX ];
-    
+   
+    // User space
+    float                  prt_1;
+    float                  prt_2; 
+    unsigned int           rxGateCount;
     char                  *rxHostBuf[ NUM_RX ];
     
     void                  *nextDev;
@@ -130,6 +134,8 @@ int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
 int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
 int moduleAlloc( MODULE_RESRC **MOD );
 int moduleInit( MODULE_RESRC *MOD );
+
+void rxInit( MODULE_RESRC *MOD );
 
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
