@@ -20,6 +20,11 @@ Main Program
 ------------
 `trxd` is the main transceiver daemon that runs continuously to operate the digital transceiver hardware.
 
+Programming space
+-----------------
+- trxd - main program
+- trxd_fn - interaction between Pentek API and main.
+
 Dependency
 ----------
 
