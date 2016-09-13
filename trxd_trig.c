@@ -21,7 +21,7 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->prt_2 = 100000;
     trig->invert = 0;
     for (int i = 0; i < 9; i++) {
-        trig->port[i].width = 2;
+        trig->port[i].width = 100;
         trig->port[i].delay = 10;
     }
     trig->port[TRIG_PORT_SYNC].width = 2;
