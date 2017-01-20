@@ -399,7 +399,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 50 * 1000;
+    MOD->loopCount = 1 * 1000;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( cint16_t );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( cint16_t );

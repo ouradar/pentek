@@ -18,7 +18,7 @@ int loadWaveform(MODULE_RESRC *MOD) {
     float m;
 
     const int txBufLength = MOD->txBufSize / sizeof(cint16_t); // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
-    const int pwn = min(20000, txBufLength);
+    const int pwn = min(10000, txBufLength);
     
     if (MOD->verb) {
         RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
@@ -37,10 +37,13 @@ int loadWaveform(MODULE_RESRC *MOD) {
     const float chirpRate = 1.0e-6f;
     //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
-        m = ii * ii * chirpRate;
+        m = chirpRate * ii * ii;
         x->i = (int16_t)(roundf(32000.0f * cosf(m)));
         x->q = (int16_t)(roundf(32000.0f * sinf(m)));
         x++;
+    }
+    for (ii = 0; ii < pwn; ii++) {
+        printf("%d + %dif \n", wave_hi[ii].i, wave_hi[ii].q);
     }
 /*
     x = &wave_hi[pwn - 1];
