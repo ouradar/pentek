@@ -114,7 +114,12 @@ int main(int argc, char **argv) {
     MOD->trig->port[2].delay = 1100;
     MOD->trig->port[2].width = 20500;
     MOD->trig->port[3].delay = 800;
-    MOD->trig->port[3].width = 1;
+    MOD->trig->port[3].width = 1000;
+    MOD->trig->port[4].width = 1000;
+    MOD->trig->port[5].width = 1000;
+    MOD->trig->port[6].width = 1000;
+    MOD->trig->port[7].width = 1000;
+    MOD->trig->port[8].width = 1000;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->trig->port[TRIG_PORT_TX].delay = 900;
     MOD->trig->port[TRIG_PORT_TX].width = 20000;

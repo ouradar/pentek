@@ -631,11 +631,12 @@ int moduleInit( MODULE_RESRC *MOD )
     
     P716xDacSampFreqValidate( &MOD->p716xRegs, TRXD_BRD_CLK_FREQ, TRXD_BRD_CLK_FREQ, 0, &status );
     RKLog( "divValuePtr = %x\n", status );
-    
+
     // Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
     // Wait for clocks to lock
+    RKLog( "Waiting for REF clock to lock ...");
     do
     {
         P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );

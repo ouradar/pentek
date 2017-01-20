@@ -5,8 +5,8 @@
 clear variables
 
 % fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r');
-!scp -p root@anastasia:/root/trx/test.bin ~/Downloads/
-fid = fopen('~/Downloads/test.bin', 'r');
+!scp -p root@marina:/root/trx/test.bin ~/Downloads/
+% fid = fopen('~/Downloads/test.bin', 'r');
 np = fread(fid, 1, 'int16');
 r = fread(fid, inf, 'int16=>single');
 fclose(fid);

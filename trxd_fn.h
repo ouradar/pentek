@@ -16,6 +16,7 @@
 #include <716xddc.h>                               // DDC header file
 
 #include "rk_misc.h"
+//#include <RadarKit.h>
 #include "trxd_num.h"
 #include "trxd_trig.h"
 
