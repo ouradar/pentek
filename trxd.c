@@ -17,8 +17,9 @@ int loadWaveform(MODULE_RESRC *MOD) {
     int ii = 0;
     float m;
 
-    const int txBufLength = MOD->txBufSize / sizeof(cint16_t); // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
-    const int pwn = min(10000, txBufLength);
+    // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
+    const int txBufLength = MOD->txBufSize / sizeof(cint16_t);
+    const int pwn = min(2000, txBufLength);
     
     if (MOD->verb) {
         RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
@@ -34,16 +35,13 @@ int loadWaveform(MODULE_RESRC *MOD) {
     memset(wave_lo, 0, MOD->txBufSize);
 
     // emulate < 100% duty cycle
-    const float chirpRate = 1.0e-6f;
+    const float chirpRate = 5.0e-6f;
     //const float chirpRate = 0.0f;
     for (ii = 0; ii < pwn; ii++) {
         m = chirpRate * ii * ii;
         x->i = (int16_t)(roundf(32000.0f * cosf(m)));
         x->q = (int16_t)(roundf(32000.0f * sinf(m)));
         x++;
-    }
-    for (ii = 0; ii < pwn; ii++) {
-        printf("%d + %dif \n", wave_hi[ii].i, wave_hi[ii].q);
     }
 /*
     x = &wave_hi[pwn - 1];
@@ -84,6 +82,46 @@ int loadWaveform(MODULE_RESRC *MOD) {
     return 0;
 }
 
+
+int makeHops(MODULE_RESRC *MOD) {
+    int j, k;
+
+    // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
+    const int txBufLength = MOD->txBufSize / sizeof(cint16_t);
+    const int pwn = min(20000, txBufLength);
+
+    if (MOD->verb) {
+        
+        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+    }
+
+    const int nHops = 8;
+    const float bw = 5.0e6f;
+    float freq;
+    float omega;
+    float omegaStride = bw / (float)nHops;
+
+    cint16_t *wave = (cint16_t *)malloc(MOD->txBufSize);
+    memset(wave, 0, MOD->txBufSize);
+
+    for (j = 0; j < nHops; j++) {
+        freq = -0.5f * bw  + j * omegaStride;
+        omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.brdClkFreq;
+        RKLog("j = %d   f = %.2f MHz\n", j, 1.0e-6 * freq);
+        cint16_t *x = wave;
+        for (k = 0; k < pwn; k++) {
+            x->i = (int16_t)(roundf(32000.0f * cosf(omega * k)));
+            x->q = (int16_t)(roundf(-32000.0f * sinf(omega * k)));
+            x++;
+        }
+        memcpy(MOD->txDmaBuf[2 * j].usrBuf, wave, MOD->txBufSize);
+        memcpy(MOD->txDmaBuf[2 * j + 1].usrBuf, wave, MOD->txBufSize);
+    }
+
+    free(wave);
+
+}
 
 
 /**************************************************************************/

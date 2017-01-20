@@ -5,18 +5,18 @@
 clear variables
 
 % fid = fopen('/Volumes/anastasia/root/trx/test.bin', 'r');
-% !scp -p root@marina:/root/trx/test.bin ~/Downloads/
-% fid = fopen('~/Downloads/test.bin', 'r');
+!scp -p root@marina:/root/trx/test.bin ~/Downloads/
+fid = fopen('~/Downloads/test.bin', 'r');
 
-fid = fopen('test.bin', 'r');
-np = fread(fid, 1, 'int16');                    % Number of DMA buffers, usually 16
+% fid = fopen('test.bin', 'r');
+np = fread(fid, 1, 'uint32');                    % Number of DMA buffers, usually 16
+ng = fread(fid, 1, 'uint32');
 r = fread(fid, inf, 'int16=>single');
 fclose(fid);
 
 d = r(1:2:end) + 1i * r(2:2:end);
 
-% Number of samples per channel
-% np = 16;
+% Number of samples per receive channel
 nc = numel(d) / 3;
 ns = nc / np;
 
@@ -74,7 +74,7 @@ if np <= 8
 else
     clf
     %down-sampling factor to ease the screen
-    ds = 32;
+    ds = 4;
     axes('Unit', 'Normalized', 'Position', [0.04 0.035 0.93 0.94])
     scale = 0.00005;
     t = repmat((0 : ds : ns - 1).' / fs * 1e6, [1, np]);

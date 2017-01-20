@@ -35,6 +35,8 @@
 #define TRIG_ENABLE_RX             0x800
 #define TRIG_ENABLE_ALL            0xFFF
 
+#define TRIG_DEFAULT_WIDTH         200             // Clock at 200 MHz, Default with = 200 / 200e6 = 1 us
+
 enum TRIG_PORT {
     TRIG_PORT_0    = 0,
     TRIG_PORT_1    = 1,

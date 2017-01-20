@@ -24,11 +24,11 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
         trig->port[i].width = 2;
         trig->port[i].delay = 10;
     }
-    trig->port[TRIG_PORT_SYNC].width = 2;
+    trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH;
     trig->port[TRIG_PORT_SYNC].delay = 0;
-    trig->port[TRIG_PORT_TX].width = 2;
+    trig->port[TRIG_PORT_TX].width = TRIG_DEFAULT_WIDTH;
     trig->port[TRIG_PORT_TX].delay = 10;
-    trig->port[TRIG_PORT_RX].width = 2;
+    trig->port[TRIG_PORT_RX].width = TRIG_DEFAULT_WIDTH;
     trig->port[TRIG_PORT_RX].delay = 10;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;

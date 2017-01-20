@@ -101,10 +101,14 @@ void *dataCollector( void *input )
     // There is a MATLAB script vis.m in this collection. Use it to view the data in MATLAB.
     FILE *fid = fopen( "test.bin", "w" );
     int16_t np = NUM_RX_DMA_BUFS;
-    fwrite(&np, sizeof(int16_t), 1, fid);
+    fwrite(&np, sizeof(uint32_t), 1, fid);
+    fwrite(&MOD->rxGateCount, sizeof(uint32_t), 1, fid);
     for ( i = 0; i < NUM_RX; i ++ )
     {
-        fwrite( MOD->rxHostBuf[ i ], sizeof(char), np * MOD->rxBufSize, fid );
+//        fwrite( MOD->rxHostBuf[ i ], sizeof(char), np * MOD->rxBufSize, fid );
+        for ( k = 0; k < np; k++) {
+            fwrite( &MOD->rxHostBuf[ i ][ k * MOD->rxBufSize ], sizeof(cint16_t), MOD->rxGateCount, fid );
+        }
     }
     fclose(fid);
     
@@ -195,7 +199,7 @@ int exitHandler( MODULE_RESRC *moduleResrc )
         RKLog( "Closing DAC DMA ..." );
     }
     PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->txDmaHandle );
-    PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 0 );
+    //PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 0 );
 
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -243,36 +247,37 @@ int exitHandler( MODULE_RESRC *moduleResrc )
             RKLog( "Closing ADC[%d] DMA ...", i );
         }
         PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->rxDmaHandle[ i ] );
-        PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 4 + i );
+        //PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 4 + i );
     }
 
-    PTKIFC_MutexDestroy( moduleResrc->ifcArgs, 0 );
+//    PTKIFC_MutexDestroy( moduleResrc->ifcArgs, 0 );
 
     if ( moduleResrc->verb )
     {
         RKLog( "Closing device ..." );
     }
-    
-    // Close the devices
-    PTKHLL_DeviceClose( moduleResrc );
-    
+
     // Library was initialized, uninit now
     PTK716X_LibUninit();
     
     // Release all OS-dependent resources
     PTKIFC_UnInit( moduleResrc->ifcArgs );
     
-    // Release my creations
-    sem_destroy( &moduleResrc->semHead );
-
     // Free all the malloc() correspondence
     free( moduleResrc->ifcArgs );
     
+    // Release my creations
+    sem_destroy( &moduleResrc->semHead );
+
     if ( moduleResrc->verb )
     {
         RKLog( "All done." );
     }
-    
+
+    RKLog("%p / %p\n", moduleResrc, moduleResrc->nextDev);
+    // Close the devices
+    PTKHLL_DeviceClose( moduleResrc );
+
     return moduleResrc->exitCode;
 }
 
@@ -355,7 +360,15 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     
     // Initialize OS-dependent Resources
     ifcArgs = ( IFC_ARGS * )malloc( sizeof( IFC_ARGS ) );
-    PTKIFC_Init( ifcArgs );
+    if (PTKIFC_Init( ifcArgs ) != 0) {
+        RKLog("Error in PTKIFC_Init()\n");
+    }
+
+    RKLog("ifcArg @ %p  %p\n", ifcArgs, ifcArgs->mutex);
+    for (k = 0; k < IFC_MAX_THREAD; k++) {
+        printf("k = %d  %p\n", k, &ifcArgs->semHandle[k]);
+    }
+
     
     // Initialize the PTK716X library
     status = PTK716X_LibInit();
@@ -399,7 +412,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 1 * 1000;
+    MOD->loopCount = 16 * 16;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( cint16_t );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( cint16_t );
@@ -550,13 +563,13 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         MOD->rxTic[ i ] = 0;
     }
     
-    status = PTKIFC_MutexCreate( MOD->ifcArgs, 0 );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_MUTEX_ALLOCATION;
-        RKLog( "ERROR. Failed to allocate mutex." );
-        return exitHandler( MOD );
-    }
+//    status = PTKIFC_MutexCreate( MOD->ifcArgs, 0 );
+//    if ( status != PTK716X_STATUS_OK )
+//    {
+//        MOD->exitCode = TRXD_EXIT_CODE_MUTEX_ALLOCATION;
+//        RKLog( "ERROR. Failed to allocate mutex." );
+//        return exitHandler( MOD );
+//    }
 
     MOD->trig = trigModuleAlloc( MOD->BAR2Base );
 
@@ -648,20 +661,21 @@ int moduleInit( MODULE_RESRC *MOD )
     
     rxInit( MOD );
     
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
-        if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 4 + i ) < 0 )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-            RKLog( "Error creating semaphore for ADC[%d].\n", i );
-            return exitHandler( MOD );
-        }
-    }
-    
+//    for ( i = 0; i < NUM_RX; i++ )
+//    {
+//        // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
+//        if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 4 + i ) < 0 )
+//        {
+//            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
+//            RKLog( "Error creating semaphore for ADC[%d].\n", i );
+//            return exitHandler( MOD );
+//        }
+//    }
+
     // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
 
-    loadWaveform( MOD );
+    //loadWaveform( MOD );
+    makeHops( MOD );
 
     // There is one DAC on this board
     const int dacChan = 0;
@@ -948,12 +962,12 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     
     // Create a DMA Complete semaphore for this DAC
-    if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-        RKLog( "Error creating semaphore for DAC[%d].", dacChan );
-        return exitHandler( MOD );
-    }
+//    if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
+//    {
+//        MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
+//        RKLog( "Error creating semaphore for DAC[%d].", dacChan );
+//        return exitHandler( MOD );
+//    }
 
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
     status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY | P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
