@@ -278,7 +278,7 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     // Close the devices
     PTKHLL_DeviceClose( moduleResrc );
 
-    return moduleResrc->exitCode;
+    return TRXD_EXIT_CODE_NO_ERROR;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -358,7 +358,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     rkGlobalParameters.stream = stdout;
     rkGlobalParameters.showColor = true;
     
-    // Initialize OS-dependent Resources
+    // Initialize OS-dependent Resources: a mutex and 10 semaphores.
+    // There is no need to use PTKIFC_SemaphoreCreate() anymore.
     ifcArgs = ( IFC_ARGS * )malloc( sizeof( IFC_ARGS ) );
     if (PTKIFC_Init( ifcArgs ) != 0) {
         RKLog("Error in PTKIFC_Init()\n");
@@ -610,9 +611,12 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;
     MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
-    MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_DISABLE;
+//    MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_DISABLE;
+//    MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
+//    MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
+    MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
-    MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF;        // use external 10-MHz clock as reference
+    MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_SBUS_CLKA_REF;                // Internal clock
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
 
@@ -649,28 +653,17 @@ int moduleInit( MODULE_RESRC *MOD )
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
     // Wait for clocks to lock
-    RKLog( "Waiting for REF clock to lock ...");
-    do
-    {
-        P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
-    } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
-    // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-    RKLog( "Clocks locked." );
+//    RKLog( "Waiting for REF clock to lock ...");
+//    do
+//    {
+//        P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
+//    } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
+//    // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
+//    RKLog( "Clocks locked." );
 
     // ---------------------------------------------------- ADC / DDC setup -----------------------------------------------------
     
     rxInit( MOD );
-    
-//    for ( i = 0; i < NUM_RX; i++ )
-//    {
-//        // Create a DMA complete semaphore for this DMA channel; Reminder: 0 is used for DUC
-//        if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, 4 + i ) < 0 )
-//        {
-//            MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-//            RKLog( "Error creating semaphore for ADC[%d].\n", i );
-//            return exitHandler( MOD );
-//        }
-//    }
 
     // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
 
@@ -961,14 +954,6 @@ int moduleInit( MODULE_RESRC *MOD )
         PTK716X_DMASyncCpu( &MOD->txDmaBuf[ k ] );
     }
     
-    // Create a DMA Complete semaphore for this DAC
-//    if ( PTKIFC_SemaphoreCreate( MOD->ifcArgs, dacChan ) < 0 )
-//    {
-//        MOD->exitCode = TRXD_EXIT_CODE_SEMAPHORE_ALLOCATION;
-//        RKLog( "Error creating semaphore for DAC[%d].", dacChan );
-//        return exitHandler( MOD );
-//    }
-
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
     status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY | P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )

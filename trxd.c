@@ -128,7 +128,6 @@ int makeHops(MODULE_RESRC *MOD) {
 
 int main(int argc, char **argv) {
     
-    DWORD                status           = PTK716X_STATUS_OK;
     MODULE_RESRC        *MOD              = NULL;
 
     int                  ret;
