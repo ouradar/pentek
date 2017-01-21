@@ -88,7 +88,7 @@ int makeHops(MODULE_RESRC *MOD) {
 
     // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
     const int txBufLength = MOD->txBufSize / sizeof(cint16_t);
-    const int pwn = min(20000, txBufLength);
+    const int pwn = min(2000, txBufLength);
 
     if (MOD->verb) {
         
@@ -135,16 +135,17 @@ int main(int argc, char **argv) {
     // ---------------------------------------------- alloc + init -----------------------------------------------
 
     if ((ret = moduleAlloc(&MOD)) != 0) { return ret; }
+
+    //MOD->verb = 3;
+    MOD->rxGateCount = 5000;
+    MOD->useInternalClock = true;
+
     if ((ret = moduleInit(MOD)) != 0) { return ret; }
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    //MOD->verb = 3;
-    MOD->rxGateCount = 40000;
     setPRT(MOD, 0.5e-3);
     
-    rxInit(MOD);
-
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[0].delay = 1100;

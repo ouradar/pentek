@@ -8,6 +8,9 @@
 #ifndef trxd_fn_h
 #define trxd_fn_h
 
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <semaphore.h>
 #include <errno.h>
@@ -74,7 +77,8 @@ typedef struct MODULE_RESRC
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned long          rxTic[ NUM_RX ];
-   
+    unsigned long          rxLost[ NUM_RX ];
+
     // User space
     float                  prt_1;
     float                  prt_2; 
@@ -86,6 +90,7 @@ typedef struct MODULE_RESRC
     int                    verb;
     int                    active;
     int                    loopCount;
+    bool                   useInternalClock;
     
     int                    exitCode;
     
@@ -137,6 +142,8 @@ int moduleAlloc( MODULE_RESRC **MOD );
 int moduleInit( MODULE_RESRC *MOD );
 
 void rxInit( MODULE_RESRC *MOD );
+void txInit( MODULE_RESRC *MOD );
+void upload( MODULE_RESRC *MOD );
 
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );

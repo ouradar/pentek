@@ -83,9 +83,13 @@ else
     hold on
     hraw = plot(t, real(rx3(1 : ds : end, :)) * scale + offset);
     hold off
+    cc = get(gca, 'ColorOrder');
     set(gca, 'YDir', 'Reverse', 'YTick', 1 : np)
     for ii = 1 : np
-        c = get(hraw(ii), 'Color');
+        %c = get(hraw(ii), 'Color');
+        ic = rem(floor((ii - 1) / 2), size(cc, 1)) + 1;
+        c = cc(ic, :);
+        set(hraw(ii), 'Color', c);
         set([hm(ii), hm(ii + np)], 'Color', 0.25 * c + 0.7 * [1 1 1]);
     end
     axis([0, ns / fs * 1e6, 0.5, np + 0.5])
