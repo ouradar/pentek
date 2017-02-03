@@ -3,6 +3,7 @@
  * Should have no pentek API calls here.
  *
  */
+#include <RadarKit.h>
 
 #include "trxd.h"
 
@@ -99,6 +100,10 @@ int main(int argc, char **argv) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
+    RKSetProgramName("iRadar");
+    RKSetWantScreenOutput(true);
+    RKLog("Hello");
+
     //MOD->verb = 3;
     MOD->rxGateCount = 40000;
     setPRT(MOD, 0.5e-3);
@@ -119,7 +124,6 @@ int main(int argc, char **argv) {
     MOD->trig->port[TRIG_PORT_TX].delay = 900;
     MOD->trig->port[TRIG_PORT_TX].width = 20000;
     MOD->trig->port[TRIG_PORT_RX].delay = 828;
-
     trigModuleUpdate(MOD->trig);
 
     // -------------------------------------------- other threads ------------------------------------------------
