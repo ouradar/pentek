@@ -33,9 +33,9 @@
 
 #define timeval_delta(T_begin, T_end)  ((double)(T_end.tv_sec - T_begin.tv_sec) + 1.0e-6 * (double)(T_end.tv_usec - T_begin.tv_usec))
 
-#define HIGHLIGHT_GREEN(x)     "\033[1;32m" x "\033[0m"
-#define HIGHLIGHT_YELLOW(x)    "\033[1;33m" x "\033[0m"
-#define HIGHLIGHT_RED(x)       "\033[1;31m" x "\033[0m"
+#define HIGHLIGHT_GREEN(x)     "\033[1;92m" x "\033[0m"
+#define HIGHLIGHT_YELLOW(x)    "\033[1;93m" x "\033[0m"
+#define HIGHLIGHT_RED(x)       "\033[1;91m" x "\033[0m"
 #define UNDERLINE(x)           "\033[4m" x "\033[24m"
 
 
@@ -103,6 +103,8 @@ typedef struct MODULE_RESRC
     pthread_t             tidBoardBusMonitor;
     pthread_t             tidDataCollector;
     FILE                  *fid;
+
+    RKRadar               *radar;
 } MODULE_RESRC;
 
 enum TRXD_EXIT_CODE {

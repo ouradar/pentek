@@ -21,10 +21,14 @@ void *dataCollector( void *input )
     int status;
     
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
-    
+    RKRadar *radar = MOD->radar;
+    RKPulse *pulse;
+    RKInt16C *data;
+
     int value;
     sem_getvalue( &MOD->semHead, &value );
-    RKLog( "Start value of MOD->semHead is %d @ %p", value, &MOD->semHead );
+    uint64_t tic = 0;
+    RKLog( "%s Start value of MOD->semHead is %d @ %p", MOD->name , value, &MOD->semHead );
 
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
@@ -40,10 +44,13 @@ void *dataCollector( void *input )
     
     if ( ( i = sem_post( &MOD->semHead ) ) )
     {
-        RKLog( "ERROR. Failed in posting semHead" );
+        RKLog( "%s ERROR. Failed in posting semHead", MOD->name  );
     }
 
-    RKLog( "dataCollector() started.  rxTic = %d %d %d", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
+    RKLog( "%s dataCollector() started.  rxTic = %d %d %d", MOD->name , MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
+
+    float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
+    RKLog( "%s gateSize = %.2f m\n", MOD->name, gateSize );
 
     int err_count = 0;
     while ( MOD->active )
@@ -56,11 +63,11 @@ void *dataCollector( void *input )
             {
                 if ( err_count++ < 3 )
                 {
-                    fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+                    RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
                 }
                 else if ( err_count == 3 )
                 {
-                    fprintf( stderr, "Last message repeated 3 times.\n" );
+                    RKLog( "%s Last message repeated 3 times.\n", MOD->name );
                     break;
                 }
             }
@@ -79,25 +86,34 @@ void *dataCollector( void *input )
                 break;
             }
         }
-        if ( ( MOD->txTic - 1 ) % 500 == 0 )
+        #if defined(SHOW_SOMETHING)
+        if ( ( MOD->txTic - 1 ) % 100 == 0 )
         {
             printf( "\033[1;35m <-   dacDmaIntHandler\033[0m   %8zu   (loopCount:%d)\n", MOD->txTic, MOD->loopCount );
             printf( "\033[1;37m   -> adcDmaIntHandler\033[0m   \033[32m%8zu  \033[33m%8zu  \033[36m%8zu\033[0m\n", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
-            //for ( k = 0; k < NUM_RX; k++ )
-            //{
-            //    printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]\033[0m   %zu\n", (k > 1 ? 6 : k + 2), k, MOD->rxTic[ k ] );
-            //}
         }
+        #endif
+
+        pulse = RKGetVacantPulse( radar );
+        pulse->header.gateCount = 2000;
+        pulse->header.t = tic;
+        pulse->header.gateSizeMeters = gateSize;
+
+        data = RKGetInt16CDataFromPulse( pulse, 0 );
+        memcpy(data, MOD->rxDmaBuf[ 0 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf, 2000 * sizeof( RKInt16C ) );
+
+        data = RKGetInt16CDataFromPulse( pulse, 1 );
+        memcpy(data, MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf, 2000 * sizeof( RKInt16C ) );
+
+        RKSetPulseHasData(radar, pulse);
+
+        tic += 10000;
     }
 
-    RKLog( "dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
-          MOD->rxTic[ 0 ], MOD->rxLost[ 0 ], MOD->rxTic[ 1 ], MOD->rxLost[ 1 ], MOD->rxTic[ 2 ], MOD->rxLost[ 2 ] );
+    RKLog( "%s dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
+          MOD->name, MOD->rxTic[ 0 ], MOD->rxLost[ 0 ], MOD->rxTic[ 1 ], MOD->rxLost[ 1 ], MOD->rxTic[ 2 ], MOD->rxLost[ 2 ] );
 
-    printf( "\033[1;37m" );
-
-    RKLog( "Writing last frame of data ..." );
-
-    printf( "\033[0m" );
+    RKLog( "%s \033[1;37mWriting last frame of data\033[0m ...", MOD->name );
 
     // There is a MATLAB script vis.m in this collection. Use it to view the data in MATLAB.
     FILE *fid = fopen( "test.bin", "w" );
@@ -108,7 +124,7 @@ void *dataCollector( void *input )
     {
 //        fwrite( MOD->rxHostBuf[ i ], sizeof(char), np * MOD->rxBufSize, fid );
         for ( k = 0; k < np; k++) {
-            fwrite( &MOD->rxHostBuf[ i ][ k * MOD->rxBufSize ], sizeof(cint16_t), MOD->rxGateCount, fid );
+            fwrite( &MOD->rxHostBuf[ i ][ k * MOD->rxBufSize ], 2 * sizeof(int16_t), MOD->rxGateCount, fid );
         }
     }
     fclose(fid);
@@ -116,7 +132,7 @@ void *dataCollector( void *input )
     // Signal the main thread
     if ( ( i = sem_post( &MOD->semHead ) ) )
     {
-        RKLog( "ERROR. Failed in posting semHead" );
+        RKLog( "%s ERROR. Failed in posting semHead", MOD->name );
     }
 
     return (void *)NULL;
@@ -128,39 +144,39 @@ void *boardBusMonitor( void *input )
 {
     int status;
     
-    MODULE_RESRC *moduleResrc = ( MODULE_RESRC * )input;
+    MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
     
-    while ( moduleResrc->active )
+    while ( MOD->active )
     {
-        status = P716xGetClkCtrlStatCdcStatus( moduleResrc->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
+        status = P716xGetClkCtrlStatCdcStatus( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
         if ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED )
         {
-            RKLog( "Ref clock not detected." );
+            RKLog( "%s Ref clock not detected.", MOD->name );
         }
         
-        status = P716xGetDacInterruptStatus( moduleResrc->p716xRegs.dacRegs[ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+        status = P716xGetDacInterruptStatus( MOD->p716xRegs.dacRegs[ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
         {
-            RKLog( "DAC clock not detected." );
+            RKLog( "%s DAC clock not detected.", MOD->name );
         }
         
-        P716x_REG_READ( moduleResrc->p716xRegs.clockControlStatus, status );
+        P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
         if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 )
         {
-            RKLog( "CDC Clock A not locked." );
+            RKLog( "%s CDC Clock A not locked.", MOD->name );
         }
         if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 )
         {
-            RKLog( "CDC Clock B not locked." );
+            RKLog( "%s CDC Clock B not locked.", MOD->name );
         }
         
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-	if ( moduleResrc->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
+	if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
         {
-            unsigned char pllLock = DAC5688_REG_READ( ( unsigned int * )moduleResrc->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
+            unsigned char pllLock = DAC5688_REG_READ( ( unsigned int * )MOD->p716xRegs.dacRegs[ 0 ].serialAddr, 0 ) & 0x80;
             if ( ! pllLock )
             {
-                RKLog( "PLL on DAC5688 is not locked." );
+                RKLog( "%s PLL on DAC5688 is not locked.", MOD->name );
             }
         }
         
@@ -172,50 +188,50 @@ void *boardBusMonitor( void *input )
 
 // -------------------------------------------------------------------------------------------------
 
-int exitHandler( MODULE_RESRC *moduleResrc )
+int exitHandler( MODULE_RESRC *MOD )
 {
     int i, k;
     DWORD status;
     
     // Abort Tx DMA
-    status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
+    status = PTK716X_intDisable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
     if ( status != PTK716X_STATUS_OK )
     {
-        RKLog( "Error disabling interrupt of DAC." );
+        RKLog( "%s Error disabling interrupt of DAC.", MOD->name );
     }
-    RKLog( "DAC interrupt aborted." );
+    RKLog( "%s DAC interrupt aborted.", MOD->name );
 
-    P716xDacDmaAbort( &moduleResrc->p716xRegs, P716x_DAC1 );
+    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
     
     // Free the DAC DMA buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
     {
-        if ( moduleResrc->txDmaBuf[ k ].usrBuf != NULL )
+        if ( MOD->txDmaBuf[ k ].usrBuf != NULL )
         {
-            PTK716X_DMAFreeMem( moduleResrc->txDmaHandle, &moduleResrc->txDmaBuf[ k ] );
+            PTK716X_DMAFreeMem( MOD->txDmaHandle, &MOD->txDmaBuf[ k ] );
         }
     }
-    if ( moduleResrc->verb )
+    if ( MOD->verb )
     {
-        RKLog( "Closing DAC DMA ..." );
+        RKLog( "%s Closing DAC DMA ...", MOD->name );
     }
-    PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->txDmaHandle );
+    PTK716X_DMAClose( MOD->hDev, MOD->txDmaHandle );
     //PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 0 );
 
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Clear Trigger
-        P716xSetAdcGateTrigCtrlTriggerClearState( moduleResrc->p716xRegs.adcRegs[i].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RESET );
+        P716xSetAdcGateTrigCtrlTriggerClearState( MOD->p716xRegs.adcRegs[i].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RESET );
 
-        P716xAdcDmaAbort( &moduleResrc->p716xRegs, P716x_ADC1 + i );
+        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
 
         // Abort Rx DMA
-        status = PTK716X_intDisable( moduleResrc->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END );
+        status = PTK716X_intDisable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END );
         if ( status != PTK716X_STATUS_OK )
         {
-            RKLog( "Error disabling interrupt of ADC[%d].", i );
+            RKLog( "%s Error disabling interrupt of ADC[%d].", MOD->name, i );
         }
-        RKLog( "ADC[%d] interrupt aborted.", i );
+        RKLog( ">%s ADC[%d] interrupt aborted.", MOD->name, i );
 
     }
     
@@ -226,58 +242,58 @@ int exitHandler( MODULE_RESRC *moduleResrc )
     {
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
-            if ( moduleResrc->rxDmaBuf[ i ][ k ].usrBuf != NULL )
+            if ( MOD->rxDmaBuf[ i ][ k ].usrBuf != NULL )
             {
-                if ( moduleResrc->verb > 2 )
+                if ( MOD->verb > 2 )
                 {
-                    RKLog( " - buf[%d][%d] @ %p", i, k, &moduleResrc->rxDmaBuf[ i ][ k ] );
+                    RKLog( ">%s - buf[%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf[ i ][ k ] );
                 }
-                PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->rxDmaBuf[ i ][ k ] );
+                PTK716X_DMAFreeMem( MOD->rxDmaHandle[ i ], &MOD->rxDmaBuf[ i ][ k ] );
             }
-            if ( moduleResrc->mdDmaBuf[ i ][ k ].usrBuf != NULL ) {
-                if ( moduleResrc->verb > 2 )
+            if ( MOD->mdDmaBuf[ i ][ k ].usrBuf != NULL ) {
+                if ( MOD->verb > 2 )
                 {
-                    RKLog( " -  md[%d][%d] @ %p", i, k, &moduleResrc->mdDmaBuf[ i ][ k ] );
+                    RKLog( ">%s -  md[%d][%d] @ %p", MOD->name, i, k, &MOD->mdDmaBuf[ i ][ k ] );
                 }
-                PTK716X_DMAFreeMem( moduleResrc->rxDmaHandle[ i ], &moduleResrc->mdDmaBuf[ i ][ k ] );
+                PTK716X_DMAFreeMem( MOD->rxDmaHandle[ i ], &MOD->mdDmaBuf[ i ][ k ] );
             }
         }
-        free( moduleResrc->rxHostBuf[ i ] );
-        if ( moduleResrc->verb )
+        free( MOD->rxHostBuf[ i ] );
+        if ( MOD->verb )
         {
-            RKLog( "Closing ADC[%d] DMA ...", i );
+            RKLog( "%s Closing ADC[%d] DMA ...", MOD->name, i );
         }
-        PTK716X_DMAClose( moduleResrc->hDev, moduleResrc->rxDmaHandle[ i ] );
-        //PTKIFC_SemaphoreDestroy( moduleResrc->ifcArgs, 4 + i );
+        PTK716X_DMAClose( MOD->hDev, MOD->rxDmaHandle[ i ] );
+        //PTKIFC_SemaphoreDestroy( MOD->ifcArgs, 4 + i );
     }
 
-//    PTKIFC_MutexDestroy( moduleResrc->ifcArgs, 0 );
+//    PTKIFC_MutexDestroy( MOD->ifcArgs, 0 );
 
-    if ( moduleResrc->verb )
+    if ( MOD->verb )
     {
-        RKLog( "Closing device ..." );
+        RKLog( "%s Closing device ...", MOD->name );
     }
 
     // Library was initialized, uninit now
     PTK716X_LibUninit();
     
     // Release all OS-dependent resources
-    PTKIFC_UnInit( moduleResrc->ifcArgs );
+    PTKIFC_UnInit( MOD->ifcArgs );
     
     // Free all the malloc() correspondence
-    free( moduleResrc->ifcArgs );
+    free( MOD->ifcArgs );
     
     // Release my creations
-    sem_destroy( &moduleResrc->semHead );
+    sem_destroy( &MOD->semHead );
 
-    if ( moduleResrc->verb )
+    if ( MOD->verb )
     {
-        RKLog( "All done." );
+        RKLog( "%s All done.", MOD->name );
     }
 
-    RKLog("%p / %p\n", moduleResrc, moduleResrc->nextDev);
+    RKLog("%p / %p\n", MOD, MOD->nextDev);
     // Close the devices
-    PTKHLL_DeviceClose( moduleResrc );
+    PTKHLL_DeviceClose( MOD );
 
     return TRXD_EXIT_CODE_NO_ERROR;
 }
@@ -367,11 +383,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         RKLog("Error in PTKIFC_Init()\n");
     }
 
-    RKLog( "%s ifcArg @ %p  %p\n", name, ifcArgs, ifcArgs->mutex );
-    for (k = 0; k < IFC_MAX_THREAD; k++) {
-        printf( "k = %d  %p\n", k, &ifcArgs->semHandle[ k ] );
-    }
-
+    //RKLog( "%s ifcArg @ %p  %p\n", name, ifcArgs, ifcArgs->mutex );
     
     // Initialize the PTK716X library
     status = PTK716X_LibInit();
@@ -413,16 +425,16 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     strncpy(MOD->name, name, 63);
     MOD->verb = verb;
     MOD->active = 1;
-    MOD->loopCount = 16;
+    MOD->loopCount = 1600000000;
     MOD->useInternalClock = false;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
-    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( cint16_t );
-    MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( cint16_t );
+    MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
+    MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( RKInt16C );
     MOD->rxGateCount = TRXD_MAX_RX_SAMPLES;
     MOD->fid = NULL;
 
     // Derived expected returns for sanity checks
-    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof( cint16_t );
+    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof( RKInt16C );
     
     // My own semaphore
     if ( sem_init( &MOD->semHead, 0, 0 ) )
@@ -830,7 +842,7 @@ void rxInit( MODULE_RESRC *MOD )
             | P716x_ADC_DMA_CWORD_START_MODE_AUTO
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
 //            rxDmaDesc.xferLength = MOD->rxBufSize;
-            rxDmaDesc.xferLength = MOD->rxGateCount * sizeof( cint16_t );
+            rxDmaDesc.xferLength = MOD->rxGateCount * sizeof( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress( MOD->rxDmaBuf[ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
             {
@@ -1054,15 +1066,15 @@ void txInit( MODULE_RESRC *MOD )
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
-        txLListDef.length = MOD->txBufSize / sizeof( cint16_t ) - 1;             // Length in sample count minus one
-        txLListDef.ramLength = MOD->txBufSize / sizeof( cint16_t ) - 1;          // NOTE: Different for QDR memory
+        txLListDef.length = MOD->txBufSize / sizeof( RKInt16C ) - 1;             // Length in sample count minus one
+        txLListDef.ramLength = MOD->txBufSize / sizeof( RKInt16C ) - 1;          // NOTE: Different for QDR memory
         if ( k == 0 )
         {
             txLListDef.ramOffset = 0;
         }
         else
         {
-            txLListDef.ramOffset = k * ( MOD->txBufSize  / sizeof( cint16_t ) ) - 1;     // Read data from the corresponding RAM offset
+            txLListDef.ramOffset = k * ( MOD->txBufSize  / sizeof( RKInt16C ) ) - 1;     // Read data from the corresponding RAM offset
         }
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;         // Wait for trigger
         txLListDef.reserved = 0;
@@ -1178,17 +1190,17 @@ void txInit( MODULE_RESRC *MOD )
 
     gettimeofday( &t1, NULL );
 
-    RKLog( "%s DAC buffering took %.3f ms", MOD->name, timeval_delta(t0, t1) * 1000.0 );
+    RKLog( "%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta(t0, t1) * 1000.0 );
 
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
 
     if (status == MOD->expectedTxCaptureCount)
     {
-        RKLog( ">%s Capture count = " HIGHLIGHT_GREEN( "%s" ) " / " HIGHLIGHT_GREEN( "%s" ), MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
+        RKLog( ">%s Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
     }
     else
     {
-        RKLog( ">%s Capture count = " HIGHLIGHT_RED( "%s" ) " / " HIGHLIGHT_GREEN( "%s" ), MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
+        RKLog( ">%s Error. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
     }
 
     // Restore back to 'READ' direction
@@ -1207,13 +1219,13 @@ void txInit( MODULE_RESRC *MOD )
 #ifdef WANT_FIFO_EMPTY_INT
 
     P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, PP716x_DAC_INTR_TRIG_CMPLT | 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
-    RKLog( "Trigger Complete Interrupt is enabled" );
+    RKLog( "%s Trigger Complete Interrupt is enabled", MOD->name );
 
     status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, dacFiFoEmptyHandler );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog( "DAC[%d] interrupt enabling error.", dacChan );
+        RKLog( "%s DAC[%d] interrupt enabling error.", dacChan, MOD->name );
         return exitHandler( MOD );
     }
     P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END | P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
@@ -1221,7 +1233,7 @@ void txInit( MODULE_RESRC *MOD )
 #else
 
     P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
-    RKLog( "Trigger Complete Interrupt is enabled" );
+    RKLog( "%s Trigger Complete Interrupt is enabled", MOD->name );
 
 #endif
 
@@ -1281,7 +1293,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
 
             BaseboardDelayuS( 500 );
         }
-        MOD->txTic++;
+        MOD->txTic = intResult->intCounter;
 
         // Post semaphore for dataCollector()
         PTKIFC_SemaphorePost( MOD->ifcArgs, i );
@@ -1290,13 +1302,8 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     int k = 0;
     for (k = 0; k < NUM_RX; k++) {
         int j = ( int )( ( intResult->intCounter - 1 ) % NUM_RX_DMA_BUFS );
-        memcpy( &MOD->rxHostBuf[ k ][ j * MOD->rxBufSize ], MOD->rxDmaBuf[ k ][ j ].usrBuf, MOD->rxGateCount * sizeof(cint16_t) );
+        memcpy( &MOD->rxHostBuf[ k ][ j * MOD->rxBufSize ], MOD->rxDmaBuf[ k ][ j ].usrBuf, MOD->rxGateCount * sizeof( RKInt16C ) );
 //        MOD->rxTic[ k ]++;
-    }
-    
-    if ( intResult->intFlag & P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY )
-    {
-        fprintf(stderr, "DAC FIFO empty %d\n", ( int )intResult->intCounter );
     }
 }
 
@@ -1311,12 +1318,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
         return;
     }
 
-//    int j = ( int )( ( intResult->intCounter - 1 ) % NUM_RX_DMA_BUFS );
-
-    //printf( "\033[1;3%dm   -> adcDmaIntHandler[%d]\033[0m   %d  %zu\n", (i > 1 ? 6 : i + 2), i, k, intResult->intCounter );
-
-//    memcpy( &MOD->rxHostBuf[ k ][ j * MOD->rxBufSize ], MOD->rxDmaBuf[ k ][ j ].usrBuf, MOD->rxGateCount * sizeof(cint16_t) );
-    MOD->rxTic[ k ]++;
+    MOD->rxTic[ k ] = intResult->intCounter;
     MOD->rxLost[ k ] = intResult->intLost;
 
     #ifdef WAIT_FOR_RX_SEM
@@ -1326,7 +1328,6 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
-    // MODULE_RESRC *M = ( MODULE_RESRC * )userData;
     fprintf(stderr, "DAC FIFO empty %d\n", ( int )intResult->intCounter );
 }
 
@@ -1370,7 +1371,7 @@ void startModule( MODULE_RESRC *MOD )
         RKLog( "ERROR. Failed setting up dataCollector().\n" );
     }
 
-    RKLog( "Wait until dataCollector() is ready to fire ...\n" );
+    //RKLog( "Wait until dataCollector() is ready to fire ...\n" );
     sem_wait( &MOD->semHead );
 
     startPulsing( MOD );
@@ -1425,7 +1426,7 @@ void waitUntilModuleEnded( MODULE_RESRC *MOD )
 
     if ( MOD->verb )
     {
-        RKLog( "Module ended.\n" );
+        RKLog( "%s Module ended.\n", MOD->name );
     }
 }
 
@@ -1433,7 +1434,7 @@ int checkGateCount( MODULE_RESRC *MOD )
 {
     if ( MOD->rxGateCount > TRXD_BRD_CLK_FREQ / MOD->ddcDecimation * MOD->prt_1 )
     {
-        RKLog( "ERROR. Receive length cannot be longer than the PRT.\n" );
+        RKLog( "%s ERROR. Receive length cannot be longer than the PRT.\n", MOD->name );
         return 1;
     }
     return 0;

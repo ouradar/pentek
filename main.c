@@ -51,7 +51,7 @@ UserParams processInput(int argc, char **argv) {
     UserParams user;
     memset(&user, 0, sizeof(UserParams));
     user.fs = 5000000;
-    user.coresForPulseCompression = 2;
+    user.coresForPulseCompression = 4;
     user.coresForProductGenerator = 2;
 
     static struct option long_options[] = {

@@ -20,10 +20,5 @@
 #define NUM_RX_DMA_BUFS             64             // Maximum of 256 (256 data + 256 metadata)
 #define NUM_TX_DMA_BUFS             16             // Maximum of 512
 
-typedef struct cint16_t {
-    int16_t i;
-    int16_t q;
-} cint16_t;
-
 #endif
 

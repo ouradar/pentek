@@ -17,19 +17,19 @@ int loadWaveform(MODULE_RESRC *MOD) {
     int ii = 0;
     float m;
 
-    // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
-    const int txBufLength = MOD->txBufSize / sizeof(cint16_t);
+    // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
+    const int txBufLength = MOD->txBufSize / sizeof(RKInt16C);
     const int pwn = min(2000, txBufLength);
     
     if (MOD->verb) {
-        RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") "\n", MOD->name, (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+        RKLog("%s Expected pulsewidth = %.2f us\n", MOD->name, (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("%s Buffer usage = %.2f % (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
-    cint16_t *wave_hi = (cint16_t *)malloc(MOD->txBufSize);
-    cint16_t *wave_lo = (cint16_t *)malloc(MOD->txBufSize);
-    cint16_t *x = wave_hi;
-    cint16_t *y = wave_lo;
+    RKInt16C *wave_hi = (RKInt16C *)malloc(MOD->txBufSize);
+    RKInt16C *wave_lo = (RKInt16C *)malloc(MOD->txBufSize);
+    RKInt16C *x = wave_hi;
+    RKInt16C *y = wave_lo;
 
     memset(wave_hi, 0, MOD->txBufSize);
     memset(wave_lo, 0, MOD->txBufSize);
@@ -86,41 +86,56 @@ int loadWaveform(MODULE_RESRC *MOD) {
 int makeHops(MODULE_RESRC *MOD) {
     int j, k;
 
-    // (2 x int16_t) = (cint16_t) = (4 bytes) per I/Q samples
-    const int txBufLength = MOD->txBufSize / sizeof(cint16_t);
+    // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
+    const int txBufLength = MOD->txBufSize / sizeof(RKInt16C);
     const int pwn = min(2000, txBufLength);
 
     if (MOD->verb) {
         
-        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+        RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") "\n", MOD->name, (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
-    const int nHops = 8;
+    const int nHops = 1;
     const float bw = 5.0e6f;
     float freq;
     float omega;
     float omegaStride = bw / (float)nHops;
 
-    cint16_t *wave = (cint16_t *)malloc(MOD->txBufSize);
+    RKInt16C *wave = (RKInt16C *)malloc(MOD->txBufSize);
     memset(wave, 0, MOD->txBufSize);
 
+    if (nHops * 2 > NUM_TX_DMA_BUFS) {
+        RKLog("%s Error. Cannot fit %d hops in TX buffer.\n", MOD->name);
+        return 0;
+    }
+
+    // Make the hops
+    RKLog("%s Frequency Hops:\n", MOD->name);
     for (j = 0; j < nHops; j++) {
         freq = -0.5f * bw  + j * omegaStride;
         omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.brdClkFreq;
-        RKLog("j = %d   f = %.2f MHz\n", j, 1.0e-6 * freq);
-        cint16_t *x = wave;
+        RKLog(">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq);
+        RKInt16C *x = wave;
         for (k = 0; k < pwn; k++) {
-            x->i = (int16_t)(roundf(32000.0f * cosf(omega * k)));
+            x->i = (int16_t)(roundf( 32000.0f * cosf(omega * k)));
             x->q = (int16_t)(roundf(-32000.0f * sinf(omega * k)));
             x++;
         }
-        memcpy(MOD->txDmaBuf[2 * j].usrBuf, wave, MOD->txBufSize);
+        memcpy(MOD->txDmaBuf[2 * j    ].usrBuf, wave, MOD->txBufSize);
         memcpy(MOD->txDmaBuf[2 * j + 1].usrBuf, wave, MOD->txBufSize);
+    }
+
+    // Duplicate for the remaining buffers
+    for (j = 2 * nHops; j < NUM_TX_DMA_BUFS; j += 2 * nHops) {
+        for (k = 0; k < 2 * nHops; k++) {
+            memcpy(MOD->txDmaBuf[j + k].usrBuf, MOD->txDmaBuf[k].usrBuf, pwn * 2 * sizeof(int16_t));
+        }
     }
 
     free(wave);
 
+    return 0;
 }
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
@@ -134,7 +149,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
 
     //MOD->verb = 3;
     MOD->rxGateCount = 5000;
-    MOD->useInternalClock = true;
+    MOD->useInternalClock = false;
+    MOD->radar = radar;
 
     if (moduleInit(MOD)) {
         exit(EXIT_FAILURE);
@@ -142,27 +158,27 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, 0.5e-3);
+    setPRT(MOD, 0.1);
 
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
-    MOD->trig->port[0].delay = 1100;
-    MOD->trig->port[0].width = 1000;
-    MOD->trig->port[1].delay = 1100;
-    MOD->trig->port[1].width = 1001;
-    MOD->trig->port[2].delay = 1100;
-    MOD->trig->port[2].width = 20500;
-    MOD->trig->port[3].delay = 800;
-    MOD->trig->port[3].width = 1000;
-    MOD->trig->port[4].width = 1000;
-    MOD->trig->port[5].width = 1000;
-    MOD->trig->port[6].width = 1000;
-    MOD->trig->port[7].width = 1000;
-    MOD->trig->port[8].width = 1000;
+//    MOD->trig->port[0].delay = 1100;
+//    MOD->trig->port[0].width = 1000;
+//    MOD->trig->port[1].delay = 1100;
+//    MOD->trig->port[1].width = 1001;
+//    MOD->trig->port[2].delay = 1100;
+//    MOD->trig->port[2].width = 20500;
+//    MOD->trig->port[3].delay = 800;
+//    MOD->trig->port[3].width = 1000;
+//    MOD->trig->port[4].width = 1000;
+//    MOD->trig->port[5].width = 1000;
+//    MOD->trig->port[6].width = 1000;
+//    MOD->trig->port[7].width = 1000;
+//    MOD->trig->port[8].width = 1000;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->trig->port[TRIG_PORT_TX].delay = 900;
-    MOD->trig->port[TRIG_PORT_TX].width = 20000;
-    MOD->trig->port[TRIG_PORT_RX].delay = 828;
+    //MOD->trig->port[TRIG_PORT_TX].width = 20000;
+    MOD->trig->port[TRIG_PORT_RX].delay = 800;
 
     trigModuleUpdate(MOD->trig);
 
