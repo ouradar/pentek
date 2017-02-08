@@ -18,8 +18,8 @@
 #include <716x.h>                                  // 716x-family general header
 #include <716xddc.h>                               // DDC header file
 
-#include "rk_misc.h"
-//#include <RadarKit.h>
+#include <RadarKit.h>
+
 #include "trxd_num.h"
 #include "trxd_trig.h"
 
@@ -46,6 +46,8 @@
 
 typedef struct MODULE_RESRC
 {
+    char                   name[ 64 ];
+    
     DWORD                  moduleId;
     DWORD                  family;
     PVOID                  hDev;

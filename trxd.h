@@ -11,13 +11,10 @@
 #include <time.h>
 #include <math.h>
 
-#include "trxd_fn.h"
+#include <RadarKit.h>
 
-// PROGRAM_ID - this character string is used for output file names and output messages.
-const char PROGRAM_ID[] = "TRXD";
-
-
-// function declarations to override any previous declarations
-//static int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
+RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput);
+int pentekTransceiverExec(RKTransceiver transceiver);
+int pentekTransceiverFree(RKTransceiver transceiver);
 
 #endif

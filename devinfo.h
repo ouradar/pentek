@@ -21,35 +21,10 @@
 
 #include "716x.h"                       /* 716x-family general header */
 
-/*
-#ifndef MODULE_RESRC
-
-struct MODULE_RESRC
-{
-    DWORD                 moduleId;
-    DWORD                 family;
-    PVOID                 hDev;
-    DWORD                 slot;
-    BAR_ADDR              BAR0Base;
-    BAR_ADDR              BAR2Base;
-    BAR_ADDR              BAR4Base;
-    P716x_REG_ADDR        p716xRegs;
-    P716x_BOARD_RESOURCE  p716xBrdResrc;
-    DWORD                 geoAddr;
-    
-    P716x_GLOBAL_PARAMS   p716xGlobalParams;
-    P716x_DAC_CHAN_PARAMS p716xDacParams[P716x_MAX_DAC_CHANS];
-    DAC5681_PARAMS        dac5681Params;
-    DAC5688_PARAMS        dac5688Params;
-    
-    void                 *nextDev;
-} MODULE_RESRC;
-
-#endif
-*/
-
 #define PTK_MOD_TYPE_COBALT            1
 #define PTK_MOD_TYPE_ONYX              2
+
+#define PROGRAM_ID                     "TRXD"
 
 void displayPcieLinkStatus (MODULE_RESRC *moduleResrc);
 static void displayBoardInfo (MODULE_RESRC *moduleResrc);

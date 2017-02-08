@@ -6,7 +6,7 @@
 
 #include "trxd.h"
 
-// include some outside functions
+// include some outside functions, their corresponding headers are included here as well
 #include "trxd_fn.c"
 #include "trxd_trig.c"
 
@@ -22,8 +22,8 @@ int loadWaveform(MODULE_RESRC *MOD) {
     const int pwn = min(2000, txBufLength);
     
     if (MOD->verb) {
-        RKLog("Expected pulsewidth = " UNDERLINE("%.2f us") "\n", (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+        RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") "\n", MOD->name, (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
     cint16_t *wave_hi = (cint16_t *)malloc(MOD->txBufSize);
@@ -123,29 +123,27 @@ int makeHops(MODULE_RESRC *MOD) {
 
 }
 
-
-/**************************************************************************/
-
-int main(int argc, char **argv) {
-    
-    MODULE_RESRC        *MOD              = NULL;
-
-    int                  ret;
+RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
+    MODULE_RESRC *MOD = NULL;
 
     // ---------------------------------------------- alloc + init -----------------------------------------------
-
-    if ((ret = moduleAlloc(&MOD)) != 0) { return ret; }
+    if (moduleAlloc(&MOD)) {
+        RKLog("Error. Unbable to allocate transceiver.\n");
+        exit(EXIT_FAILURE);
+    }
 
     //MOD->verb = 3;
     MOD->rxGateCount = 5000;
     MOD->useInternalClock = true;
 
-    if ((ret = moduleInit(MOD)) != 0) { return ret; }
+    if (moduleInit(MOD)) {
+        exit(EXIT_FAILURE);
+    }
 
     // -------------------------------------------------- body ---------------------------------------------------
 
     setPRT(MOD, 0.5e-3);
-    
+
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[0].delay = 1100;
@@ -168,13 +166,19 @@ int main(int argc, char **argv) {
 
     trigModuleUpdate(MOD->trig);
 
-    // -------------------------------------------- other threads ------------------------------------------------
-    
     startModule(MOD);
 
-    waitUntilModuleEnded(MOD);
-    
-    // done
-    return exitHandler(MOD);
+    return (RKTransceiver *)MOD;
 }
 
+int pentekTransceiverExec(RKTransceiver transceiver) {
+    MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
+    return 0;
+}
+
+int pentekTransceiverFree(RKTransceiver transceiver) {
+    MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
+    return 0;
+}
+
+/**************************************************************************/
