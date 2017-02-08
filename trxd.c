@@ -122,6 +122,7 @@ int makeHops(MODULE_RESRC *MOD) {
             x->q = (int16_t)(roundf(-32000.0f * sinf(omega * k)));
             x++;
         }
+        // Each hop has two pulses
         memcpy(MOD->txDmaBuf[2 * j    ].usrBuf, wave, MOD->txBufSize);
         memcpy(MOD->txDmaBuf[2 * j + 1].usrBuf, wave, MOD->txBufSize);
     }
@@ -147,37 +148,41 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
         exit(EXIT_FAILURE);
     }
 
+    // Override other parameters here
     //MOD->verb = 3;
     MOD->rxGateCount = 5000;
-    MOD->useInternalClock = false;
     MOD->radar = radar;
 
     if (moduleInit(MOD)) {
         exit(EXIT_FAILURE);
     }
 
+    // Wait for clocks to lock
+    DWORD status;
+    if ( !MOD->useInternalClock )
+    {
+        RKLog( "%s Waiting for REF clock to lock ...", MOD->name );
+        int s = 0;
+        do
+        {
+            P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
+            usleep( 10000 );
+            if (++s % 100 == 0) {
+                RKLog( ">%s sleep %.2f  %x", MOD->name, s * 1.0f, status );
+            }
+        } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED == 0 ) ||
+                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED == 0 ) );
+        RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
+    }
+
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, 0.1);
+    setPRT(MOD, 0.05);
 
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
-//    MOD->trig->port[0].delay = 1100;
-//    MOD->trig->port[0].width = 1000;
-//    MOD->trig->port[1].delay = 1100;
-//    MOD->trig->port[1].width = 1001;
-//    MOD->trig->port[2].delay = 1100;
-//    MOD->trig->port[2].width = 20500;
-//    MOD->trig->port[3].delay = 800;
-//    MOD->trig->port[3].width = 1000;
-//    MOD->trig->port[4].width = 1000;
-//    MOD->trig->port[5].width = 1000;
-//    MOD->trig->port[6].width = 1000;
-//    MOD->trig->port[7].width = 1000;
-//    MOD->trig->port[8].width = 1000;
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->trig->port[TRIG_PORT_TX].delay = 900;
-    //MOD->trig->port[TRIG_PORT_TX].width = 20000;
     MOD->trig->port[TRIG_PORT_RX].delay = 800;
 
     trigModuleUpdate(MOD->trig);
@@ -187,8 +192,51 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
     return (RKTransceiver *)MOD;
 }
 
-int pentekTransceiverExec(RKTransceiver transceiver) {
+int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
+    if (transceiver == NULL) {
+        RKLog("Transceiver has not been initialized.\n");
+        return -1;
+    }
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
+    RKLog("%s received '%s'", MOD->name, input);
+    int k;
+    uint32_t u32;
+
+    if (MOD->state != ModuleStateTransceiverReady) {
+        RKLog("%s Not ready yet.\n", MOD->name);
+        return -1;
+    }
+    
+    switch (input[1]) {
+        case 'r':
+            k = sscanf(input + 2, "%d", &u32);
+            if (k == 1) {
+                RKLog("%s RX delay -> %d", MOD->name, u32);
+                MOD->trig->port[TRIG_PORT_RX].delay = u32;
+                trigModuleUpdate(MOD->trig);
+            }
+            break;
+
+        case 't':
+            k = sscanf(input + 2, "%d", &u32);
+            if (k == 1) {
+                RKLog("%s TX delay -> %d", MOD->name, u32);
+                MOD->trig->port[TRIG_PORT_TX].delay = u32;
+                trigModuleUpdate(MOD->trig);
+            }
+            break;
+
+        case 'y':
+            trigModuleStart(MOD->trig);
+            break;
+
+        case 'z':
+            trigModuleStop(MOD->trig);
+            break;
+
+        default:
+            break;
+    }
     return 0;
 }
 

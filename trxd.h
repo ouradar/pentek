@@ -5,8 +5,8 @@
 
 #include <RadarKit.h>
 
-RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput);
-int pentekTransceiverExec(RKTransceiver transceiver);
-int pentekTransceiverFree(RKTransceiver transceiver);
+RKTransceiver pentekTransceiverInit(RKRadar *, void *);
+int pentekTransceiverExec(RKTransceiver, const char *);
+int pentekTransceiverFree(RKTransceiver);
 
 #endif

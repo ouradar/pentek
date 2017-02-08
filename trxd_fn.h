@@ -38,6 +38,15 @@
 #define HIGHLIGHT_RED(x)       "\033[1;91m" x "\033[0m"
 #define UNDERLINE(x)           "\033[4m" x "\033[24m"
 
+typedef uint32_t ModuleState;
+enum ModuleState {
+    ModuleStateNull,
+    ModuleStateRefClockLocked          = 1,
+    ModuleStateTriggerInitialized      = 1 << 1,
+    ModuleStateReceiverInitialized     = 1 << 2,
+    ModuleStateTransmitterInitialized  = 1 << 3,
+    ModuleStateTransceiverReady        = 0xF
+};
 
 // Some notes for convenient reference:
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
@@ -47,7 +56,8 @@
 typedef struct MODULE_RESRC
 {
     char                   name[ 64 ];
-    
+    ModuleState            state;
+
     DWORD                  moduleId;
     DWORD                  family;
     PVOID                  hDev;
