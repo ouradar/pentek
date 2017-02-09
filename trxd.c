@@ -118,8 +118,8 @@ int makeHops(MODULE_RESRC *MOD) {
         RKLog(">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq);
         RKInt16C *x = wave;
         for (k = 0; k < pwn; k++) {
-            x->i = (int16_t)(roundf( 32000.0f * cosf(omega * k)));
-            x->q = (int16_t)(roundf(-32000.0f * sinf(omega * k)));
+            x->i = (int16_t)(roundf(32000.0f * cosf(omega * k)));
+            x->q = (int16_t)(roundf(32000.0f * sinf(omega * k)));
             x++;
         }
         // Each hop has two pulses
