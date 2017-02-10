@@ -92,7 +92,10 @@ int makeHops(MODULE_RESRC *MOD) {
 
     if (MOD->verb) {
         
-        RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") "\n", MOD->name, (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq);
+        RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") " / " UNDERLINE("%.2f km") "\n",
+              MOD->name,
+              (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq,
+              (float)pwn * 1.5e5f / MOD->p716xGlobalParams.brdClkFreq);
         RKLog("%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
     }
 
@@ -113,7 +116,8 @@ int makeHops(MODULE_RESRC *MOD) {
     // Make the hops
     RKLog("%s Frequency Hops:\n", MOD->name);
     for (j = 0; j < nHops; j++) {
-        freq = -0.5f * bw  + j * omegaStride;
+        //freq = -0.5f * bw  + (j + 1) * omegaStride;
+        freq = 0.2e6f;
         omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.brdClkFreq;
         RKLog(">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq);
         RKInt16C *x = wave;
@@ -214,6 +218,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
         if (MOD->state & ModuleStateActive) {
             MOD->state ^= ModuleStateActive;
         }
+    } else if (!strcmp(input, "stat")) {
+
     } else if (input[0] == 't') {
         switch (input[1]) {
             case 'r':

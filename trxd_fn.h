@@ -59,6 +59,7 @@ typedef struct MODULE_RESRC
     char                   name[ 64 ];
     ModuleState            state;
 
+    // Board Parameters: Addresses
     DWORD                  moduleId;
     DWORD                  family;
     PVOID                  hDev;
@@ -72,16 +73,18 @@ typedef struct MODULE_RESRC
     P716x_BFORM_REG_ADDR   p716xBFormRegs;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
     TRIG_REG_ADDR          trig;
+    void                  *nextDev;
 
+    // Board Parameters: Transmit Parameters
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
     PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
     unsigned long          txTic;
-
     unsigned int           expectedTxCaptureCount;
 
+    // Board Parameters: Receive Parameters
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
@@ -92,30 +95,24 @@ typedef struct MODULE_RESRC
     unsigned long          rxTic[ NUM_RX ];
     unsigned long          rxLost[ NUM_RX ];
 
-    // User space
+    // Other Pentek Supplied Convenient Parameters
+    IFC_ARGS              *ifcArgs;
+
+    // User Space
+    int                    verb;
     float                  prt_1;
     float                  prt_2; 
     unsigned int           rxGateCount;
-    
-    void                  *nextDev;
-    
-    int                    verb;
-    int                    loopCount;
     bool                   useInternalClock;
     bool                   showSemaphoreTic;
-    
     int                    exitCode;
-    
-    IFC_ARGS              *ifcArgs;
-    
     sem_t                  semHead;
 
     pthread_t              tidBoardBusMonitor;
     pthread_t              tidDataCollector;
     FILE                  *fid;
-
-    void                  *userResource;
     RKRadar               *radar;
+    void                  *userResource;
 } MODULE_RESRC;
 
 enum TRXD_EXIT_CODE {
@@ -156,9 +153,9 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
 int moduleAlloc( MODULE_RESRC **MOD );
 int moduleInit( MODULE_RESRC *MOD );
 
-void rxInit( MODULE_RESRC *MOD );
-void txInit( MODULE_RESRC *MOD );
-void upload( MODULE_RESRC *MOD );
+int rxInit( MODULE_RESRC *MOD );
+int txInit( MODULE_RESRC *MOD );
+int upload( MODULE_RESRC *MOD );
 
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );

@@ -47,7 +47,7 @@ void *dataCollector( void *input )
         RKLog( "%s ERROR. Failed in posting semHead", MOD->name  );
     }
 
-    RKLog( "%s dataCollector() started.  rxTic = %d %d %d", MOD->name , MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
+    RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
     RKLog( "%s gateSize = %.2f m\n", MOD->name, gateSize );
@@ -90,7 +90,7 @@ void *dataCollector( void *input )
 
         if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
         {
-            printf( "    dataCollector  TX \033[95m;%08zu\033[0m   RX \033[92m;%8zu \033[93m;%8zu \033[96m;%8zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
+            printf( "    dataCollector  tx = \033[95m%zu\033[0m   tx = \033[92m%zu \033[93m%zu \033[96m%zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
         }
 
         // Get the N-th previous pulse
@@ -153,13 +153,9 @@ void *boardBusMonitor( void *input )
 
         if ( MOD->p716xGlobalParams.sbusParams.clockSelect == P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF ) {
             P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
-            if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 )
+            if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 )
             {
-                RKLog( "%s CDC Clock A not locked.  status = %x", MOD->name, status );
-            }
-            if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 )
-            {
-                RKLog( "%s CDC Clock B not locked.  status = %x", MOD->name, status );
+                RKLog( "%s CDC Clocks not locked.  status = %x", MOD->name, status );
             }
         }
 
@@ -415,9 +411,8 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added, we can use MOD->name from now on
     strncpy(MOD->name, name, 63);
     MOD->verb = verb;
-    MOD->loopCount = 1600000;
-    MOD->useInternalClock = true;
-    MOD->showSemaphoreTic = true;
+    MOD->useInternalClock = false;
+    MOD->showSemaphoreTic = false;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( RKInt16C );
@@ -691,7 +686,7 @@ int moduleInit( MODULE_RESRC *MOD )
                 RKLog( ">%s sleep %.2f  clock status = 0x%x", MOD->name, s * 0.01f, status );
             }
         } while ( ( MOD->state & ModuleStateActive ) &&
-                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED == 0 || status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED == 0 ) );
+                 ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
     }
@@ -722,19 +717,24 @@ int moduleInit( MODULE_RESRC *MOD )
     return 0;
 }
 
-void rxInit( MODULE_RESRC *MOD )
+int rxInit( MODULE_RESRC *MOD )
 {
     int i, k;
     DWORD status;
 
     k = 0;
-    float downConvertFrequency = TRXD_IF_FREQ;
-    while ( downConvertFrequency >= 0.5f * TRXD_BRD_CLK_FREQ ) {
+    double downConvertFrequency = TRXD_IF_FREQ;
+    while ( downConvertFrequency >= 0.5 * TRXD_BRD_CLK_FREQ ) {
         downConvertFrequency -= TRXD_BRD_CLK_FREQ;
         k++;
+        if ( downConvertFrequency >= 0.5 * TRXD_IF_FREQ ) {
+            downConvertFrequency -= TRXD_BRD_CLK_FREQ;
+        }
     }
-    RKLog( "%s downConvertFrequency = %s MHz (%s)\n",
-          MOD->name, RKFloatToCommaStyleString( 1.0e-6f * downConvertFrequency ),
+    RKLog( "%s IF = %s MHz   DDC = %s MHz (%s)\n",
+          MOD->name,
+          RKFloatToCommaStyleString( 1.0e-6 * TRXD_IF_FREQ ),
+          RKFloatToCommaStyleString( 1.0e-6 * downConvertFrequency ),
           k == 0 ? "Within Nyquist" :
           ( k == 1 ? "1-st Nyquist Zone" :
            ( k == 2 ? "2-nd Nyquist Zone" :
@@ -991,9 +991,11 @@ void rxInit( MODULE_RESRC *MOD )
     {
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
+
+    return 0;
 }
 
-void txInit( MODULE_RESRC *MOD )
+int txInit( MODULE_RESRC *MOD )
 {
     int                  k;
     DWORD                status;
@@ -1047,7 +1049,7 @@ void txInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;               // Disable to be in single ended mode and output lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;                    // FIR4 Inverse SINC filter
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
-    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
+    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_0_DELAY;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
     MOD->dac5688Params.ncoPhase        = 0.0;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                   // Set NCO Frequency to our IF (Hz)
@@ -1056,7 +1058,7 @@ void txInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
-//    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
+    MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                    // Enable the PLL
     MOD->dac5688Params.dacACoarseGain  = 0x07 << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
     MOD->dac5688Params.dacBCoarseGain  = 0x07      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
@@ -1145,8 +1147,8 @@ void txInit( MODULE_RESRC *MOD )
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
         txLListDef.length = MOD->txBufSize / sizeof( RKInt16C ) - 1;                 // Length in sample count minus one
-        txLListDef.ramLength = MOD->txBufSize / sizeof( RKInt16C ) - 1;              // NOTE: Different for QDR memory
-        txLListDef.ramOffset = k * MOD->txBufSize / sizeof( RKInt16C );     // Read data from the corresponding RAM offset
+        txLListDef.ramLength = MOD->txBufSize / sizeof( RKInt16C ) + 7;              // NOTE: Different for QDR memory
+        txLListDef.ramOffset = k * MOD->txBufSize / sizeof( RKInt16C ) + 7;        // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 
@@ -1339,6 +1341,8 @@ void txInit( MODULE_RESRC *MOD )
 
     // Start all the DMAs
     P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
+
+    return 0;
 }
 
 // ----------------------------------------------------------------------------------------------------
@@ -1409,6 +1413,8 @@ void stopPulsing( MODULE_RESRC *MOD )
 
 void startModule( MODULE_RESRC *MOD )
 {
+    MOD->state |= ModuleStateActive;
+
     if ( pthread_create( &MOD->tidBoardBusMonitor, NULL, boardBusMonitor, ( void * )MOD ) > 0 )
     {
         RKLog( "ERROR. Failed setting up sync boardBusMonitor().\n" );
