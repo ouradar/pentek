@@ -45,7 +45,8 @@ enum ModuleState {
     ModuleStateTriggerInitialized      = 1 << 1,
     ModuleStateReceiverInitialized     = 1 << 2,
     ModuleStateTransmitterInitialized  = 1 << 3,
-    ModuleStateTransceiverReady        = 0xF
+    ModuleStateTransceiverReady        = 0xF,
+    ModuleStateActive                  = 1 << 4
 };
 
 // Some notes for convenient reference:
@@ -99,9 +100,9 @@ typedef struct MODULE_RESRC
     void                  *nextDev;
     
     int                    verb;
-    int                    active;
     int                    loopCount;
     bool                   useInternalClock;
+    bool                   showSemaphoreTic;
     
     int                    exitCode;
     
@@ -113,6 +114,7 @@ typedef struct MODULE_RESRC
     pthread_t              tidDataCollector;
     FILE                  *fid;
 
+    void                  *userResource;
     RKRadar               *radar;
 } MODULE_RESRC;
 

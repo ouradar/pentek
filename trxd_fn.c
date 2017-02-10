@@ -52,54 +52,54 @@ void *dataCollector( void *input )
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
     RKLog( "%s gateSize = %.2f m\n", MOD->name, gateSize );
 
-    int err_count = 0;
-    while ( MOD->active )
+    int rx_err_count = 0;
+    int tx_err_count = 0;
+    uint64_t tic = 0;
+    while ( MOD->state & ModuleStateActive )
     {
-        #ifdef WAIT_FOR_RX_SEM
         for ( k = 0; k < NUM_RX; k++ )
         {
             status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4 + k, 0 );
             if ( status != 0 )
             {
-                if ( err_count++ < 3 )
+                if ( rx_err_count++ < 3 )
                 {
                     RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
                 }
-                else if ( err_count == 3 )
+                else if ( rx_err_count == 3 )
                 {
                     RKLog( "%s Last message repeated 3 times.\n", MOD->name );
                     break;
                 }
             }
         }
-        #endif
+
         status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
         if ( status != 0 )
         {
-            if ( err_count++ < 3 )
+            if ( tx_err_count++ < 3 )
             {
                 fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
             }
-            else if ( err_count == 3 )
+            else if ( tx_err_count == 3 )
             {
                 fprintf( stderr, "Last message repeated 3 times.\n" );
                 break;
             }
         }
-        #if defined(SHOW_SOMETHING)
-        if ( ( MOD->txTic - 1 ) % 100 == 0 )
+
+        if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
         {
-            printf( "\033[1;35m <-   dacDmaIntHandler\033[0m   %8zu   (loopCount:%d)\n", MOD->txTic, MOD->loopCount );
-            printf( "\033[1;37m   -> adcDmaIntHandler\033[0m   \033[32m%8zu  \033[33m%8zu  \033[36m%8zu\033[0m\n", MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
+            printf( "    dataCollector  TX \033[95m;%08zu\033[0m   RX \033[92m;%8zu \033[93m;%8zu \033[96m;%8zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
         }
-        #endif
 
         // Get the N-th previous pulse
         j = RKPreviousNModuloS(MOD->txTic, 2, NUM_RX_DMA_BUFS);
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = 2000;
-        pulse->header.t = MOD->txTic;
+        pulse->header.i = MOD->rxTic[ 0 ];
+        pulse->header.t = tic;
         pulse->header.gateSizeMeters = gateSize;
 
         data = RKGetInt16CDataFromPulse( pulse, 0 );
@@ -109,6 +109,12 @@ void *dataCollector( void *input )
         memcpy(data, MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf, 2000 * sizeof( RKInt16C ) );
 
         RKSetPulseHasData(radar, pulse);
+
+        if (pulse->header.i & 0x01 == 0) {
+            tic += MOD->prt_1 * 1000000;
+        } else {
+            tic += MOD->prt_2 * 1000000;
+        }
     }
 
     RKLog( "%s dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
@@ -131,7 +137,7 @@ void *boardBusMonitor( void *input )
 
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
     
-    while ( MOD->active )
+    while ( MOD->state & ModuleStateActive )
     {
         status = P716xGetClkCtrlStatCdcStatus( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
         if ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED )
@@ -409,9 +415,9 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added, we can use MOD->name from now on
     strncpy(MOD->name, name, 63);
     MOD->verb = verb;
-    MOD->active = 1;
     MOD->loopCount = 1600000;
     MOD->useInternalClock = true;
+    MOD->showSemaphoreTic = true;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( RKInt16C );
@@ -684,7 +690,8 @@ int moduleInit( MODULE_RESRC *MOD )
             if (++s % 100 == 0 && MOD->verb) {
                 RKLog( ">%s sleep %.2f  clock status = 0x%x", MOD->name, s * 0.01f, status );
             }
-        } while ( MOD->active && ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
+        } while ( ( MOD->state & ModuleStateActive ) &&
+                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED == 0 || status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED == 0 ) );
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
     }
@@ -719,6 +726,19 @@ void rxInit( MODULE_RESRC *MOD )
 {
     int i, k;
     DWORD status;
+
+    k = 0;
+    float downConvertFrequency = TRXD_IF_FREQ;
+    while ( downConvertFrequency >= 0.5f * TRXD_BRD_CLK_FREQ ) {
+        downConvertFrequency -= TRXD_BRD_CLK_FREQ;
+        k++;
+    }
+    RKLog( "%s downConvertFrequency = %s MHz (%s)\n",
+          MOD->name, RKFloatToCommaStyleString( 1.0e-6f * downConvertFrequency ),
+          k == 0 ? "Within Nyquist" :
+          ( k == 1 ? "1-st Nyquist Zone" :
+           ( k == 2 ? "2-nd Nyquist Zone" :
+            ( k == 3 ? "3-rd Nyquist Zone" : "> 3-rd Nyquist Zone" ) ) ) );
     
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -729,8 +749,7 @@ void rxInit( MODULE_RESRC *MOD )
 
     for ( i = 0; i < NUM_RX; i++ )
     {
-        //MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
-        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DAC_LOOPBACK;
+        MOD->p716xAdcParams[ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
         MOD->p716xAdcParams[ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams[ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
         MOD->p716xAdcParams[ i ].rateDivide          = 1;
@@ -738,7 +757,7 @@ void rxInit( MODULE_RESRC *MOD )
         MOD->p716xAdcParams[ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
         MOD->p716xAdcParams[ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
-        MOD->p716xDdcParams[ i ].tuningFreq          = TRXD_IF_FREQ;
+        MOD->p716xDdcParams[ i ].tuningFreq          = downConvertFrequency;
         MOD->p716xDdcParams[ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams[ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams[ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
@@ -1326,29 +1345,19 @@ void txInit( MODULE_RESRC *MOD )
 
 void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
+    // Confirm this is a wanted interrupt
+    if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT == 0 )
+    {
+        return;
+    }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
     
     const int i = ( int )dacChan - P716x_DAC1;
 
-    // Confirm this is a wanted interrupt
-    if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT )
-    {
-        if ( MOD->loopCount-- <= 1 && MOD->active )
-        {
-            printf( "\033[1;35m <-   Deactivate\033[0m\n" );
-            // Deactivate the master
-            MOD->active = 0;
+    MOD->txTic = intResult->intCounter;
 
-            // Disable the interrupt end
-            P716xMaskDacInterrupt( MOD->p716xRegs.dacRegs[ i ].interruptEnable, P716x_DAC_INTR_LINK_END );
-
-            BaseboardDelayuS( 500 );
-        }
-        MOD->txTic = intResult->intCounter;
-
-        // Post semaphore for dataCollector()
-        PTKIFC_SemaphorePost( MOD->ifcArgs, i );
-    }
+    // Post semaphore for dataCollector()
+    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
 }
 
 
@@ -1358,16 +1367,11 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     
     const int k = ( int )adcChan - P716x_ADC1;
 
-    if ( ! MOD->active ) {
-        return;
-    }
-
     MOD->rxTic[ k ] = intResult->intCounter;
     MOD->rxLost[ k ] = intResult->intLost;
 
-    #ifdef WAIT_FOR_RX_SEM
+    // Post semaphore for dataCollector()
     PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
-    #endif
 }
 
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
@@ -1448,10 +1452,12 @@ void stopModule( MODULE_RESRC *MOD )
 void waitUntilModuleEnded( MODULE_RESRC *MOD )
 {
     int i;
-    struct timespec ts = {0, 0};
+    struct timespec ts = { 0, 0 };
 
-    while ( MOD->active )
+    while ( MOD->state & ModuleStateActive )
+    {
         usleep( 100000 );
+    }
 
     if ( MOD->verb )
     {

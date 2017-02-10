@@ -203,41 +203,53 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
     uint32_t u32;
     uint32_t key;
     uint32_t value;
+    char response[256];
 
     if (MOD->state != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
         return -1;
     }
-    
-    switch (input[1]) {
-        case 'r':
-            k = sscanf(input + 2, "%d", &u32);
-            if (k == 1) {
-                RKLog("%s RX delay -> %d", MOD->name, u32);
-                MOD->trig->port[TRIG_PORT_RX].delay = u32;
-                trigModuleUpdate(MOD->trig);
-            }
-            break;
 
-        case 't':
-            k = sscanf(input + 2, "%d %d", &key, &value);
-            if (k == 2) {
-                RKLog("%s Trig[%d] delay -> %d", MOD->name,key, value);
-                MOD->trig->port[key].delay = value;
-                trigModuleUpdate(MOD->trig);
-            }
-            break;
+    if (!strcmp(input, "disconnect")) {
+        if (MOD->state & ModuleStateActive) {
+            MOD->state ^= ModuleStateActive;
+        }
+    } else if (input[0] == 't') {
+        switch (input[1]) {
+            case 'r':
+                k = sscanf(input + 2, "%d", &u32);
+                if (k == 1) {
+                    sprintf(response, "ACK. RX delay -> %d", u32);
+                    MOD->trig->port[TRIG_PORT_RX].delay = u32;
+                    trigModuleUpdate(MOD->trig);
+                } else {
+                    sprintf(response, "NAK. Need an integer paramter");
+                }
+                break;
 
-        case 'y':
-            trigModuleStart(MOD->trig);
-            break;
+            case 't':
+                k = sscanf(input + 2, "%d %d", &key, &value);
+                if (k == 2) {
+                    sprintf(response, "ACK. Trig[%d] delay -> %d",key, value);
+                    RKLog("%s %s", MOD->name, response);
+                    MOD->trig->port[key].delay = value;
+                    trigModuleUpdate(MOD->trig);
+                }
+                break;
 
-        case 'z':
-            trigModuleStop(MOD->trig);
-            break;
+            case 'y':
+                trigModuleStart(MOD->trig);
+                break;
 
-        default:
-            break;
+            case 'z':
+                trigModuleStop(MOD->trig);
+                break;
+
+            default:
+                sprintf(response, "NAK. Unsupported command.");
+                break;
+        }
+        RKLog("%s %s", MOD->name, response);
     }
     return 0;
 }
