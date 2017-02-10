@@ -201,6 +201,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
     RKLog("%s received '%s'", MOD->name, input);
     int k;
     uint32_t u32;
+    uint32_t key;
+    uint32_t value;
 
     if (MOD->state != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -218,10 +220,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
             break;
 
         case 't':
-            k = sscanf(input + 2, "%d", &u32);
-            if (k == 1) {
-                RKLog("%s TX delay -> %d", MOD->name, u32);
-                MOD->trig->port[TRIG_PORT_TX].delay = u32;
+            k = sscanf(input + 2, "%d %d", &key, &value);
+            if (k == 2) {
+                RKLog("%s Trig[%d] delay -> %d", MOD->name,key, value);
+                MOD->trig->port[key].delay = value;
                 trigModuleUpdate(MOD->trig);
             }
             break;

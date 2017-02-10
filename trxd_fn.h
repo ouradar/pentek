@@ -95,7 +95,6 @@ typedef struct MODULE_RESRC
     float                  prt_1;
     float                  prt_2; 
     unsigned int           rxGateCount;
-    char                  *rxHostBuf[ NUM_RX ];
     
     void                  *nextDev;
     
@@ -110,8 +109,8 @@ typedef struct MODULE_RESRC
     
     sem_t                  semHead;
 
-    pthread_t             tidBoardBusMonitor;
-    pthread_t             tidDataCollector;
+    pthread_t              tidBoardBusMonitor;
+    pthread_t              tidDataCollector;
     FILE                  *fid;
 
     RKRadar               *radar;
