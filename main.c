@@ -289,15 +289,15 @@ int main(int argc, const char **argv) {
                      pentekTransceiverFree);
 
     // Build a series of options for pedestal, only pass down the relevant parameters
-//    if (!strlen(user.pedzyHost)) {
-//        strcpy(user.pedzyHost, "localhost");
-//    }
-//    RKLog("Pedestal input = '%s'", user.pedzyHost);
-//    RKSetPedestal(myRadar,
-//                  (void *)user.pedzyHost,
-//                  RKPedestalPedzyInit,
-//                  RKPedestalPedzyExec,
-//                  RKPedestalPedzyFree);
+    if (!strlen(user.pedzyHost)) {
+        strcpy(user.pedzyHost, "localhost");
+    }
+    RKLog("Pedestal input = '%s'", user.pedzyHost);
+    RKSetPedestal(myRadar,
+                  (void *)user.pedzyHost,
+                  RKPedestalPedzyInit,
+                  RKPedestalPedzyExec,
+                  RKPedestalPedzyFree);
 //
 //    if (!strlen(user.tweetaHost)) {
 //        strcpy(user.tweetaHost, "localhost");

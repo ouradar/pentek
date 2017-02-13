@@ -93,8 +93,12 @@ void *dataCollector( void *input )
             printf( "    dataCollector  tx = \033[95m%zu\033[0m   tx = \033[92m%zu \033[93m%zu \033[96m%zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
         }
 
+        if ( !radar->active ) {
+            return;
+        }
         // Get the N-th previous pulse
-        j = RKPreviousNModuloS(MOD->txTic, 2, NUM_RX_DMA_BUFS);
+        //j = RKPreviousNModuloS(MOD->txTic, 2, NUM_RX_DMA_BUFS);
+        j = RKPreviousModuloS(MOD->rxTic[0], NUM_RX_DMA_BUFS);
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = 2000;
@@ -411,7 +415,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added, we can use MOD->name from now on
     strncpy(MOD->name, name, 63);
     MOD->verb = verb;
-    MOD->useInternalClock = false;
+    MOD->useInternalClock = true;
     MOD->showSemaphoreTic = false;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
@@ -1007,6 +1011,7 @@ int txInit( MODULE_RESRC *MOD )
 
     // DAC data control register
     MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
+//    MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_TEST_COSSIN;
     MOD->p716xDacParams.syncOutEnable   = P716x_DAC_DATA_CTRL_SYNC_OUT_ENABLE;
     MOD->p716xDacParams.rateDivide      = 1;
     MOD->p716xDacParams.triggerMode     = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG;
@@ -1147,8 +1152,8 @@ int txInit( MODULE_RESRC *MOD )
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
         txLListDef.length = MOD->txBufSize / sizeof( RKInt16C ) - 1;                 // Length in sample count minus one
-        txLListDef.ramLength = MOD->txBufSize / sizeof( RKInt16C ) + 7;              // NOTE: Different for QDR memory
-        txLListDef.ramOffset = k * MOD->txBufSize / sizeof( RKInt16C ) + 7;        // Read data from the corresponding RAM offset
+        txLListDef.ramLength = MOD->txBufSize / sizeof( RKInt16C );                  // NOTE: Different for QDR memory
+        txLListDef.ramOffset = k * MOD->txBufSize / sizeof( RKInt16C );              // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 

@@ -181,7 +181,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, 0.05);
+    setPRT(MOD, 0.005);
 
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
@@ -196,7 +196,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
     return (RKTransceiver *)MOD;
 }
 
-int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
+int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *response) {
     if (transceiver == NULL) {
         RKLog("Transceiver has not been initialized.\n");
         return -1;
@@ -207,7 +207,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input) {
     uint32_t u32;
     uint32_t key;
     uint32_t value;
-    char response[256];
 
     if (MOD->state != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
