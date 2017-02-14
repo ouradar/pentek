@@ -88,7 +88,7 @@ int makeHops(MODULE_RESRC *MOD) {
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
     const int txBufLength = MOD->txBufSize / sizeof(RKInt16C);
-    const int pwn = min(2000, txBufLength);
+    const int pwn = min(1000, txBufLength);
 
     if (MOD->verb) {
         
@@ -140,6 +140,10 @@ int makeHops(MODULE_RESRC *MOD) {
 
     free(wave);
 
+    // Set the trigger to match the pulse width
+    MOD->trig->port[6].width = pwn + 5;
+    MOD->trig->port[7].width = pwn + 5;
+    
     return 0;
 }
 
@@ -181,13 +185,15 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, 0.005);
+    setPRT(MOD, 0.0002);
 
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
-    MOD->trig->port[TRIG_PORT_TX].delay = 900;
-    MOD->trig->port[TRIG_PORT_RX].delay = 800;
+    MOD->trig->port[TRIG_PORT_TX].delay = 800;
+    MOD->trig->port[TRIG_PORT_RX].delay = 1120;
+    MOD->trig->port[6].delay = 1030;
+    MOD->trig->port[7].delay = 1030;
 
     trigModuleUpdate(MOD->trig);
 
@@ -208,7 +214,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     uint32_t key;
     uint32_t value;
 
-    if (MOD->state != ModuleStateTransceiverReady) {
+    if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
         return -1;
     }
@@ -238,6 +244,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                     sprintf(response, "ACK. Trig[%d] delay -> %d",key, value);
                     RKLog("%s %s", MOD->name, response);
                     MOD->trig->port[key].delay = value;
+                    trigModuleUpdate(MOD->trig);
+                }
+                break;
+
+            case 'w':
+                k = sscanf(input + 2, "%d %d", &key, &value);
+                if (k == 2) {
+                    sprintf(response, "ACK. Trig[%d] delay -> %d",key, value);
+                    RKLog("%s %s", MOD->name, response);
+                    MOD->trig->port[key].width = value;
                     trigModuleUpdate(MOD->trig);
                 }
                 break;

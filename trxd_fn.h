@@ -163,8 +163,8 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult );
 
 // Trigger module
-void setPRT( MODULE_RESRC *MOD, const float period );
-void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 );
+void setPRT( MODULE_RESRC *MOD, const double period );
+void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 );
 void startPulsing( MODULE_RESRC *MOD );
 void stopPulsing( MODULE_RESRC *MOD );
 

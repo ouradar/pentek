@@ -50,7 +50,7 @@ void *dataCollector( void *input )
     RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
-    RKLog( "%s gateSize = %.2f m\n", MOD->name, gateSize );
+    RKLog( "%s gateSize = %.2f m   state = 0x%02x\n", MOD->name, gateSize, MOD->state );
 
     int rx_err_count = 0;
     int tx_err_count = 0;
@@ -623,6 +623,7 @@ int moduleInit( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     if ( MOD->useInternalClock )                                                                           // Internal clock
     {
+        MOD->p716xGlobalParams.extRefClkFreq               = 0.0;
         MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
         MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_NO_REF;
     }
@@ -1390,19 +1391,20 @@ void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_
 
 // ----------------------------------------------------------------------------------------------------
 
-void setPRT( MODULE_RESRC *MOD, const float period )
+void setPRT( MODULE_RESRC *MOD, const double period )
 {
     return setDualPRT( MOD, period, period );
 }
 
-void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 )
+void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
     // Keep a local copy
     MOD->prt_1 = period1;
     MOD->prt_2 = period2;
     // Set the FPGA registers
-    MOD->trig->prt_1 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period1 );
-    MOD->trig->prt_2 = ( uint32_t )( MOD->p716xGlobalParams.brdClkFreq * period2 );
+    MOD->trig->prt_1 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period1 ) );
+    MOD->trig->prt_2 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
+    RKLog("%s PRT_1 = %s   PRT_2 = %s", MOD->name, RKIntegerToCommaStyleString(MOD->trig->prt_1), RKIntegerToCommaStyleString(MOD->trig->prt_2));
     trigModuleUpdate( MOD->trig );
 }
 

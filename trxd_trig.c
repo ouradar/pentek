@@ -22,7 +22,7 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->invert = 0;
     for (int i = 0; i < 9; i++) {
         trig->port[i].width = TRIG_DEFAULT_WIDTH;
-        trig->port[i].delay = 1150;
+        trig->port[i].delay = 1130;
     }
     trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH;
     trig->port[TRIG_PORT_SYNC].delay = 0;
@@ -32,6 +32,7 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->port[TRIG_PORT_RX].delay = 1000;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
+    usleep(1000);
     trig->control = TRIG_CONTROL_STANDBY;
 }
 
@@ -45,6 +46,7 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
+    usleep(1000);
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 
