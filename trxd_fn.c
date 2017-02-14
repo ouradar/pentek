@@ -122,6 +122,18 @@ void *dataCollector( void *input )
 
 // -------------------------------------------------------------------------------------------------
 
+int healthToEnum(double x, double lowLevel, double highLevel) {
+    double safeLevel = 0.3 * lowLevel + 0.7 * highLevel;
+    if (x < lowLevel) {
+        return -1;
+    } else if (x < safeLevel) {
+        return 0;
+    } else if (x < highLevel) {
+        return 1;
+    }
+    return 2;
+}
+
 void *boardBusMonitor( void *input )
 {
     int status;
@@ -131,6 +143,8 @@ void *boardBusMonitor( void *input )
     pthread_mutex_lock( &MOD->mutex );
     MOD->state |= ModuleStateBusMonitorReady;
     pthread_mutex_unlock( &MOD->mutex );
+
+    char string[256];
    
     while ( MOD->state & ModuleStateActive )
     {
@@ -163,6 +177,38 @@ void *boardBusMonitor( void *input )
                 RKLog( "%s PLL on DAC5688 is not locked.", MOD->name );
             }
         }
+
+        P716xReadSysMonValues( &MOD->sysMonValues, &MOD->p716xRegs );
+
+//        typedef struct P716x_SYS_MON_VALUES
+//        {
+//            double internTemp;
+//            double coreVolts;
+//            double auxVolts;
+//            double xmcVolts;
+//            double xmcV3p3;
+//            double V1p8;
+//            double V1p5;
+
+
+        // Get vacant health node from RadarKit
+        sprintf( string,
+                "{"
+                "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
+                "\"Core Volt\":{\"Value\":\"%.2f°C\", \"Enum\": %d}, "
+                "\"Aux. Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
+                "\"XMC Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
+                "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}"
+                "}",
+                MOD->sysMonValues.internTemp, healthToEnum( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
+                MOD->sysMonValues.coreVolts, healthToEnum( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
+                MOD->sysMonValues.auxVolts, healthToEnum( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
+                MOD->sysMonValues.xmcVolts, healthToEnum( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
+                MOD->sysMonValues.xmcV3p3, healthToEnum( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD )
+                );
+
+        printf("%s\n", string);
+
         sleep( 1 );
     }
     
@@ -182,7 +228,10 @@ int exitHandler( MODULE_RESRC *MOD )
     {
         RKLog( "%s Error disabling interrupt of DAC.", MOD->name );
     }
-    RKLog( "%s DAC interrupt aborted.", MOD->name );
+    if ( MOD->verb > 1 )
+    {
+        RKLog( "%s DAC interrupt aborted.", MOD->name );
+    }
 
     P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
     
@@ -194,7 +243,7 @@ int exitHandler( MODULE_RESRC *MOD )
             PTK716X_DMAFreeMem( MOD->txDmaHandle, &MOD->txDmaBuf[ k ] );
         }
     }
-    if ( MOD->verb )
+    if ( MOD->verb > 1 )
     {
         RKLog( "%s Closing DAC DMA ...", MOD->name );
     }
@@ -214,8 +263,10 @@ int exitHandler( MODULE_RESRC *MOD )
         {
             RKLog( "%s Error disabling interrupt of ADC[%d].", MOD->name, i );
         }
-        RKLog( ">%s ADC[%d] interrupt aborted.", MOD->name, i );
-
+        if ( MOD->verb > 1 )
+        {
+            RKLog( ">%s ADC[%d] interrupt aborted.", MOD->name, i );
+        }
     }
     
     BaseboardDelayuS( 100 );
@@ -241,9 +292,9 @@ int exitHandler( MODULE_RESRC *MOD )
                 PTK716X_DMAFreeMem( MOD->rxDmaHandle[ i ], &MOD->mdDmaBuf[ i ][ k ] );
             }
         }
-        if ( MOD->verb )
+        if ( MOD->verb > 1 )
         {
-            RKLog( "%s Closing ADC[%d] DMA ...", MOD->name, i );
+            RKLog( ">%s Closing ADC[%d] DMA ...", MOD->name, i );
         }
         PTK716X_DMAClose( MOD->hDev, MOD->rxDmaHandle[ i ] );
         //PTKIFC_SemaphoreDestroy( MOD->ifcArgs, 4 + i );
@@ -650,16 +701,18 @@ int moduleInit( MODULE_RESRC *MOD )
     }
     else
     {
-        RKLog( "%s P716xValidateBrdClkFreq() returned 0x%04x, last 16 bits are 0\n", MOD->name, ret );
+        RKLog( ">%s P716xValidateBrdClkFreq() returned 0x%04x, last 16 bits are 0\n", MOD->name, ret );
     }
 
     ret = P716xCDC7005GetWord1ClockDivideSelect( &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
-    RKLog( "%s MUX0 divide = 0x%02x\n", MOD->name, ret );
-    
-    P716xDacSampFreqValidate( &MOD->p716xRegs, MOD->p716xGlobalParams.brdClkFreq, MOD->p716xGlobalParams.clockBFreq, 0, &status );
-    if ( status != PTK716X_STATUS_OK )
+    if ( MOD->verb > 1 ) {
+        RKLog( ">%s MUX0 divide = 0x%02x\n", MOD->name, ret );
+    }
+
+    P716xDacSampFreqValidate( &MOD->p716xRegs, MOD->p716xGlobalParams.brdClkFreq, MOD->p716xGlobalParams.clockBFreq, 0, &ret );
+    if ( ret != 0 )
     {
-        RKLog( "%s ERROR. Sampling frequency invalid.\n", MOD->name );
+        RKLog( "%s ERROR. Sampling frequency invalid.   %d\n", MOD->name, ret );
     }
 
     // Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
@@ -1042,7 +1095,7 @@ int txInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;               // Disable to be in single ended mode and output lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                   // FIR4 Inverse SINC filter
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
-    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_0_DELAY;
+    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
     MOD->dac5688Params.ncoPhase        = 0.0;
     MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                   // Set NCO Frequency to our IF (Hz)
@@ -1260,17 +1313,20 @@ int txInit( MODULE_RESRC *MOD )
 
     gettimeofday( &t1, NULL );
 
-    RKLog( "%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta(t0, t1) * 1000.0 );
+    if ( MOD->verb )
+    {
+        RKLog( ">%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta(t0, t1) * 1000.0 );
+    }
 
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
 
-    if (status == MOD->expectedTxCaptureCount)
-    {
-        RKLog( ">%s Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
-    }
-    else
+    if ( status != MOD->expectedTxCaptureCount )
     {
         RKLog( ">%s Error. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
+    }
+    else if ( MOD->verb > 1 )
+    {
+        RKLog( ">%s Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString( status ), RKIntegerToCommaStyleString( MOD->expectedTxCaptureCount ) );
     }
 
     // Restore back to 'READ' direction
@@ -1391,10 +1447,19 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
     // Set the FPGA registers
     MOD->trig->prt_1 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period1 ) );
     MOD->trig->prt_2 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
-    RKLog("%s PRF_1 = %s Hz (%s)   PRF_2 = %s Hz (%s)",
-          MOD->name,
-          RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1),
-          RKIntegerToCommaStyleString(round(1.0 / MOD->prt_2)), RKIntegerToCommaStyleString(MOD->trig->prt_2));
+    if ( MOD->prt_1 != MOD->prt_2 )
+    {
+        RKLog("%s PRF_1 = \033[4m%s Hz\033[24m (%s)   PRF_2 = \033[4m%s Hz\033[24m (%s)",
+              MOD->name,
+              RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1),
+              RKIntegerToCommaStyleString(round(1.0 / MOD->prt_2)), RKIntegerToCommaStyleString(MOD->trig->prt_2));
+    }
+    else
+    {
+        RKLog("%s PRF = \033[4m%s Hz\033[24m (FPGA count = %s)",
+              MOD->name,
+              RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1));
+    }
     trigModuleUpdate( MOD->trig );
 }
 

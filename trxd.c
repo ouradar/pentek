@@ -118,7 +118,7 @@ int makeHops(MODULE_RESRC *MOD) {
     RKLog("%s Frequency Hops:\n", MOD->name);
     for (j = 0; j < nHops; j++) {
         //freq = -0.5f * bw  + (j + 1) * omegaStride;
-        freq = 0.2e6f;
+        freq = 0.1e6f;
         omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.brdClkFreq;
         RKLog(">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq);
         RKInt16C *x = wave;
@@ -173,7 +173,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Parse out input parameters
     if (input) {
-        RKLog("%s input = %s\n", MOD->name, (char *)input);
+        RKLog("%s Input = %s\n", MOD->name, (char *)input);
         char *sb = (char *)input, *se = NULL, *sv = NULL;
         while (*sb == ' ') {
             sb++;
@@ -248,7 +248,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     //MOD->verb = 3;
     MOD->rxGateCount = 40000;
     
-    rxInit(MOD);
+    //rxInit(MOD);
 
     setPRT(MOD, prt);
 

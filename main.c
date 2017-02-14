@@ -12,8 +12,6 @@ typedef struct user_params {
     int   gateCount;
     int   verbose;
     int   testPulseCompression;
-    int   sleepInterval;
-    bool  simulate;
     bool  doNotWrite;
     char  pedzyHost[256];
     char  tweetaHost[256];
@@ -81,7 +79,6 @@ UserParams processInput(int argc, char **argv) {
         {"verbose"               , no_argument      , NULL, 'v'},
         {"do-not-write"          , no_argument      , NULL, 'w'},
         {"y"                     , no_argument      , NULL, 'y'},
-        {"simulate-sleep"        , required_argument, NULL, 'z'},
         {0, 0, 0, 0}
     };
 
@@ -100,7 +97,6 @@ UserParams processInput(int argc, char **argv) {
                 RKSetWantColor(false);
                 break;
             case 'D':
-                user.simulate = true;
                 user.fs = 5000000;
                 user.prf = 6;
                 user.coresForPulseCompression = 2;
@@ -111,14 +107,12 @@ UserParams processInput(int argc, char **argv) {
                 user.fs = atof(optarg);
                 break;
             case 'L':
-                user.simulate = true;
                 user.fs = 5000000;
                 user.prf = 2000;
                 user.coresForPulseCompression = 2;
                 user.coresForProductGenerator = 2;
                 break;
             case 'M':
-                user.simulate = true;
                 user.fs = 20000000;
                 user.prf = 5000;
                 user.coresForPulseCompression = 4;
@@ -188,9 +182,6 @@ UserParams processInput(int argc, char **argv) {
             case 'q':
                 user.verbose = MAX(user.verbose - 1, 0);
                 break;
-            case 's':
-                user.simulate = true;
-                break;
             case 't':
                 strncpy(user.tweetaHost, optarg, sizeof(user.tweetaHost));
                 break;
@@ -204,20 +195,10 @@ UserParams processInput(int argc, char **argv) {
                 RKTestCacheWrite();
                 exit(EXIT_SUCCESS);
                 break;
-            case 'z':
-                if (optarg) {
-                    user.sleepInterval = atoi(optarg);
-                } else {
-                    user.sleepInterval = 1000;
-                }
-                break;
             default:
                 exit(EXIT_FAILURE);
                 break;
         }
-    }
-    if (user.prf > 0 && user.simulate == false) {
-        RKLog("Warning. PRF has no effects without simulation.\n");
     }
     if (user.gateCount == 0 && user.fs > 0) {
         user.gateCount = (int)(2.0 * 60.0e3 * (float)user.fs / 3.0e8);
@@ -297,7 +278,7 @@ int main(int argc, const char **argv) {
     RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
 
     RKSetTransceiver(myRadar,
-                     cmd,
+                     cmd + 1,
                      pentekTransceiverInit,
                      pentekTransceiverExec,
                      pentekTransceiverFree);

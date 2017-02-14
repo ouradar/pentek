@@ -97,6 +97,9 @@ typedef struct MODULE_RESRC
     unsigned long          rxTic[ NUM_RX ];
     unsigned long          rxLost[ NUM_RX ];
 
+    // Board Parameters: Health
+    P716x_SYS_MON_VALUES   sysMonValues;
+    
     // Other Pentek Supplied Convenient Parameters
     IFC_ARGS              *ifcArgs;
 
