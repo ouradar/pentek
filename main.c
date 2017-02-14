@@ -282,8 +282,22 @@ int main(int argc, const char **argv) {
 
     // -------------------------------------------- other threads ------------------------------------------------
 
+    // Build a series of options for transceiver, only pass down the relevant parameters
+    int i = 0;
+    char cmd[64] = "";
+    if (user.prf) {
+        i += sprintf(cmd + i, " f %d", user.prf);
+    }
+    if (user.gateCount) {
+        i += sprintf(cmd + i, " g %d", user.gateCount);
+    }
+    if (user.fs) {
+        i += sprintf(cmd + i, " F %d", user.fs);
+    }
+    RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
+
     RKSetTransceiver(myRadar,
-                     NULL,
+                     cmd,
                      pentekTransceiverInit,
                      pentekTransceiverExec,
                      pentekTransceiverFree);
@@ -308,8 +322,6 @@ int main(int argc, const char **argv) {
 //                     RKHealthRelayTweetaInit,
 //                     RKHealthRelayTweetaExec,
 //                     RKHealthRelayTweetaFree);
-
-    // waitUntilModuleEnded(MOD);
 
     RKGoLive(myRadar);
 

@@ -46,7 +46,9 @@ enum ModuleState {
     ModuleStateReceiverInitialized     = 1 << 2,
     ModuleStateTransmitterInitialized  = 1 << 3,
     ModuleStateTransceiverReady        = 0xF,
-    ModuleStateActive                  = 1 << 4
+    ModuleStateDataCollectorReady      = 1 << 4,
+    ModuleStateBusMonitorReady         = 1 << 5,
+    ModuleStateActive                  = 1 << 8
 };
 
 // Some notes for convenient reference:
@@ -110,6 +112,7 @@ typedef struct MODULE_RESRC
 
     pthread_t              tidBoardBusMonitor;
     pthread_t              tidDataCollector;
+    pthread_mutex_t        mutex;
     FILE                  *fid;
     RKRadar               *radar;
     void                  *userResource;

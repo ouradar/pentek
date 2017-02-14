@@ -25,11 +25,6 @@ void *dataCollector( void *input )
     RKPulse *pulse;
     RKInt16C *data;
 
-    int value;
-    sem_getvalue( &MOD->semHead, &value );
-
-    RKLog( "%s Start value of MOD->semHead is %d @ %p", MOD->name , value, &MOD->semHead );
-
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -40,13 +35,11 @@ void *dataCollector( void *input )
         PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
         BaseboardDelayuS( 100 );
     }
-
     
-    if ( ( i = sem_post( &MOD->semHead ) ) )
-    {
-        RKLog( "%s ERROR. Failed in posting semHead", MOD->name  );
-    }
-
+    pthread_mutex_lock( &MOD->mutex );
+    MOD->state |= ModuleStateDataCollectorReady;
+    pthread_mutex_unlock( &MOD->mutex );
+    
     RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
@@ -124,12 +117,6 @@ void *dataCollector( void *input )
     RKLog( "%s dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
           MOD->name, MOD->rxTic[ 0 ], MOD->rxLost[ 0 ], MOD->rxTic[ 1 ], MOD->rxLost[ 1 ], MOD->rxTic[ 2 ], MOD->rxLost[ 2 ] );
 
-    // Signal the main thread
-    if ( ( i = sem_post( &MOD->semHead ) ) )
-    {
-        RKLog( "%s ERROR. Failed in posting semHead", MOD->name );
-    }
-
     return (void *)NULL;
 }
 
@@ -140,7 +127,11 @@ void *boardBusMonitor( void *input )
     int status;
 
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
-    
+
+    pthread_mutex_lock( &MOD->mutex );
+    MOD->state |= ModuleStateBusMonitorReady;
+    pthread_mutex_unlock( &MOD->mutex );
+   
     while ( MOD->state & ModuleStateActive )
     {
         status = P716xGetClkCtrlStatCdcStatus( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
@@ -275,14 +266,16 @@ int exitHandler( MODULE_RESRC *MOD )
     free( MOD->ifcArgs );
     
     // Release my creations
-    sem_destroy( &MOD->semHead );
 
     if ( MOD->verb )
     {
         RKLog( "%s All done.", MOD->name );
+        if ( MOD->verb > 1 )
+        {
+            RKLog("%p / %p\n", MOD, MOD->nextDev);
+        }
     }
 
-    RKLog("%p / %p\n", MOD, MOD->nextDev);
     // Close the devices
     PTKHLL_DeviceClose( MOD );
 
@@ -425,12 +418,6 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
     // Derived expected returns for sanity checks
     MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof( RKInt16C );
-    
-    // My own semaphore
-    if ( sem_init( &MOD->semHead, 0, 0 ) )
-    {
-        RKLog( "%s Error initializing the semaphore for MOD->semHead.", MOD->name );
-    }
     
     // Display some information
     if ( MOD->verb > 1 )
@@ -1053,7 +1040,7 @@ int txInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                // CLKO_CLK1 pin as input, which is used for the clock multiplier
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;               // Disable to be in single ended mode and output lock status of the PLL
-    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_ENABLE;                    // FIR4 Inverse SINC filter
+    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                   // FIR4 Inverse SINC filter
     MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
     MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_0_DELAY;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
@@ -1404,7 +1391,10 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
     // Set the FPGA registers
     MOD->trig->prt_1 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period1 ) );
     MOD->trig->prt_2 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
-    RKLog("%s PRT_1 = %s   PRT_2 = %s", MOD->name, RKIntegerToCommaStyleString(MOD->trig->prt_1), RKIntegerToCommaStyleString(MOD->trig->prt_2));
+    RKLog("%s PRF_1 = %s Hz (%s)   PRF_2 = %s Hz (%s)",
+          MOD->name,
+          RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1),
+          RKIntegerToCommaStyleString(round(1.0 / MOD->prt_2)), RKIntegerToCommaStyleString(MOD->trig->prt_2));
     trigModuleUpdate( MOD->trig );
 }
 
@@ -1433,15 +1423,20 @@ void startModule( MODULE_RESRC *MOD )
     }
 
     //RKLog( "Wait until dataCollector() is ready to fire ...\n" );
-    sem_wait( &MOD->semHead );
+    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 ||
+            ( MOD->state & ModuleStateBusMonitorReady ) == 0 ) {
+        usleep( 10000 );
+    }
 
     startPulsing( MOD );
 }
 
 void stopModule( MODULE_RESRC *MOD )
 {
-    int i;
+    int k;
     struct timespec ts = {1, 0};
+
+    stopPulsing( MOD );
 
     #ifdef DEBUG_HEAVY
 
@@ -1458,38 +1453,19 @@ void stopModule( MODULE_RESRC *MOD )
     }
     ts.tv_sec += 5;
 
-    // Wait for dataCollector() to end
-    sem_timedwait( &MOD->semHead, &ts );
-}
-
-void waitUntilModuleEnded( MODULE_RESRC *MOD )
-{
-    int i;
-    struct timespec ts = { 0, 0 };
-
-    while ( MOD->state & ModuleStateActive )
+    if ( MOD->state & ModuleStateActive )
     {
-        usleep( 100000 );
-    }
-
-    if ( MOD->verb )
-    {
-        RKLog( "Device deactivated.\n" );
-    }
-
-    // One second ahead to time out
-    if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
-    {
-        RKLog( "ERROR. Failed in clock_gettime().\n" );
-    }
-    ts.tv_sec += 5;
-
-    // Wait for dataCollector() to end
-    sem_timedwait( &MOD->semHead, &ts );
-
-    if ( MOD->verb )
-    {
-        RKLog( "%s Module ended.\n", MOD->name );
+        MOD->state ^= ModuleStateActive;
+        
+        // Post semaphore for dataCollector()
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+        for ( k = 0; k < NUM_RX; k++ )
+        {
+            PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
+        }
+        
+        pthread_join( MOD->tidDataCollector, NULL );
+        pthread_join( MOD->tidBoardBusMonitor, NULL );
     }
 }
 

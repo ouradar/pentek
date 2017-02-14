@@ -140,14 +140,17 @@ int makeHops(MODULE_RESRC *MOD) {
 
     free(wave);
 
-    // Set the trigger to match the pulse width
-    MOD->trig->port[6].width = pwn + 5;
-    MOD->trig->port[7].width = pwn + 5;
-    
+    // Set the external triggers to match the pulse width
+    for (j = 0; j < 8; j++) {
+        MOD->trig->port[j].width = pwn + 5;
+    }
+
+    trigModuleUpdate(MOD->trig);
+
     return 0;
 }
 
-RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
+RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MODULE_RESRC *MOD = NULL;
 
     // ---------------------------------------------- alloc + init -----------------------------------------------
@@ -161,6 +164,58 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
     MOD->rxGateCount = 5000;
     MOD->radar = radar;
 
+    double prt = 0.0002;
+    float fs = 50.0e6;
+    
+    int capacity = RKGetPulseCapacity(radar);
+    int gateCount = capacity;
+
+    // Parse out input parameters
+    if (input) {
+        RKLog("%s input = %s\n", MOD->name, (char *)input);
+        char *sb = (char *)input, *se = NULL, *sv = NULL;
+        while (*sb == ' ') {
+            sb++;
+        }
+        while ((se = strchr(sb, ' ')) != NULL) {
+            sv = se + 1;
+            switch (*sb) {
+                case 'f':
+                    prt = 1.0 / (double)atof(sv);
+                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+                        RKLog(">prf = %s Hz", RKIntegerToCommaStyleString((long)(1.0f / prt)));
+                    }
+                    break;
+                case 'F':
+                    fs = atof(sv);
+                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+                        RKLog(">fs = %s Hz", RKIntegerToCommaStyleString((long)fs));
+                    }
+                    break;
+                case 'g':
+                    gateCount = atoi(sv);
+                    if (gateCount > capacity) {
+                        RKLog("Warning. gateCount %s is clamped to the capacity %s",
+                              RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
+                        gateCount = capacity;
+                    }
+                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+                        RKLog(">gateCount = %s", RKIntegerToCommaStyleString((long)gateCount));
+                    }
+                    break;
+            }
+            sb = strchr(sv, ' ');
+            if (sb == NULL) {
+                break;
+            } else {
+                while (*sb == ' ') {
+                    sb++;
+                }
+            }
+        }
+    }
+    
+    // Initialize the hardware module
     if (moduleInit(MOD)) {
         exit(EXIT_FAILURE);
     }
@@ -185,15 +240,16 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *userInput) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, 0.0002);
+    setPRT(MOD, prt);
 
     //setDualPRT(MOD, 0.5e-3, 0.25e-3);
 
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1120;
-    MOD->trig->port[6].delay = 1030;
-    MOD->trig->port[7].delay = 1030;
+    for (int j = 0; j < 8; j++) {
+        MOD->trig->port[j].delay = 1030;
+    }
 
     trigModuleUpdate(MOD->trig);
 
@@ -208,7 +264,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         return -1;
     }
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
-    RKLog("%s received '%s'", MOD->name, input);
+    if (MOD->verb > 1) {
+        RKLog("%s received '%s'", MOD->name, input);
+    }
     int k;
     uint32_t u32;
     uint32_t key;
@@ -220,9 +278,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     }
 
     if (!strcmp(input, "disconnect")) {
-        if (MOD->state & ModuleStateActive) {
-            MOD->state ^= ModuleStateActive;
-        }
+
+        stopModule(MOD);
+        RKLog("%s stopped.\n", MOD->name);
+        
     } else if (!strcmp(input, "stat")) {
 
     } else if (input[0] == 't') {
@@ -277,7 +336,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
-    return 0;
+    return exitHandler(MOD);
 }
 
 /**************************************************************************/
