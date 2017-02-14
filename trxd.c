@@ -143,7 +143,7 @@ int makeHops(MODULE_RESRC *MOD) {
 
     // Set the external triggers to match the pulse width
     for (j = 0; j < 8; j++) {
-        MOD->trig->port[j].width = pwn + 5;
+        MOD->trig->port[j].width = pwn + 4;
     }
 
     trigModuleUpdate(MOD->trig);
@@ -256,7 +256,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1120;
     for (int j = 0; j < 8; j++) {
-        MOD->trig->port[j].delay = 1030;
+        MOD->trig->port[j].delay = 1026;
     }
 
     trigModuleUpdate(MOD->trig);
