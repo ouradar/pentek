@@ -1,6 +1,7 @@
 ._*
 .DS_Store
 *.xcuserstate
+*/*.xcuserstate
 project.xcworkspace/
 xcuserdata/
 *.o
