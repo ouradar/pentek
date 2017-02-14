@@ -3,6 +3,7 @@
  * Should have no pentek API calls here.
  *
  */
+#include <RadarKit.h>
 
 #include "trxd.h"
 
@@ -240,9 +241,16 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-    setPRT(MOD, prt);
 
-    //setDualPRT(MOD, 0.5e-3, 0.25e-3);
+    RKSetProgramName("iRadar");
+    RKSetWantScreenOutput(true);
+
+    //MOD->verb = 3;
+    MOD->rxGateCount = 40000;
+    
+    rxInit(MOD);
+
+    setPRT(MOD, prt);
 
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
