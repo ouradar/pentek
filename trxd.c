@@ -162,7 +162,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Override other parameters here
     //MOD->verb = 3;
-    MOD->rxGateCount = 5000;
     MOD->radar = radar;
 
     double prt = 0.0002;
@@ -215,7 +214,10 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
             }
         }
     }
-    
+
+    // Change other values of MOD from default
+    //MOD->verb = 3;
+
     // Initialize the hardware module
     if (moduleInit(MOD)) {
         exit(EXIT_FAILURE);
@@ -234,21 +236,13 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
             if (++s % 100 == 0) {
                 RKLog( ">%s sleep %.2f  %x", MOD->name, s * 1.0f, status );
             }
-        } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED == 0 ) ||
-                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED == 0 ) );
+        } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 ||
+                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
         RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
     }
 
     // -------------------------------------------------- body ---------------------------------------------------
 
-
-    RKSetProgramName("iRadar");
-    RKSetWantScreenOutput(true);
-
-    //MOD->verb = 3;
-    MOD->rxGateCount = 40000;
-    
-    //rxInit(MOD);
 
     setPRT(MOD, prt);
 

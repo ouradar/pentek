@@ -113,7 +113,7 @@ UserParams processInput(int argc, char **argv) {
                 user.coresForProductGenerator = 2;
                 break;
             case 'M':
-                user.fs = 20000000;
+                user.fs = 25000000;
                 user.prf = 5000;
                 user.coresForPulseCompression = 4;
                 user.coresForProductGenerator = 2;
@@ -225,7 +225,7 @@ int main(int argc, const char **argv) {
     desc.initFlags = RKInitFlagAllocEverything;
     desc.pulseCapacity = 1 << (int)ceilf(log2f(user.gateCount));
     if (user.fs >= 20000000) {
-        desc.pulseToRayRatio = 2;
+        desc.pulseToRayRatio = 4;
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;

@@ -23,7 +23,10 @@ void *dataCollector( void *input )
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
     RKRadar *radar = MOD->radar;
     RKPulse *pulse;
-    RKInt16C *data;
+    RKInt16C *xh;
+    RKInt16C *xv;
+    RKInt16C *rxh;
+    RKInt16C *rxv;
 
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
@@ -42,12 +45,16 @@ void *dataCollector( void *input )
     
     RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
-    float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation );
-    RKLog( "%s gateSize = %.2f m   state = 0x%02x\n", MOD->name, gateSize, MOD->state );
+    const int stride = 4;
+    int gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
+    float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) * (float)stride;
 
+    RKLog( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
+          MOD->name, gateSize, RKIntegerToCommaStyleString(gateCount), MOD->state );
+
+    uint64_t tic = 0;
     int rx_err_count = 0;
     int tx_err_count = 0;
-    uint64_t tic = 0;
     while ( MOD->state & ModuleStateActive )
     {
         for ( k = 0; k < NUM_RX; k++ )
@@ -89,21 +96,28 @@ void *dataCollector( void *input )
         if ( !radar->active ) {
             return;
         }
+
+        gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
+
         // Get the N-th previous pulse
-        //j = RKPreviousNModuloS(MOD->txTic, 2, NUM_RX_DMA_BUFS);
         j = RKPreviousModuloS(MOD->rxTic[0], NUM_RX_DMA_BUFS);
 
         pulse = RKGetVacantPulse( radar );
-        pulse->header.gateCount = 2000;
+        pulse->header.gateCount = gateCount;
         pulse->header.i = MOD->rxTic[ 0 ];
         pulse->header.t = tic;
         pulse->header.gateSizeMeters = gateSize;
 
-        data = RKGetInt16CDataFromPulse( pulse, 0 );
-        memcpy(data, MOD->rxDmaBuf[ 0 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf, 2000 * sizeof( RKInt16C ) );
-
-        data = RKGetInt16CDataFromPulse( pulse, 1 );
-        memcpy(data, MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf, 2000 * sizeof( RKInt16C ) );
+        xh = RKGetInt16CDataFromPulse( pulse, 0 );
+        xv = RKGetInt16CDataFromPulse( pulse, 1 );
+        rxh = MOD->rxDmaBuf[ 0 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
+        rxv = MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
+        for ( k = 0; k < gateCount; k++ ) {
+            *xh++ = *rxh;
+            *xv++ = *rxv;
+            rxh += stride;
+            rxv += stride;
+        }
 
         RKSetPulseHasData(radar, pulse);
 
@@ -179,17 +193,6 @@ void *boardBusMonitor( void *input )
         }
 
         P716xReadSysMonValues( &MOD->sysMonValues, &MOD->p716xRegs );
-
-//        typedef struct P716x_SYS_MON_VALUES
-//        {
-//            double internTemp;
-//            double coreVolts;
-//            double auxVolts;
-//            double xmcVolts;
-//            double xmcV3p3;
-//            double V1p8;
-//            double V1p5;
-
 
         // Get vacant health node from RadarKit
         sprintf( string,
@@ -644,9 +647,7 @@ int moduleInit( MODULE_RESRC *MOD )
         RKLog( "I am not programmed to execute single-descriptor operations." );
         return exitHandler( MOD );
     }
-    
-    //MOD->rxGateCount = TRXD_MAX_RX_SAMPLES;
-    
+
     // -------------------------------------------------- clock / sync --------------------------------------------------
     //    P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF            input = VCXO            ref. - external clock
     //    P716x_SBUS_CTRL1_CLK_SEL_VCXO_SBUS_CLKA_REF          input = VCXO            ref. - front panel, clock A
@@ -1460,6 +1461,8 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
               MOD->name,
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1));
     }
+    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.brdClkFreq - 200;
+    RKLog("%s Maximum sample count = %s\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxGateCount));
     trigModuleUpdate( MOD->trig );
 }
 
