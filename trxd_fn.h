@@ -8,6 +8,9 @@
 #ifndef trxd_fn_h
 #define trxd_fn_h
 
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <semaphore.h>
 #include <errno.h>
@@ -15,6 +18,11 @@
 #include <716x.h>                                  // 716x-family general header
 #include <716xddc.h>                               // DDC header file
 
+<<<<<<< HEAD
+=======
+#include <RadarKit.h>
+
+>>>>>>> e0e87cde7e32b88fe26038aafb198228ef059150
 #include "trxd_num.h"
 #include "trxd_trig.h"
 
@@ -28,11 +36,21 @@
 
 #define timeval_delta(T_begin, T_end)  ((double)(T_end.tv_sec - T_begin.tv_sec) + 1.0e-6 * (double)(T_end.tv_usec - T_begin.tv_usec))
 
-#define HIGHLIGHT_GREEN(x)     "\033[1;32m" x "\033[0m"
-#define HIGHLIGHT_YELLOW(x)    "\033[1;33m" x "\033[0m"
-#define HIGHLIGHT_RED(x)       "\033[1;31m" x "\033[0m"
+#define HIGHLIGHT_GREEN(x)     "\033[1;92m" x "\033[0m"
+#define HIGHLIGHT_YELLOW(x)    "\033[1;93m" x "\033[0m"
+#define HIGHLIGHT_RED(x)       "\033[1;91m" x "\033[0m"
 #define UNDERLINE(x)           "\033[4m" x "\033[24m"
 
+typedef uint32_t ModuleState;
+enum ModuleState {
+    ModuleStateNull,
+    ModuleStateRefClockLocked          = 1,
+    ModuleStateTriggerInitialized      = 1 << 1,
+    ModuleStateReceiverInitialized     = 1 << 2,
+    ModuleStateTransmitterInitialized  = 1 << 3,
+    ModuleStateTransceiverReady        = 0xF,
+    ModuleStateActive                  = 1 << 4
+};
 
 // Some notes for convenient reference:
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
@@ -41,6 +59,10 @@
 
 typedef struct MODULE_RESRC
 {
+    char                   name[ 64 ];
+    ModuleState            state;
+
+    // Board Parameters: Addresses
     DWORD                  moduleId;
     DWORD                  family;
     PVOID                  hDev;
@@ -54,16 +76,18 @@ typedef struct MODULE_RESRC
     P716x_BFORM_REG_ADDR   p716xBFormRegs;
     P716x_GLOBAL_PARAMS    p716xGlobalParams;
     TRIG_REG_ADDR          trig;
+    void                  *nextDev;
 
+    // Board Parameters: Transmit Parameters
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
     PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
     unsigned long          txTic;
-
     unsigned int           expectedTxCaptureCount;
 
+    // Board Parameters: Receive Parameters
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
@@ -72,28 +96,26 @@ typedef struct MODULE_RESRC
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned long          rxTic[ NUM_RX ];
-   
-    // User space
+    unsigned long          rxLost[ NUM_RX ];
+
+    // Other Pentek Supplied Convenient Parameters
+    IFC_ARGS              *ifcArgs;
+
+    // User Space
+    int                    verb;
     float                  prt_1;
     float                  prt_2; 
     unsigned int           rxGateCount;
-    char                  *rxHostBuf[ NUM_RX ];
-    
-    void                  *nextDev;
-    
-    int                    verb;
-    int                    active;
-    int                    loopCount;
-    
+    bool                   useInternalClock;
+    bool                   showSemaphoreTic;
     int                    exitCode;
-    
-    IFC_ARGS              *ifcArgs;
-    
     sem_t                  semHead;
 
-    pthread_t             tidBoardBusMonitor;
-    pthread_t             tidDataCollector;
+    pthread_t              tidBoardBusMonitor;
+    pthread_t              tidDataCollector;
     FILE                  *fid;
+    RKRadar               *radar;
+    void                  *userResource;
 } MODULE_RESRC;
 
 enum TRXD_EXIT_CODE {
@@ -134,7 +156,9 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
 int moduleAlloc( MODULE_RESRC **MOD );
 int moduleInit( MODULE_RESRC *MOD );
 
-void rxInit( MODULE_RESRC *MOD );
+int rxInit( MODULE_RESRC *MOD );
+int txInit( MODULE_RESRC *MOD );
+int upload( MODULE_RESRC *MOD );
 
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
@@ -142,8 +166,8 @@ void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult );
 
 // Trigger module
-void setPRT( MODULE_RESRC *MOD, const float period );
-void setDualPRT( MODULE_RESRC *MOD, const float period1, const float period2 );
+void setPRT( MODULE_RESRC *MOD, const double period );
+void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 );
 void startPulsing( MODULE_RESRC *MOD );
 void stopPulsing( MODULE_RESRC *MOD );
 

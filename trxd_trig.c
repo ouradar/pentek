@@ -21,17 +21,18 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->prt_2 = 100000;
     trig->invert = 0;
     for (int i = 0; i < 9; i++) {
-        trig->port[i].width = 100;
-        trig->port[i].delay = 10;
+        trig->port[i].width = TRIG_DEFAULT_WIDTH;
+        trig->port[i].delay = 1130;
     }
-    trig->port[TRIG_PORT_SYNC].width = 2;
+    trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH;
     trig->port[TRIG_PORT_SYNC].delay = 0;
-    trig->port[TRIG_PORT_TX].width = 2;
-    trig->port[TRIG_PORT_TX].delay = 10;
-    trig->port[TRIG_PORT_RX].width = 2;
-    trig->port[TRIG_PORT_RX].delay = 10;
+    trig->port[TRIG_PORT_TX].width = TRIG_DEFAULT_WIDTH;
+    trig->port[TRIG_PORT_TX].delay = 1000;
+    trig->port[TRIG_PORT_RX].width = TRIG_DEFAULT_WIDTH;
+    trig->port[TRIG_PORT_RX].delay = 1000;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
+    usleep(1000);
     trig->control = TRIG_CONTROL_STANDBY;
 }
 
@@ -45,7 +46,11 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
+<<<<<<< HEAD
     usleep(1);
+=======
+    usleep(1000);
+>>>>>>> e0e87cde7e32b88fe26038aafb198228ef059150
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 

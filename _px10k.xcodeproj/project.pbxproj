@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B562E5B81BFBCA9700640044 /* trxd_fn.c in Sources */ = {isa = PBXBuildFile; fileRef = B562E5B71BFBCA9700640044 /* trxd_fn.c */; };
+		B588FFEB1E4B6F9C008FF8FA /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = B588FFEA1E4B6F9C008FF8FA /* main.c */; };
 		B5A25C971D50DEE600C3C70D /* trxd_trig.c in Sources */ = {isa = PBXBuildFile; fileRef = B5A25C951D50DEE600C3C70D /* trxd_trig.c */; };
 		B5E986AF1B82714100E9B158 /* trxd.c in Sources */ = {isa = PBXBuildFile; fileRef = B5C62AA91B7E7A1A0050ADD2 /* trxd.c */; };
 /* End PBXBuildFile section */
@@ -28,6 +29,7 @@
 		B5109E4D1BEABA74004EC812 /* trxd_fn.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_fn.h; sourceTree = "<group>"; };
 		B562E5B71BFBCA9700640044 /* trxd_fn.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_fn.c; sourceTree = "<group>"; };
 		B56A7CEB1C0FA07F00133ACF /* trxd_num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_num.h; sourceTree = "<group>"; };
+		B588FFEA1E4B6F9C008FF8FA /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
 		B5A25C951D50DEE600C3C70D /* trxd_trig.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_trig.c; sourceTree = "<group>"; };
 		B5A25C961D50DEE600C3C70D /* trxd_trig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_trig.h; sourceTree = "<group>"; };
 		B5C62AA81B7E79180050ADD2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -62,6 +64,7 @@
 				B562E5B71BFBCA9700640044 /* trxd_fn.c */,
 				B5E986B01B82777900E9B158 /* trxd.h */,
 				B5C62AA91B7E7A1A0050ADD2 /* trxd.c */,
+				B588FFEA1E4B6F9C008FF8FA /* main.c */,
 				B5E986AA1B82712600E9B158 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -100,7 +103,7 @@
 		B5C62AA21B7E78FD0050ADD2 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastUpgradeCheck = 0710;
+				LastUpgradeCheck = 0820;
 				TargetAttributes = {
 					B5E986A81B82712600E9B158 = {
 						CreatedOnToolsVersion = 7.0;
@@ -129,6 +132,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B588FFEB1E4B6F9C008FF8FA /* main.c in Sources */,
 				B5A25C971D50DEE600C3C70D /* trxd_trig.c in Sources */,
 				B5E986AF1B82714100E9B158 /* trxd.c in Sources */,
 				B562E5B81BFBCA9700640044 /* trxd_fn.c in Sources */,
@@ -141,12 +145,32 @@
 		B5C62AA61B7E78FD0050ADD2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"${HOME}/Developer/pentek/include",
+					"${HOME}/Developer/pentek/x86_64/include",
+					../radarkit/headers,
 				);
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_CFLAGS = (
@@ -164,11 +188,31 @@
 		B5C62AA71B7E78FD0050ADD2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
 					../ReadyFlow/71620/linux/4.1/include,
 					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"${HOME}/Developer/pentek/include",
+					"${HOME}/Developer/pentek/x86_64/include",
+					../radarkit/headers,
 				);
 				OTHER_CFLAGS = (
 					"-DLINUX",
@@ -217,10 +261,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/x86_64/include,
-					../ReadyFlow/71620/linux/4.1/include,
-				);
+				HEADER_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 10.11;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -263,10 +304,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/x86_64/include,
-					../ReadyFlow/71620/linux/4.1/include,
-				);
+				HEADER_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 10.11;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				OTHER_CFLAGS = (
