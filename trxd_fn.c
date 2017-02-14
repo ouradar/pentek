@@ -57,20 +57,34 @@ void *dataCollector( void *input )
     int tx_err_count = 0;
     while ( MOD->state & ModuleStateActive )
     {
-        for ( k = 0; k < NUM_RX; k++ )
+//        for ( k = 0; k < NUM_RX; k++ )
+//        {
+//            status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4 + k, 0 );
+//            if ( status != 0 )
+//            {
+//                if ( rx_err_count++ < 3 )
+//                {
+//                    RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
+//                }
+//                else if ( rx_err_count == 3 )
+//                {
+//                    RKLog( "%s Last message repeated 3 times.\n", MOD->name );
+//                    break;
+//                }
+//            }
+//        }
+
+        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4, 0 );
+        if ( status != 0 )
         {
-            status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4 + k, 0 );
-            if ( status != 0 )
+            if ( rx_err_count++ < 3 )
             {
-                if ( rx_err_count++ < 3 )
-                {
-                    RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
-                }
-                else if ( rx_err_count == 3 )
-                {
-                    RKLog( "%s Last message repeated 3 times.\n", MOD->name );
-                    break;
-                }
+                RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
+            }
+            else if ( rx_err_count == 3 )
+            {
+                RKLog( "%s Last message repeated 3 times.\n", MOD->name );
+                break;
             }
         }
 
@@ -1425,7 +1439,10 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     MOD->rxLost[ k ] = intResult->intLost;
 
     // Post semaphore for dataCollector()
-    PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
+    //PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
+    if ( k == 0 ) {
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
+    }
 }
 
 void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
