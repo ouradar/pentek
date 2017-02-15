@@ -172,7 +172,10 @@ void *boardBusMonitor( void *input )
     MOD->state |= ModuleStateBusMonitorReady;
     pthread_mutex_unlock( &MOD->mutex );
 
-    char string[256];
+    RKRadar *radar = MOD->radar;
+
+    RKHealth *health;
+    char *string;
    
     while ( MOD->state & ModuleStateActive )
     {
@@ -209,7 +212,8 @@ void *boardBusMonitor( void *input )
         P716xReadSysMonValues( &MOD->sysMonValues, &MOD->p716xRegs );
 
         // Get vacant health node from RadarKit
-        sprintf( string,
+        health = RKGetVacantHealth(radar, RKHealthNodeTransceiver);
+        sprintf( health->string,
                 "{"
                 "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
                 "\"Core Volt\":{\"Value\":\"%.2f°C\", \"Enum\": %d}, "
@@ -223,8 +227,7 @@ void *boardBusMonitor( void *input )
                 MOD->sysMonValues.xmcVolts, healthToEnum( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                 MOD->sysMonValues.xmcV3p3, healthToEnum( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD )
                 );
-
-        printf("%s\n", string);
+        RKSetHealthReady(radar, health);
 
         sleep( 1 );
     }
