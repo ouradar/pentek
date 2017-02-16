@@ -88,19 +88,19 @@ void *dataCollector( void *input )
             }
         }
 
-        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
-        if ( status != 0 )
-        {
-            if ( tx_err_count++ < 3 )
-            {
-                fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-            }
-            else if ( tx_err_count == 3 )
-            {
-                fprintf( stderr, "Last message repeated 3 times.\n" );
-                break;
-            }
-        }
+//        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
+//        if ( status != 0 )
+//        {
+//            if ( tx_err_count++ < 3 )
+//            {
+//                fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+//            }
+//            else if ( tx_err_count == 3 )
+//            {
+//                fprintf( stderr, "Last message repeated 3 times.\n" );
+//                break;
+//            }
+//        }
 
         if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
         {
@@ -114,7 +114,7 @@ void *dataCollector( void *input )
         gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
 
         // Get the N-th previous pulse
-        j = RKPreviousModuloS(MOD->rxTic[0], NUM_RX_DMA_BUFS);
+        j = RKPreviousModuloS(MOD->rxTic[ 0 ] % NUM_RX_DMA_BUFS, NUM_RX_DMA_BUFS);
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = gateCount;
@@ -124,8 +124,8 @@ void *dataCollector( void *input )
 
         xh = RKGetInt16CDataFromPulse( pulse, 0 );
         xv = RKGetInt16CDataFromPulse( pulse, 1 );
-        rxh = MOD->rxDmaBuf[ 0 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
-        rxv = MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
+        rxh = MOD->rxDmaBuf[ 0 ][ j ].usrBuf;
+        rxv = MOD->rxDmaBuf[ 2 ][ j ].usrBuf;
         if (stride > 1) {
             for ( k = 0; k < gateCount; k++ ) {
                 *xh++ = *rxh;
@@ -983,6 +983,8 @@ int rxInit( MODULE_RESRC *MOD )
             // Descriptors for data
             rxDmaDesc.linkCtrlWord
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
+            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
+            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
             | P716x_ADC_DMA_CWORD_START_MODE_AUTO
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof( RKInt16C );
@@ -1001,8 +1003,9 @@ int rxInit( MODULE_RESRC *MOD )
                 rxDmaDesc.linkCtrlWord
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
             else
@@ -1011,8 +1014,9 @@ int rxInit( MODULE_RESRC *MOD )
                 rxDmaDesc.linkCtrlWord
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
             }
@@ -1441,12 +1445,19 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     MOD->txTic = intResult->intCounter;
 
     // Post semaphore for dataCollector()
-    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
+//    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
 }
 
 
 void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
+
+    // Confirm this is a wanted interrupt
+    if ( intResult->intFlag & P716x_ADC_INTR_LINK_END == 0 )
+    {
+        printf( "Unwanted ADC int  0x%x.\n", intResult->intFlag );
+        return;
+    }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
     
     const int k = ( int )adcChan - P716x_ADC1;
@@ -1456,7 +1467,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 
     // Post semaphore for dataCollector()
     //PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
-    if ( k == 0 ) {
+    if ( k == 2 ) {
         PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
     }
 }
@@ -1559,12 +1570,13 @@ void stopModule( MODULE_RESRC *MOD )
         MOD->state ^= ModuleStateActive;
         
         // Post semaphore for dataCollector()
-        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
-        for ( k = 0; k < NUM_RX; k++ )
-        {
-            PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
-        }
-        
+//        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+//        for ( k = 0; k < NUM_RX; k++ )
+//        {
+//            PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
+//        }
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
+
         pthread_join( MOD->tidDataCollector, NULL );
         pthread_join( MOD->tidBoardBusMonitor, NULL );
     }
