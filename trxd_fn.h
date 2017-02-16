@@ -179,4 +179,8 @@ void startModule( MODULE_RESRC *MOD );
 void stopModule( MODULE_RESRC *MOD );
 void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
+// Waveforms
+int loadWaveform( MODULE_RESRC *MOD );
+int makeHops( MODULE_RESRC *MOD );
+
 #endif // trxd_fn_h
