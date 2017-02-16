@@ -45,7 +45,7 @@ void *dataCollector( void *input )
     
     RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
 
-    const int stride = 4;
+    const int stride = 1;
     int gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) * (float)stride;
 
@@ -126,11 +126,16 @@ void *dataCollector( void *input )
         xv = RKGetInt16CDataFromPulse( pulse, 1 );
         rxh = MOD->rxDmaBuf[ 0 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
         rxv = MOD->rxDmaBuf[ 2 ][ MOD->txTic % NUM_RX_DMA_BUFS ].usrBuf;
-        for ( k = 0; k < gateCount; k++ ) {
-            *xh++ = *rxh;
-            *xv++ = *rxv;
-            rxh += stride;
-            rxv += stride;
+        if (stride > 1) {
+            for ( k = 0; k < gateCount; k++ ) {
+                *xh++ = *rxh;
+                *xv++ = *rxv;
+                rxh += stride;
+                rxv += stride;
+            }
+        } else {
+            memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
+            memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
         }
 
         RKSetPulseHasData(radar, pulse);
@@ -176,6 +181,7 @@ void *boardBusMonitor( void *input )
 
     RKHealth *health;
     char *string;
+    bool refClock;
    
     while ( MOD->state & ModuleStateActive )
     {
@@ -183,6 +189,11 @@ void *boardBusMonitor( void *input )
         if ( status != P716x_CLK_CTRL_STAT_CDC_CLKB_DETECTED )
         {
             RKLog( "%s Ref clock not detected.", MOD->name );
+            refClock = false;
+        }
+        else
+        {
+            refClock = true;
         }
         
         status = P716xGetDacInterruptStatus( MOD->p716xRegs.dacRegs[ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
@@ -215,12 +226,14 @@ void *boardBusMonitor( void *input )
         health = RKGetVacantHealth(radar, RKHealthNodeTransceiver);
         sprintf( health->string,
                 "{"
+                "\"Ref. Clock\":{\"Value\":%s, \"Enum\":%d}, "
                 "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
                 "\"Core Volt\":{\"Value\":\"%.2f°C\", \"Enum\": %d}, "
                 "\"Aux. Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
                 "\"XMC Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
                 "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}"
                 "}",
+                refClock ? "true" : "false", refClock ? 1 : 0,
                 MOD->sysMonValues.internTemp, healthToEnum( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                 MOD->sysMonValues.coreVolts, healthToEnum( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                 MOD->sysMonValues.auxVolts, healthToEnum( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
@@ -1470,7 +1483,7 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
     MOD->trig->prt_2 = ( uint32_t )( round( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
     if ( MOD->prt_1 != MOD->prt_2 )
     {
-        RKLog("%s PRF_1 = \033[4m%s Hz\033[24m (%s)   PRF_2 = \033[4m%s Hz\033[24m (%s)",
+        RKLog("%s PRF_1 = " UNDERLINE("%s Hz) ") " (%s)   PRF_2 = " UNDERLINE("%s Hz") " (%s)",
               MOD->name,
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1),
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_2)), RKIntegerToCommaStyleString(MOD->trig->prt_2));
@@ -1481,8 +1494,8 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
               MOD->name,
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1));
     }
-    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.brdClkFreq - 200;
-    RKLog("%s Maximum sample count = %s\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxGateCount));
+    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.clockAFreq / MOD->ddcDecimation - MOD->txGateCount;
+    RKLog("%s Maximum sample count = " UNDERLINE("%s") "\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxGateCount));
     trigModuleUpdate( MOD->trig );
 }
 

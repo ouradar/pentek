@@ -106,7 +106,8 @@ typedef struct MODULE_RESRC
     // User Space
     int                    verb;
     float                  prt_1;
-    float                  prt_2; 
+    float                  prt_2;
+    unsigned int           txGateCount;
     unsigned int           rxGateCount;
     bool                   useInternalClock;
     bool                   showSemaphoreTic;

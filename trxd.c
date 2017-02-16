@@ -89,16 +89,19 @@ int makeHops(MODULE_RESRC *MOD) {
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
     const int txBufLength = MOD->txBufSize / sizeof(RKInt16C);
-    const int pwn = min(1000, txBufLength);
+    const int pwn = min(400, txBufLength);
+
+    MOD->txGateCount = pwn * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
     if (MOD->verb) {
-        
         RKLog("%s Expected pulsewidth = " UNDERLINE("%.2f us") " / " UNDERLINE("%.2f km") "\n",
               MOD->name,
-              (float)pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq,
-              (float)pwn * 1.5e5f / MOD->p716xGlobalParams.brdClkFreq);
-        RKLog("%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+              (float)pwn * 1.0e6f / MOD->p716xGlobalParams.clockBFreq,
+              (float)pwn * 1.5e5f / MOD->p716xGlobalParams.clockBFreq);
+        RKLog(">%s Buffer usage = " UNDERLINE("%.2f %") " (pwn = %s / %s)\n", MOD->name, (float)pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString(pwn), RKIntegerToCommaStyleString(txBufLength));
+        RKLog(">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString(MOD->txGateCount));
     }
+
 
     const int nHops = 1;
     const float bw = 5.0e6f;
@@ -118,8 +121,8 @@ int makeHops(MODULE_RESRC *MOD) {
     RKLog("%s Frequency Hops:\n", MOD->name);
     for (j = 0; j < nHops; j++) {
         //freq = -0.5f * bw  + (j + 1) * omegaStride;
-        freq = 0.1e6f;
-        omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.brdClkFreq;
+        freq = 0.0f;
+        omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.clockBFreq;
         RKLog(">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq);
         RKInt16C *x = wave;
         for (k = 0; k < pwn; k++) {
