@@ -21,13 +21,21 @@ void *dataCollector( void *input )
     int status;
     
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
+
     RKRadar *radar = MOD->radar;
     RKPulse *pulse;
+
     RKInt16C *xh;
     RKInt16C *xv;
     RKInt16C *rxh;
     RKInt16C *rxv;
 
+    uint64_t tic = 0;
+
+    int dmaIndex = 0;
+    int rx_err_count = 0;
+    int tx_err_count = 0;
+    
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -52,10 +60,6 @@ void *dataCollector( void *input )
     RKLog( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
           MOD->name, gateSize, RKIntegerToCommaStyleString(gateCount), MOD->state );
 
-    uint64_t tic = 0;
-    int rx_err_count = 0;
-    int tx_err_count = 0;
-    int dmaIndex = 0;
     while ( MOD->state & ModuleStateActive )
     {
 //        for ( k = 0; k < NUM_RX; k++ )
@@ -89,19 +93,19 @@ void *dataCollector( void *input )
             }
         }
 
-//        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
-//        if ( status != 0 )
-//        {
-//            if ( tx_err_count++ < 3 )
-//            {
-//                fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-//            }
-//            else if ( tx_err_count == 3 )
-//            {
-//                fprintf( stderr, "Last message repeated 3 times.\n" );
-//                break;
-//            }
-//        }
+        status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
+        if ( status != 0 )
+        {
+            if ( tx_err_count++ < 3 )
+            {
+                fprintf( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
+            }
+            else if ( tx_err_count == 3 )
+            {
+                fprintf( stderr, "Last message repeated 3 times.\n" );
+                break;
+            }
+        }
 
         if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
         {
@@ -132,21 +136,25 @@ void *dataCollector( void *input )
         xv = RKGetInt16CDataFromPulse( pulse, 1 );
         rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
-        if (stride > 1) {
-            for ( k = 0; k < gateCount; k++ ) {
+        if (stride > 1)
+        {
+            for ( k = 0; k < gateCount; k++ )
+            {
                 *xh++ = *rxh;
                 *xv++ = *rxv;
                 rxh += stride;
                 rxv += stride;
             }
-        } else {
+        }
+        else
+        {
             memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
             memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
         }
 
         RKSetPulseHasData(radar, pulse);
 
-        if (pulse->header.i & 0x01 == 0) {
+        if ( pulse->header.i & 0x01 == 0 ) {
             tic += MOD->prt_1 * 1000000;
         } else {
             tic += MOD->prt_2 * 1000000;
@@ -163,13 +171,19 @@ void *dataCollector( void *input )
 
 // -------------------------------------------------------------------------------------------------
 
-int healthToEnum(double x, double lowLevel, double highLevel) {
+int healthToEnum(double x, double lowLevel, double highLevel)
+{
     double safeLevel = 0.3 * lowLevel + 0.7 * highLevel;
-    if (x < lowLevel) {
+    if (x < lowLevel)
+    {
         return -1;
-    } else if (x < safeLevel) {
+    }
+    else if (x < safeLevel)
+    {
         return 0;
-    } else if (x < highLevel) {
+    }
+    else if (x < highLevel)
+    {
         return 1;
     }
     return 2;
@@ -609,7 +623,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             RKLog( ">%s RX DMA[%d] opened.", MOD->name, i );
         }
         
-        // Use multiple (NUM_RX_DMA_BUFS) buffers per DMA
+        // Use NUM_RX_DMA_BUFS buffers per DMA
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
             // DDC data for input [ i ]
@@ -624,7 +638,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             {
                 RKLog( ">%s - buf[%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf[ i ][ k ] );
             }
-            memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x5a, MOD->rxBufSize );
+            memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x88, MOD->rxBufSize );
             
             // Metadata for input[ i ]
             status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ][ k ], TRUE );
@@ -1050,7 +1064,7 @@ int rxInit( MODULE_RESRC *MOD )
         P716xTimestampStart( &MOD->p716xRegs, ( unsigned int )seconds );
         
         // Enable the DMA interrupt
-        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, &adcDmaIntHandler );
+        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, adcDmaIntHandler );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
@@ -1453,7 +1467,7 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
     MOD->txTic = intResult->intCounter;
 
     // Post semaphore for dataCollector()
-//    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
+    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
 }
 
 
@@ -1578,7 +1592,7 @@ void stopModule( MODULE_RESRC *MOD )
         MOD->state ^= ModuleStateActive;
         
         // Post semaphore for dataCollector()
-//        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
+        PTKIFC_SemaphorePost( MOD->ifcArgs, 0 );
 //        for ( k = 0; k < NUM_RX; k++ )
 //        {
 //            PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
