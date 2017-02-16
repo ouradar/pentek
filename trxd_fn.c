@@ -55,6 +55,7 @@ void *dataCollector( void *input )
     uint64_t tic = 0;
     int rx_err_count = 0;
     int tx_err_count = 0;
+    int dmaIndex = 0;
     while ( MOD->state & ModuleStateActive )
     {
 //        for ( k = 0; k < NUM_RX; k++ )
@@ -114,7 +115,12 @@ void *dataCollector( void *input )
         gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
 
         // Get the N-th previous pulse
-        j = RKPreviousModuloS(MOD->rxTic[ 0 ] % NUM_RX_DMA_BUFS, NUM_RX_DMA_BUFS);
+        //j = RKPreviousModuloS( MOD->rxTic[ 0 ] % NUM_RX_DMA_BUFS, NUM_RX_DMA_BUFS );
+        for ( i = 0; i < NUM_RX; i++ )
+        {
+            PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ dmaIndex ] );
+            PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ dmaIndex ] );
+        }
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = gateCount;
@@ -124,8 +130,8 @@ void *dataCollector( void *input )
 
         xh = RKGetInt16CDataFromPulse( pulse, 0 );
         xv = RKGetInt16CDataFromPulse( pulse, 1 );
-        rxh = MOD->rxDmaBuf[ 0 ][ j ].usrBuf;
-        rxv = MOD->rxDmaBuf[ 2 ][ j ].usrBuf;
+        rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
+        rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
         if (stride > 1) {
             for ( k = 0; k < gateCount; k++ ) {
                 *xh++ = *rxh;
@@ -145,6 +151,8 @@ void *dataCollector( void *input )
         } else {
             tic += MOD->prt_2 * 1000000;
         }
+
+        dmaIndex = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
     }
 
     RKLog( "%s dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
@@ -1004,7 +1012,7 @@ int rxInit( MODULE_RESRC *MOD )
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
@@ -1015,7 +1023,7 @@ int rxInit( MODULE_RESRC *MOD )
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
