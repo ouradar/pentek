@@ -120,6 +120,8 @@ void *dataCollector( void *input )
 
         // Get the N-th previous pulse
         //j = RKPreviousModuloS( MOD->rxTic[ 0 ] % NUM_RX_DMA_BUFS, NUM_RX_DMA_BUFS );
+        printf( "dmaIndex = %d\n", dmaIndex );
+
         for ( i = 0; i < NUM_RX; i++ )
         {
             PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ dmaIndex ] );
@@ -638,7 +640,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
             {
                 RKLog( ">%s - buf[%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf[ i ][ k ] );
             }
-            memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x88, MOD->rxBufSize );
+            memset( MOD->rxDmaBuf[ i ][ k ].usrBuf, 0x18, MOD->rxBufSize );
             
             // Metadata for input[ i ]
             status = PTK716X_DMAAllocMem( MOD->rxDmaHandle[ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf[ i ][ k ], TRUE );
@@ -1006,7 +1008,7 @@ int rxInit( MODULE_RESRC *MOD )
             rxDmaDesc.linkCtrlWord
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_512
+            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
             | P716x_ADC_DMA_CWORD_START_MODE_AUTO
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof( RKInt16C );
@@ -1064,7 +1066,7 @@ int rxInit( MODULE_RESRC *MOD )
         P716xTimestampStart( &MOD->p716xRegs, ( unsigned int )seconds );
         
         // Enable the DMA interrupt
-        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, adcDmaIntHandler );
+        status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, &adcDmaIntHandler );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
@@ -1404,7 +1406,7 @@ int txInit( MODULE_RESRC *MOD )
     P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, PP716x_DAC_INTR_TRIG_CMPLT | 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
     RKLog( "%s Trigger Complete Interrupt is enabled", MOD->name );
 
-    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, dacFiFoEmptyHandler );
+    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, &dacFiFoEmptyHandler );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
@@ -1421,7 +1423,7 @@ int txInit( MODULE_RESRC *MOD )
 #endif
 
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
-    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
+    status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, &dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
@@ -1568,7 +1570,6 @@ void startModule( MODULE_RESRC *MOD )
 void stopModule( MODULE_RESRC *MOD )
 {
     int k;
-    struct timespec ts = {1, 0};
 
     stopPulsing( MOD );
 
@@ -1579,13 +1580,6 @@ void stopModule( MODULE_RESRC *MOD )
     fclose( fid );
 
     #endif
-
-    // One second ahead to time out
-    if ( clock_gettime( CLOCK_REALTIME, &ts ) == -1 )
-    {
-        RKLog( "ERROR. Failed in clock_gettime().\n" );
-    }
-    ts.tv_sec += 5;
 
     if ( MOD->state & ModuleStateActive )
     {
