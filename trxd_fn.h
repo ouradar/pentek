@@ -109,6 +109,7 @@ typedef struct MODULE_RESRC
     float                  prt_2;
     unsigned int           txGateCount;
     unsigned int           rxGateCount;
+    unsigned int           maxRxGateCount;
     bool                   useInternalClock;
     bool                   showSemaphoreTic;
     int                    exitCode;

@@ -14,17 +14,7 @@
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MODULE_RESRC *MOD = NULL;
 
-    // ---------------------------------------------- alloc + init -----------------------------------------------
-    if (moduleAlloc(&MOD)) {
-        RKLog("Error. Unbable to allocate transceiver.\n");
-        exit(EXIT_FAILURE);
-    }
-
-    // Override other parameters here
-    //MOD->verb = 3;
-    MOD->radar = radar;
-
-    double prt = 0.0002;
+    double prt = 0.001;
     float fs = 50.0e6;
     
     int capacity = RKGetPulseCapacity(radar);
@@ -75,45 +65,35 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         }
     }
 
-    // Change other values of MOD from default
-    //MOD->verb = 3;
-
-    // Initialize the hardware module
-    if (moduleInit(MOD)) {
+    // Allocate and initialize the transceiver board
+    if (moduleAlloc(&MOD)) {
+        RKLog("Error. Unbable to allocate transceiver.\n");
         exit(EXIT_FAILURE);
     }
 
-    // Wait for clocks to lock
-    DWORD status;
-    if ( !MOD->useInternalClock )
-    {
-        RKLog( "%s Waiting for REF clock to lock ...", MOD->name );
-        int s = 0;
-        do
-        {
-            P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
-            usleep( 10000 );
-            if (++s % 100 == 0) {
-                RKLog( ">%s sleep %.2f  %x", MOD->name, s * 1.0f, status );
-            }
-        } while ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 ||
-                 ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 );
-        RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
-    }
+    // Change other values of MOD from default
+    //MOD->verb = 3;
+    MOD->radar = radar;
 
-    // -------------------------------------------------- body ---------------------------------------------------
-
-
-    setPRT(MOD, prt);
-
-    MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
+    // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1120;
     for (int j = 0; j < 8; j++) {
         MOD->trig->port[j].delay = 1026;
     }
 
-    trigModuleUpdate(MOD->trig);
+    // Initialize the board module
+    if (moduleInit(MOD)) {
+        exit(EXIT_FAILURE);
+    }
+
+    //loadWaveform( MOD );
+    makeHops( MOD );
+
+    // Custom PRT
+    setPRT(MOD, prt);
+
+    txInit(MOD);
 
     rxInit(MOD);
 

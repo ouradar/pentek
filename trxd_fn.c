@@ -145,7 +145,7 @@ void *dataCollector( void *input )
             pulse->header.gateCount = gateCount;
             pulse->header.i = metaData->triggerNumber - 1;
             pulse->header.t = tic;
-            pulse->header.n = MOD->rxLost[ 2 ];
+            pulse->header.n = metaData->validSampleCount;
             pulse->header.gateSizeMeters = gateSize;
 
             xh = RKGetInt16CDataFromPulse( pulse, 0 );
@@ -302,7 +302,7 @@ int exitHandler( MODULE_RESRC *MOD )
     {
         RKLog( "%s Error disabling interrupt of DAC.", MOD->name );
     }
-    if ( MOD->verb > 1 )
+    else if ( MOD->verb > 1 )
     {
         RKLog( "%s DAC interrupt aborted.", MOD->name );
     }
@@ -337,7 +337,7 @@ int exitHandler( MODULE_RESRC *MOD )
         {
             RKLog( "%s Error disabling interrupt of ADC[%d].", MOD->name, i );
         }
-        if ( MOD->verb > 1 )
+        else if ( MOD->verb > 1 )
         {
             RKLog( ">%s ADC[%d] interrupt aborted.", MOD->name, i );
         }
@@ -538,7 +538,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof( RKInt16C );
-    MOD->rxGateCount = TRXD_MAX_RX_SAMPLES;
+    MOD->maxRxGateCount = TRXD_MAX_RX_SAMPLES;
     MOD->fid = NULL;
 
     // Derived expected returns for sanity checks
@@ -579,12 +579,13 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         RKLog( ">%s numDAC = %d   numDDC = %d (DecMin = %d)",
               MOD->name, MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     }
-    
-//    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
-//    for ( i = 0; i < NUM_RX; i++ )
-//    {
-//        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
-//    }
+
+    // Abort all TX and RX DMAs
+    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
+    }
 
     if ( MOD->verb )
     {
@@ -618,7 +619,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         }
         if ( MOD->verb > 1 )
         {
-            RKLog( " - buf[%d] @ %p", k, &MOD->txDmaBuf[ k ] );
+            RKLog( ">%s - buf[%d] @ %p", MOD->name, k, &MOD->txDmaBuf[ k ] );
         }
     }
     // Set the tx counter to 0
@@ -634,7 +635,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
-            RKLog( "ERROR. Unable to open ADC DMA[%d].", i );
+            RKLog( "%s ERROR. Unable to open ADC DMA[%d].", MOD->name, i );
             return exitHandler( MOD );
         }
         if ( MOD->verb )
@@ -815,22 +816,7 @@ int moduleInit( MODULE_RESRC *MOD )
     trigModuleInit( MOD->trig );
 
     MOD->state |= ModuleStateTriggerInitialized;
-    
-    // ---------------------------------------------------- ADC / DDC setup ------------------------------------------------------
-    
-    rxInit( MOD );
-
-    MOD->state |= ModuleStateReceiverInitialized;
-
-    // -------------------------------------------------- DAC / DUC parameters ---------------------------------------------------
-
-    //loadWaveform( MOD );
-    makeHops( MOD );
-
-    txInit( MOD );
-
-    MOD->state |= ModuleStateTransmitterInitialized;
-
+        
     return 0;
 }
 
@@ -839,6 +825,15 @@ int rxInit( MODULE_RESRC *MOD )
     int i, k;
     DWORD status;
 
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
+    }
+
+    // Mark the state to be un-initialized
+    MOD->state &= ~ModuleStateReceiverInitialized;
+
+    // Derive the down-convert frequency
     k = 0;
     double downConvertFrequency = TRXD_IF_FREQ;
     while ( downConvertFrequency >= 0.5 * TRXD_BRD_CLK_FREQ ) {
@@ -856,11 +851,6 @@ int rxInit( MODULE_RESRC *MOD )
           ( k == 1 ? "1-st Nyquist Zone" :
            ( k == 2 ? "2-nd Nyquist Zone" :
             ( k == 3 ? "3-rd Nyquist Zone" : "> 3-rd Nyquist Zone" ) ) ) );
-    
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        P716xAdcDmaAbort( &MOD->p716xRegs, P716x_ADC1 + i );
-    }
 
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
@@ -1112,6 +1102,8 @@ int rxInit( MODULE_RESRC *MOD )
         P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
+    MOD->state |= ModuleStateReceiverInitialized;
+
     return 0;
 }
 
@@ -1123,11 +1115,16 @@ int txInit( MODULE_RESRC *MOD )
     struct timeval       t0, t1;
 
     // There is one DAC on this board
-    const int dacChan = 0;
+    const int dacChan = P716x_DAC1;
+
+    // Abort any existing DMA
+    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
+
+    // Mark the state to be un-initialized
+    MOD->state &= ~ModuleStateTransmitterInitialized;
 
     // DAC data control register
     MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
-//    MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_TEST_COSSIN;
     MOD->p716xDacParams.syncOutEnable   = P716x_DAC_DATA_CTRL_SYNC_OUT_ENABLE;
     MOD->p716xDacParams.rateDivide      = 1;
     MOD->p716xDacParams.triggerMode     = P716x_DAC_GATE_TRIG_CTRL_TRIG_MODE_TRIG;
@@ -1460,7 +1457,9 @@ int txInit( MODULE_RESRC *MOD )
     P716xSetLedCtrlUserLedSource( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
 
     // Start all the DMAs
-    P716xDacDmaStart( &MOD->p716xRegs, P716x_DAC1 );
+    P716xDacDmaStart( &MOD->p716xRegs, dacChan );
+
+    MOD->state |= ModuleStateTransmitterInitialized;
 
     return 0;
 }
@@ -1541,7 +1540,8 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
               MOD->name,
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1));
     }
-    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.clockAFreq / MOD->ddcDecimation - MOD->txGateCount;
+    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.clockAFreq / MOD->ddcDecimation - 2 * MOD->txGateCount;
+    MOD->rxGateCount = MIN(MOD->rxGateCount, MOD->maxRxGateCount);
     RKLog("%s Maximum sample count = " UNDERLINE("%s") "\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxGateCount));
     trigModuleUpdate( MOD->trig );
 }
