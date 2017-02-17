@@ -84,11 +84,13 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Initialize the board module
     if (moduleInit(MOD)) {
+        RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
         exit(EXIT_FAILURE);
     }
 
     //loadWaveform( MOD );
-    makeHops( MOD, 5.0e6, 4 );
+    //makeHops( MOD, 5.0e6, 4 );
+    makeHops( MOD, 0.0, 1 );
 
     // Custom PRT
     setPRT(MOD, prt);
@@ -145,10 +147,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             case 't':
                 k = sscanf(input + 2, "%d %d", &key, &value);
                 if (k == 2) {
-                    sprintf(response, "ACK. Trig[%d] delay -> %d",key, value);
+                    sprintf(response, "ACK. Trig[%d] delay -> %d", key, value);
                     RKLog("%s %s", MOD->name, response);
                     MOD->trig->port[key].delay = value;
                     trigModuleUpdate(MOD->trig);
+                }
+                break;
+
+            case 'o':
+                k = sscanf(input + 2, "%d %d", &key, &value);
+                if (k == 2 && key < 3) {
+                    sprintf(response, "ACK. Offset[%d] -> %d", key, value);
+                    MOD->p716xDdcParams[ key ].iDataPreOffset = value;
+                    MOD->p716xDdcParams[ key ].qDataPreOffset = value;
+                    P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
                 }
                 break;
 

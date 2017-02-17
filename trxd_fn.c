@@ -49,12 +49,13 @@ void *dataCollector( void *input )
         PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
         BaseboardDelayuS( 100 );
     }
-    
+
+    // Set ready flag so that startModule() knows it
     pthread_mutex_lock( &MOD->mutex );
     MOD->state |= ModuleStateDataCollectorReady;
     pthread_mutex_unlock( &MOD->mutex );
     
-    RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ] );
+    RKLog( "%s DataCollector Started.   tx = %d   rx = %d %d %d   state = 0x%x", MOD->name , MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ], MOD->rxTic[ 2 ], MOD->state );
 
     const int stride = 1;
     int gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
@@ -63,7 +64,13 @@ void *dataCollector( void *input )
     RKLog( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
           MOD->name, gateSize, RKIntegerToCommaStyleString(gateCount), MOD->state );
 
-    int wait = 0;
+    // Wait for the very 1-st trigger, then we are one pulse behind to ensure all transfers are complete
+    status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4, 0 );
+    if ( status != 0 )
+    {
+        RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
+    }
+
     while ( MOD->state & ModuleStateActive )
     {
 //        for ( k = 0; k < NUM_RX; k++ )
@@ -118,7 +125,7 @@ void *dataCollector( void *input )
 
         if ( ! radar->active )
         {
-            return NULL;
+            break;
         }
 
         gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
@@ -129,47 +136,36 @@ void *dataCollector( void *input )
             PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ dmaIndex ] );
         }
 
-        metaData = (P716x_META_DATA *)MOD->mdDmaBuf[ 2 ][ dmaIndex ].usrBuf;
+        metaData = ( P716x_META_DATA * )MOD->mdDmaBuf[ 0 ][ dmaIndex ].usrBuf;
 
-//        printf("%02x %u %u %u %u %u %08x\n",
-//               wait++,
-//               metaData->timeStampSampleClockOffsetCount,
-//               metaData->timeStampPpsCount,
-//               metaData->gateNumber,
-//               metaData->triggerNumber,
-//               metaData->validSampleCount,
-//               metaData->info);
+        pulse = RKGetVacantPulse( radar );
+        pulse->header.gateCount = gateCount;
+        pulse->header.i = metaData->triggerNumber - 1;
+        pulse->header.t = tic;
+        pulse->header.n = metaData->validSampleCount;
+        pulse->header.gateSizeMeters = gateSize;
 
-        if (metaData->triggerNumber > 0) {
-            pulse = RKGetVacantPulse( radar );
-            pulse->header.gateCount = gateCount;
-            pulse->header.i = metaData->triggerNumber - 1;
-            pulse->header.t = tic;
-            pulse->header.n = metaData->validSampleCount;
-            pulse->header.gateSizeMeters = gateSize;
-
-            xh = RKGetInt16CDataFromPulse( pulse, 0 );
-            xv = RKGetInt16CDataFromPulse( pulse, 1 );
-            rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
-            rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
-            if (stride > 1)
+        xh = RKGetInt16CDataFromPulse( pulse, 0 );
+        xv = RKGetInt16CDataFromPulse( pulse, 1 );
+        rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
+        rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
+        if (stride > 1)
+        {
+            for ( k = 0; k < gateCount; k++ )
             {
-                for ( k = 0; k < gateCount; k++ )
-                {
-                    *xh++ = *rxh;
-                    *xv++ = *rxv;
-                    rxh += stride;
-                    rxv += stride;
-                }
+                *xh++ = *rxh;
+                *xv++ = *rxv;
+                rxh += stride;
+                rxv += stride;
             }
-            else
-            {
-                memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
-                memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
-            }
-            
-            RKSetPulseHasData(radar, pulse);
         }
+        else
+        {
+            memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
+            memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
+        }
+        
+        RKSetPulseHasData(radar, pulse);
 
         if ( even ) {
             even = false;
@@ -214,6 +210,7 @@ void *boardBusMonitor( void *input )
 
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
 
+    // Set ready flag so that startModule() knows it
     pthread_mutex_lock( &MOD->mutex );
     MOD->state |= ModuleStateBusMonitorReady;
     pthread_mutex_unlock( &MOD->mutex );
@@ -684,6 +681,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 //    }
 
     MOD->trig = trigModuleAlloc( MOD->BAR2Base );
+    MOD->state |= ModuleStateTriggerInitialized;
 
     // Assign the output pointer for return
     *modRes = MOD;
@@ -789,7 +787,7 @@ int moduleInit( MODULE_RESRC *MOD )
     P716xInitGlobalRegs( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     
     // Wait for clocks to lock
-    if ( !MOD->useInternalClock )
+    if ( ! MOD->useInternalClock )
     {
         RKLog( "%s Waiting for REF clock to lock ...", MOD->name );
         int s = 0;
@@ -808,8 +806,6 @@ int moduleInit( MODULE_RESRC *MOD )
 
     MOD->state |= ModuleStateRefClockLocked;
 
-    MOD->state |= ModuleStateTriggerInitialized;
-        
     return 0;
 }
 
@@ -917,6 +913,9 @@ int rxInit( MODULE_RESRC *MOD )
             RKLog( ">%s Decimation[%d] reset to %d", MOD->name, i, actualDecimation );
         }
     }
+
+//    MOD->p716xDdcParams[ 2 ].iDataPreOffset = 100;
+//    MOD->p716xDdcParams[ 2 ].qDataPreOffset = 100;
     
     // Initialize address table of all the receive channels
     for ( i = 0; i < NUM_RX; i++ )
@@ -1078,7 +1077,7 @@ int rxInit( MODULE_RESRC *MOD )
             RKLog( "%s Error. Unable to enable RX interrupt for ADC[%d.", MOD->name, i );
             return exitHandler( MOD );
         }
-        if ( MOD->verb > 1 )
+        else if ( MOD->verb > 1 )
         {
             RKLog( ">%s ADC[%d] interrupt enabled.", MOD->name, i );
         }
@@ -1108,7 +1107,7 @@ int txInit( MODULE_RESRC *MOD )
     struct timeval       t0, t1;
 
     // There is one DAC on this board
-    const int dacChan = P716x_DAC1;
+    const unsigned int dacChan = P716x_DAC1;
 
     // Abort any existing DMA
     P716xDacDmaAbort( &MOD->p716xRegs, dacChan );
@@ -1171,8 +1170,8 @@ int txInit( MODULE_RESRC *MOD )
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                    // Enable the PLL
-    MOD->dac5688Params.dacACoarseGain  = 0x07 << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
-    MOD->dac5688Params.dacBCoarseGain  = 0x07      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
+    MOD->dac5688Params.dacACoarseGain  = 0x0F << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
+    MOD->dac5688Params.dacBCoarseGain  = 0x0F      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                 // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
@@ -1488,7 +1487,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
 
     // Post semaphore for dataCollector()
     //PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
-    if ( adcChan == 2 ) {
+    if ( adcChan == 0 ) {
         PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
     }
 }
@@ -1556,9 +1555,8 @@ void startModule( MODULE_RESRC *MOD )
         RKLog( "ERROR. Failed setting up dataCollector().\n" );
     }
 
-    //RKLog( "Wait until dataCollector() is ready to fire ...\n" );
-    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 ||
-            ( MOD->state & ModuleStateBusMonitorReady ) == 0 ) {
+    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBusMonitorReady ) == 0 )
+    {
         usleep( 10000 );
     }
 
@@ -1656,19 +1654,6 @@ int loadWaveform( MODULE_RESRC *MOD ) {
         memcpy( MOD->txDmaBuf[ ii + 2 ].usrBuf, wave_lo, MOD->txBufSize );
     }
 
-    // Now we scale the samples
-    /*
-     x = wave_hi;
-     y = wave_lo;
-     for (ii = 0; ii < pwn; ii++) {
-     x->i >>= 1;
-     x->q >>= 1;
-     y->i >>= 1;
-     y->q >>= 1;
-     x++;
-     y++;
-     }
-     */
     // 1's & 3's
     for ( ii = 1; ii < NUM_TX_DMA_BUFS; ii += 4 ) {
         memcpy( MOD->txDmaBuf[ ii     ].usrBuf, wave_hi, MOD->txBufSize );
