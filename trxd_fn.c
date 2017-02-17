@@ -541,9 +541,6 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
     MOD->maxRxGateCount = TRXD_MAX_RX_SAMPLES;
     MOD->fid = NULL;
 
-    // Derived expected returns for sanity checks
-    MOD->expectedTxCaptureCount = MOD->txBufSize * NUM_TX_DMA_BUFS / sizeof( RKInt16C );
-    
     // Display some information
     if ( MOD->verb > 1 )
     {
@@ -811,10 +808,6 @@ int moduleInit( MODULE_RESRC *MOD )
 
     MOD->state |= ModuleStateRefClockLocked;
 
-    // -------------------------------------------------- Trigger module setup ---------------------------------------------------
-
-    trigModuleInit( MOD->trig );
-
     MOD->state |= ModuleStateTriggerInitialized;
         
     return 0;
@@ -983,7 +976,7 @@ int rxInit( MODULE_RESRC *MOD )
 
     if ( MOD->verb )
     {
-        RKLog( "%s ADC length = %s\n", MOD->name, RKIntegerToCommaStyleString( MOD->rxGateCount ) );
+        RKLog( "%s ADC length = " UNDERLINE( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString( MOD->rxGateCount ) );
     }
 
     // Setting up the channel triggering
@@ -1118,7 +1111,7 @@ int txInit( MODULE_RESRC *MOD )
     const int dacChan = P716x_DAC1;
 
     // Abort any existing DMA
-    P716xDacDmaAbort( &MOD->p716xRegs, P716x_DAC1 );
+    P716xDacDmaAbort( &MOD->p716xRegs, dacChan );
 
     // Mark the state to be un-initialized
     MOD->state &= ~ModuleStateTransmitterInitialized;
@@ -1132,7 +1125,7 @@ int txInit( MODULE_RESRC *MOD )
     MOD->p716xDacParams.llistStartIndex = 0;
 
     // Apply the DAC parameters
-    status = P716xInitDacRegs( &MOD->p716xDacParams, &MOD->p716xRegs, P716x_DAC1 );
+    status = P716xInitDacRegs( &MOD->p716xDacParams, &MOD->p716xRegs, dacChan );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC;
@@ -1265,7 +1258,7 @@ int txInit( MODULE_RESRC *MOD )
     P716x_DAC_DMA_LLIST_DESCRIPTOR       txDmaDesc;
 
     // Set up DMA descriptor
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++)
+    for ( k = 0; k < MOD->txDmaCount; k++)
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
@@ -1275,13 +1268,7 @@ int txInit( MODULE_RESRC *MOD )
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;     // Wait for trigger
         txLListDef.reserved = 0;
 
-//        if ( k > 0 && ( txLListDef.ramLength != ( ( ( txLListDef.ramLength + 1 ) / 8 ) * 8 - 1 )
-//                       || txLListDef.ramOffset != ( ( ( txLListDef.ramOffset + 1 ) / 8 ) * 8 - 1 ) ) )
-//        {
-//            RKLog( "%s ERROR. txLListDef.length and txLListDef.ramLength must be in multiple of 8 minus 1.", MOD->name );
-//        }
-
-        if ( k == ( NUM_TX_DMA_BUFS - 1 ) )
+        if ( k == ( MOD->txDmaCount - 1 ) )
         {
             // The last link list continues to the first
             txLListDef.nextLinkDef = 0;
@@ -1293,12 +1280,12 @@ int txInit( MODULE_RESRC *MOD )
         }
 
         // Initialize the definition
-        P716xInitDacOCtrlLList(&txLListDef, &MOD->p716xRegs, P716x_DAC1 + dacChan, k );
+        P716xInitDacOCtrlLList(&txLListDef, &MOD->p716xRegs, dacChan, k );
     }
 
     // Set up DMA descriptor
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++) {
-        if ( k < ( NUM_TX_DMA_BUFS - 1 ) )
+    for ( k = 0; k < MOD->txDmaCount; k++) {
+        if ( k < ( MOD->txDmaCount - 1 ) )
         {
             // Everyone else besides the last descriptor
             txDmaDesc.linkCtrlWord
@@ -1329,7 +1316,7 @@ int txInit( MODULE_RESRC *MOD )
             RKLog( ">%s - txDmaDesc.linkCtrlWord = 0x%08x", MOD->name, txDmaDesc.linkCtrlWord );
         }
         // Apply the descriptor parameters
-        P716xInitDacDmaLListDescriptor( &txDmaDesc, &MOD->p716xRegs, P716x_DAC1 + dacChan, k );
+        P716xInitDacDmaLListDescriptor( &txDmaDesc, &MOD->p716xRegs, dacChan, k );
     }
 
     // Enable RAM Path
@@ -1352,7 +1339,7 @@ int txInit( MODULE_RESRC *MOD )
     }
 
     // Flush the CPU caches, DAC input FIFOs
-    P716xDacFifoFlush( &MOD->p716xRegs, P716x_DAC1 + dacChan );
+    P716xDacFifoFlush( &MOD->p716xRegs, dacChan );
 
     //  Clear all DAC interrupt flags
     P716xClearDacInterruptFlag( MOD->p716xRegs.dacRegs[ dacChan ].interruptFlag, P716x_DAC_INTR_ALL );
@@ -1398,6 +1385,9 @@ int txInit( MODULE_RESRC *MOD )
         RKLog( ">%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta(t0, t1) * 1000.0 );
     }
 
+    // Derived expected returns for sanity checks
+    MOD->expectedTxCaptureCount = MOD->txBufSize * MOD->txDmaCount / sizeof( RKInt16C );
+
     status = P716xGetDacCaptCount( MOD->p716xRegs.dacRegs[ dacChan ].ramCaptureCount );
 
     if ( status != MOD->expectedTxCaptureCount )
@@ -1440,7 +1430,7 @@ int txInit( MODULE_RESRC *MOD )
         return exitHandler( MOD );
     }
 
-    P716xDacFifoFlush( &MOD->p716xRegs, P716x_DAC1 + dacChan );
+    P716xDacFifoFlush( &MOD->p716xRegs, dacChan );
 
     // Reset & Release Capture Memory
     P716xSetDacRamCtrlRamResetState( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
@@ -1474,13 +1464,11 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
-    
-    const int i = ( int )dacChan - P716x_DAC1;
 
     MOD->txTic = intResult->intCounter;
 
     // Post semaphore for dataCollector()
-    PTKIFC_SemaphorePost( MOD->ifcArgs, i );
+    PTKIFC_SemaphorePost( MOD->ifcArgs, dacChan );
 }
 
 
@@ -1495,14 +1483,12 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
     
-    const int k = ( int )adcChan - P716x_ADC1;
-
-    MOD->rxTic[ k ] = intResult->intCounter;
-    MOD->rxLost[ k ] = intResult->intLost;
+    MOD->rxTic[ adcChan ] = intResult->intCounter;
+    MOD->rxLost[ adcChan ] = intResult->intLost;
 
     // Post semaphore for dataCollector()
     //PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
-    if ( k == 2 ) {
+    if ( adcChan == 2 ) {
         PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
     }
 }
@@ -1620,6 +1606,7 @@ int checkGateCount( MODULE_RESRC *MOD )
     return 0;
 }
 
+// This function should follow by txInit()
 int loadWaveform( MODULE_RESRC *MOD ) {
     // Convert samples to the required format
 
@@ -1694,8 +1681,17 @@ int loadWaveform( MODULE_RESRC *MOD ) {
     return 0;
 }
 
-int makeHops( MODULE_RESRC *MOD ) {
+// This function should follow by setPRT(), txInit() and rxInit()
+int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count ) {
     int j, k;
+
+    // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
+    if ( count * 2 > NUM_TX_DMA_BUFS )
+    {
+        RKLog( "%s Error. Cannot fit %d hops in TX buffer.\n", MOD->name );
+        MOD->exitCode = TRXD_EXIT_CODE_TOO_MANY_HOPS;
+        return exitHandler( MOD );
+    }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
     const int txBufLength = MOD->txBufSize / sizeof( RKInt16C );
@@ -1713,26 +1709,17 @@ int makeHops( MODULE_RESRC *MOD ) {
     }
 
 
-    // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
-    const int nHops = 4;
-    const float bw = 5.0e6f;
-    float freq;
-    float omega;
-    float omegaStride = bw / ( float )nHops;
+    double freq;
+    double omega;
+    double omegaStride = bandwidth / ( double )count;
 
     RKInt16C *wave = ( RKInt16C * )malloc( MOD->txBufSize );
     memset( wave, 0, MOD->txBufSize );
 
-    if ( nHops * 2 > NUM_TX_DMA_BUFS ) {
-        RKLog( "%s Error. Cannot fit %d hops in TX buffer.\n", MOD->name );
-        return 0;
-    }
-
     // Make the hops
     RKLog( "%s Frequency Hops:\n", MOD->name );
-    for ( j = 0; j < nHops; j++ ) {
-        freq = -0.5f * bw  + (j + 1) * omegaStride;
-        //freq = 0.0f;
+    for ( j = 0; j < count; j++ ) {
+        freq = -0.5 * bandwidth  + (j + 1) * omegaStride;
         omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.clockBFreq;
         RKLog( ">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq );
         RKInt16C *x = wave;
@@ -1746,12 +1733,7 @@ int makeHops( MODULE_RESRC *MOD ) {
         memcpy( MOD->txDmaBuf[ 2 * j + 1 ].usrBuf, wave, MOD->txBufSize );
     }
 
-    // Duplicate for the remaining buffers
-    for ( j = 2 * nHops; j < NUM_TX_DMA_BUFS; j += 2 * nHops ) {
-        for ( k = 0; k < 2 * nHops; k++ ) {
-            memcpy( MOD->txDmaBuf[ j + k ].usrBuf, MOD->txDmaBuf[ k ].usrBuf, pwn * sizeof( RKInt16C ) );
-        }
-    }
+    MOD->txDmaCount = 2 * count;
 
     free( wave );
 

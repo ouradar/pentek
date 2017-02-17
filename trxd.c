@@ -14,9 +14,15 @@
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MODULE_RESRC *MOD = NULL;
 
+    // Allocate and initialize the transceiver board
+    if (moduleAlloc(&MOD)) {
+        RKLog("Error. Unbable to allocate transceiver.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    // Default parameters
     double prt = 0.001;
     float fs = 50.0e6;
-    
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
 
@@ -65,12 +71,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         }
     }
 
-    // Allocate and initialize the transceiver board
-    if (moduleAlloc(&MOD)) {
-        RKLog("Error. Unbable to allocate transceiver.\n");
-        exit(EXIT_FAILURE);
-    }
-
     // Change other values of MOD from default
     //MOD->verb = 3;
     MOD->radar = radar;
@@ -88,7 +88,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     //loadWaveform( MOD );
-    makeHops( MOD );
+    makeHops( MOD, 5.0e6, 4 );
 
     // Custom PRT
     setPRT(MOD, prt);
@@ -115,6 +115,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     uint32_t u32;
     uint32_t key;
     uint32_t value;
+    char str[64], s1[64], s2[64];
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -174,7 +175,27 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 break;
         }
         RKLog("%s %s", MOD->name, response);
+
+    } else if (input[0] == 'w') {
+
+        strncpy(str, input + (input[1] == ' ' ? 2 : 1), 63);
+        if (str[0] == 'h') {
+            // Hope type
+            strncpy(s1, str + 1, 2);
+            strncpy(s2, str + 3, 2);
+            key = atoi(s1);
+            value = atoi(s2);
+            RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n",
+                  MOD->name, input, str, key, value);
+            stopPulsing(MOD);
+            makeHops(MOD, 1.0e6 * (double)key, value);
+            txInit(MOD);
+            rxInit(MOD);
+            startPulsing(MOD);
+        }
+
     }
+
     return 0;
 }
 

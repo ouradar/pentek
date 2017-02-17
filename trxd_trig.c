@@ -10,10 +10,6 @@
 TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     TRIG_REG_ADDR trig;
     trig = (TRIG_REG_ADDR)(BAR2Base + TRIG_REG_ORIGIN);
-    return trig;
-}
-
-void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->control = TRIG_CONTROL_RESET;
     trig->control = 0;
     trig->config = 0;
@@ -34,6 +30,10 @@ void trigModuleInit(TRIG_REG_ADDR trig) {
     trig->control = TRIG_CONTROL_UPDATE;
     usleep(1000);
     trig->control = TRIG_CONTROL_STANDBY;
+    return trig;
+}
+
+void trigModuleInit(TRIG_REG_ADDR trig) {
 }
 
 void trigModuleStart(TRIG_REG_ADDR trig) {

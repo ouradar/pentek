@@ -85,6 +85,7 @@ typedef struct MODULE_RESRC
     unsigned int           txBufSize;
     unsigned long          txTic;
     unsigned int           expectedTxCaptureCount;
+    unsigned int           txDmaCount;
 
     // Board Parameters: Receive Parameters
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
@@ -149,6 +150,7 @@ enum TRXD_EXIT_CODE {
     TRXD_EXIT_CODE_DDC_FILTER_STAGE1,
     TRXD_EXIT_CODE_DDC_FILTER_STAGE2,
     TRXD_EXIT_CODE_DAC_SET_TOO_EARLY,
+    TRXD_EXIT_CODE_TOO_MANY_HOPS,
     TRXD_EXIT_CODE_UNKNOWN
 };
 
@@ -182,6 +184,6 @@ void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
 // Waveforms
 int loadWaveform( MODULE_RESRC *MOD );
-int makeHops( MODULE_RESRC *MOD );
+int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count );
 
 #endif // trxd_fn_h
