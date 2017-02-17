@@ -16,7 +16,7 @@
 
 #define NUM_RX                       3
 #define NUM_RX_DMA_BUFS            256             // Maximum of 256 (256 data + 256 metadata)
-#define NUM_TX_DMA_BUFS             16             // Maximum of 512
+#define NUM_TX_DMA_BUFS             32             // Maximum of 512
 
 #endif
 

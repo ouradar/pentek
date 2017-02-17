@@ -30,12 +30,15 @@ void *dataCollector( void *input )
     RKInt16C *rxh;
     RKInt16C *rxv;
 
+    bool even = true;
     uint64_t tic = 0;
 
     int dmaIndex = 0;
     int rx_err_count = 0;
     int tx_err_count = 0;
-    
+
+    P716x_META_DATA *metaData;
+
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -60,6 +63,7 @@ void *dataCollector( void *input )
     RKLog( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
           MOD->name, gateSize, RKIntegerToCommaStyleString(gateCount), MOD->state );
 
+    int wait = 0;
     while ( MOD->state & ModuleStateActive )
     {
 //        for ( k = 0; k < NUM_RX; k++ )
@@ -112,15 +116,12 @@ void *dataCollector( void *input )
             printf( "    dataCollector  tx = \033[95m%zu\033[0m   tx = \033[92m%zu \033[93m%zu \033[96m%zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
         }
 
-        if ( !radar->active ) {
-            return;
+        if ( ! radar->active )
+        {
+            return NULL;
         }
 
         gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
-
-        // Get the N-th previous pulse
-        //j = RKPreviousModuloS( MOD->rxTic[ 0 ] % NUM_RX_DMA_BUFS, NUM_RX_DMA_BUFS );
-        printf( "dmaIndex = %d\n", dmaIndex );
 
         for ( i = 0; i < NUM_RX; i++ )
         {
@@ -128,37 +129,53 @@ void *dataCollector( void *input )
             PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ dmaIndex ] );
         }
 
-        pulse = RKGetVacantPulse( radar );
-        pulse->header.gateCount = gateCount;
-        pulse->header.i = MOD->rxTic[ 0 ];
-        pulse->header.t = tic;
-        pulse->header.gateSizeMeters = gateSize;
+        metaData = (P716x_META_DATA *)MOD->mdDmaBuf[ 2 ][ dmaIndex ].usrBuf;
 
-        xh = RKGetInt16CDataFromPulse( pulse, 0 );
-        xv = RKGetInt16CDataFromPulse( pulse, 1 );
-        rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
-        rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
-        if (stride > 1)
-        {
-            for ( k = 0; k < gateCount; k++ )
+//        printf("%02x %u %u %u %u %u %08x\n",
+//               wait++,
+//               metaData->timeStampSampleClockOffsetCount,
+//               metaData->timeStampPpsCount,
+//               metaData->gateNumber,
+//               metaData->triggerNumber,
+//               metaData->validSampleCount,
+//               metaData->info);
+
+        if (metaData->triggerNumber > 0) {
+            pulse = RKGetVacantPulse( radar );
+            pulse->header.gateCount = gateCount;
+            pulse->header.i = metaData->triggerNumber - 1;
+            pulse->header.t = tic;
+            pulse->header.n = MOD->rxLost[ 2 ];
+            pulse->header.gateSizeMeters = gateSize;
+
+            xh = RKGetInt16CDataFromPulse( pulse, 0 );
+            xv = RKGetInt16CDataFromPulse( pulse, 1 );
+            rxh = MOD->rxDmaBuf[ 0 ][ dmaIndex ].usrBuf;
+            rxv = MOD->rxDmaBuf[ 2 ][ dmaIndex ].usrBuf;
+            if (stride > 1)
             {
-                *xh++ = *rxh;
-                *xv++ = *rxv;
-                rxh += stride;
-                rxv += stride;
+                for ( k = 0; k < gateCount; k++ )
+                {
+                    *xh++ = *rxh;
+                    *xv++ = *rxv;
+                    rxh += stride;
+                    rxv += stride;
+                }
             }
-        }
-        else
-        {
-            memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
-            memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
+            else
+            {
+                memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
+                memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
+            }
+            
+            RKSetPulseHasData(radar, pulse);
         }
 
-        RKSetPulseHasData(radar, pulse);
-
-        if ( pulse->header.i & 0x01 == 0 ) {
+        if ( even ) {
+            even = false;
             tic += MOD->prt_1 * 1000000;
         } else {
+            even = true;
             tic += MOD->prt_2 * 1000000;
         }
 
@@ -168,7 +185,7 @@ void *dataCollector( void *input )
     RKLog( "%s dataCollector() ending ...  rxTic / rxLost = %d / %d   %d / %d   %d / %d",
           MOD->name, MOD->rxTic[ 0 ], MOD->rxLost[ 0 ], MOD->rxTic[ 1 ], MOD->rxLost[ 1 ], MOD->rxTic[ 2 ], MOD->rxLost[ 2 ] );
 
-    return (void *)NULL;
+    return NULL;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -896,7 +913,7 @@ int rxInit( MODULE_RESRC *MOD )
         {
             RKLog( "%s INFO : No onboard RAM available for ADC channel %d.", MOD->name, i );
         }
-        else
+        else if ( MOD->verb > 1 )
         {
             RKLog( ">%s ADC[%d] RAM path activated.", MOD->name, i );
         }
@@ -973,7 +990,12 @@ int rxInit( MODULE_RESRC *MOD )
     // Receive link list & descriptors
     P716x_ADC_TRIG_CTRL_LLIST_DEFINITION  rxLListDef;
     P716x_ADC_DMA_LLIST_DESCRIPTOR        rxDmaDesc;
-    
+
+    if ( MOD->verb )
+    {
+        RKLog( "%s ADC length = %s\n", MOD->name, RKIntegerToCommaStyleString( MOD->rxGateCount ) );
+    }
+
     // Setting up the channel triggering
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -1083,12 +1105,6 @@ int rxInit( MODULE_RESRC *MOD )
         
         // Release Input DMA FIFO Reset
         P716xSetAdcDmaCtrlDmaInFifoResetState( MOD->p716xRegs.adcRegs[ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
-        
-        // Flush the CPU caches again
-        //PTK716X_DMASyncCpu( &MOD->rxDmaBuf[ i ][ 0 ] );
-        //PTK716X_DMASyncCpu( &MOD->mdDmaBuf[ i ][ 0 ] );
-        
-        //RKLog( "DMA[%d] will run.", i );
     }
 
     for ( i = 0; i < NUM_RX; i++ )
@@ -1216,7 +1232,12 @@ int txInit( MODULE_RESRC *MOD )
     RKLog( ">%s DAC5688 intialized.", MOD->name );
 
     // Flush the CPU caches
-    PTK716X_DMASyncCpu( &MOD->txDmaBuf[ dacChan ] );
+    for (k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
+        PTK716X_DMASyncIo( &MOD->txDmaBuf[ k ] );
+        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ k ] );
+    }
+
 
     // Wait until the PLL is locked if it is used
     if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
@@ -1314,9 +1335,12 @@ int txInit( MODULE_RESRC *MOD )
         P716xInitDacDmaLListDescriptor( &txDmaDesc, &MOD->p716xRegs, P716x_DAC1 + dacChan, k );
     }
 
-    // Enable Ram Path
+    // Enable RAM Path
     P716xSetDacRamCtrlRamPathEnable( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_PATH_ENABLE );
-    RKLog( ">%s DAC[%d] RAM path activated.", MOD->name, dacChan );
+    if ( MOD->verb > 1 )
+    {
+        RKLog( ">%s DAC[%d] RAM path activated.", MOD->name, dacChan );
+    }
 
     if ( ( status = P716xGetDacChanStatPwrMgmntAcquireType( MOD->p716xRegs.dacRegs[ dacChan ].chanStatPowerMgmnt ) ) == P716x_DAC_CHAN_STAT_PWR_MGMNT_ACQ_TYPE_DDR )
     {
@@ -1394,31 +1418,19 @@ int txInit( MODULE_RESRC *MOD )
         P716xSetDacRamCtrlDDRDataDirection( MOD->p716xRegs.dacRegs[ dacChan ].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
     }
 
-    // Flush the CPU caches again
-    for (k = 0; k < NUM_TX_DMA_BUFS; k++ )
-    {
-        PTK716X_DMASyncIo( &MOD->txDmaBuf[ k ] );
-        PTK716X_DMASyncCpu( &MOD->txDmaBuf[ k ] );
-    }
-
 #ifdef WANT_FIFO_EMPTY_INT
 
-    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, PP716x_DAC_INTR_TRIG_CMPLT | 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
+    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
     RKLog( "%s Trigger Complete Interrupt is enabled", MOD->name );
 
     status = PTK716X_intEnable( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, &dacFiFoEmptyHandler );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog( "%s DAC[%d] interrupt enabling error.", dacChan, MOD->name );
+        RKLog( "%s DAC[%d] interrupt enabling error", dacChan, MOD->name );
         return exitHandler( MOD );
     }
-    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_LINK_END | P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
-
-#else
-
-    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
-    RKLog( "%s Trigger Complete Interrupt is enabled", MOD->name );
+    P716xSetDacInterruptEnable( MOD->p716xRegs.dacRegs[ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
 
 #endif
 
@@ -1479,7 +1491,7 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     // Confirm this is a wanted interrupt
     if ( intResult->intFlag & P716x_ADC_INTR_LINK_END == 0 )
     {
-        printf( "Unwanted ADC int  0x%x.\n", intResult->intFlag );
+        fprintf( stderr, "Unwanted ADC int  0x%x.\n", intResult->intFlag );
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
@@ -1701,6 +1713,7 @@ int makeHops( MODULE_RESRC *MOD ) {
     }
 
 
+    // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
     const int nHops = 4;
     const float bw = 5.0e6f;
     float freq;

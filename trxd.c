@@ -115,6 +115,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     trigModuleUpdate(MOD->trig);
 
+    rxInit(MOD);
+
     startModule(MOD);
 
     return (RKTransceiver *)MOD;

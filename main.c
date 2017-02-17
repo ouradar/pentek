@@ -235,6 +235,8 @@ int main(int argc, const char **argv) {
     desc.latitude = 35.181251;
     desc.longitude = -97.436752;
     desc.radarHeight = 2.5f;
+    sprintf(desc.name, "RAXPOL");
+    sprintf(desc.filePrefix, "RAXPOL");
     myRadar = RKInitWithDesc(desc);
 
     if (myRadar == NULL) {
