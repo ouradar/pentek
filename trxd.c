@@ -21,7 +21,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     // Default parameters
-    double prt = 0.001;
+    double prt = 1.0 / 4000.0;
     float fs = 50.0e6;
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
@@ -72,8 +72,9 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     // Change other values of MOD from default
-    //MOD->verb = 3;
+    MOD->verb = 1;
     MOD->radar = radar;
+    MOD->ddcDecimation = 4;
 
     // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
@@ -89,8 +90,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     //loadWaveform( MOD );
-    //makeHops( MOD, 5.0e6, 4 );
-    makeHops( MOD, 0.0, 1 );
+    makeHops( MOD, 20.0e6, 9 );
+    //makeHops( MOD, 0.0, 1 );
 
     // Custom PRT
     setPRT(MOD, prt);

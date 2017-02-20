@@ -42,23 +42,24 @@ void showHelp() {
     printf("Radar\n\n");
 }
 
-UserParams processInput(int argc, char **argv) {
+UserParams processInput(int argc, const char **argv) {
     int k;
 
     // A structure unit that encapsulates command line user parameters
     UserParams user;
     memset(&user, 0, sizeof(UserParams));
     user.fs = 5000000;
-    user.coresForPulseCompression = 4;
-    user.coresForProductGenerator = 2;
+    user.coresForPulseCompression = 10;
+    user.coresForProductGenerator = 4;
 
     static struct option long_options[] = {
         {"alarm"                 , no_argument      , NULL, 'A'}, // ASCII 65 - 90 : A - Z
         {"no-color"              , no_argument      , NULL, 'C'},
         {"debug-demo"            , no_argument      , NULL, 'D'},
         {"fs"                    , required_argument, NULL, 'F'},
-        {"lean-system-test"      , no_argument      , NULL, 'L'},
-        {"medium-system-test"    , no_argument      , NULL, 'M'},
+        {"hp-system"             , no_argument      , NULL, 'H'},
+        {"lean-system"           , no_argument      , NULL, 'L'},
+        {"medium-system"         , no_argument      , NULL, 'M'},
         {"test-pulse-compression", optional_argument, NULL, 'P'},
         {"test-one-ray"          , no_argument      , NULL, 'R'},
         {"test-processor"        , no_argument      , NULL, 'Q'},
@@ -105,6 +106,12 @@ UserParams processInput(int argc, char **argv) {
             case 'b':
             case 'F':
                 user.fs = atof(optarg);
+                break;
+            case 'H':
+                user.fs = 50000000;
+                user.prf = 5000;
+                user.coresForPulseCompression = 10;
+                user.coresForProductGenerator = 4;
                 break;
             case 'L':
                 user.fs = 5000000;
@@ -201,7 +208,7 @@ UserParams processInput(int argc, char **argv) {
         }
     }
     if (user.gateCount == 0 && user.fs > 0) {
-        user.gateCount = (int)(2.0 * 60.0e3 * (float)user.fs / 3.0e8);
+        user.gateCount = 16000;
     }
 
     return user;
@@ -223,9 +230,9 @@ int main(int argc, const char **argv) {
     RKRadarDesc desc;
     memset(&desc, 0, sizeof(RKRadarDesc));
     desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = 1 << (int)ceilf(log2f(user.gateCount));
-    if (user.fs >= 20000000) {
-        desc.pulseToRayRatio = 4;
+    desc.pulseCapacity = (uint32_t)ceilf((float)user.gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
+    if (user.gateCount >= 4000) {
+        desc.pulseToRayRatio = ceilf((float)user.gateCount / 2000);
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;

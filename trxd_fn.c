@@ -693,7 +693,7 @@ int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb )
 
 int moduleAlloc( MODULE_RESRC **MOD )
 {
-    return moduleAllocVerbose( MOD, 1 );
+    return moduleAllocVerbose( MOD, 0 );
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -890,13 +890,13 @@ int rxInit( MODULE_RESRC *MOD )
         status = PTKHLL_VerifyRamPath( P716x_ADC1 + i, &MOD->p716xRegs, &MOD->p716xAdcParams[ i ] );
         if ( status == 0 )
         {
-            RKLog( "%s INFO : No onboard RAM available for ADC channel %d.", MOD->name, i );
+            RKLog( "%s INFO : No onboard RAM available for ADC channel %d.\n", MOD->name, i );
         }
         else if ( MOD->verb > 1 )
         {
-            RKLog( ">%s ADC[%d] RAM path activated.", MOD->name, i );
+            RKLog( ">%s ADC[%d] RAM path activated.\n", MOD->name, i );
         }
-        
+
         unsigned int actualDecimation = 0;
         
         // Somehow no returns from this function: Stage 2 FIR gets disabled after this funciton call if the decimation factor can be achieved with one stage
@@ -910,7 +910,13 @@ int rxInit( MODULE_RESRC *MOD )
         // If there was an error setting the decimation ratio
         if ( k )
         {
-            RKLog( ">%s Decimation[%d] reset to %d", MOD->name, i, actualDecimation );
+            RKLog( ">%s Info. ADC[%d] decimation[%d] reset to %d   fs = %s MHz",
+                  MOD->name, i, actualDecimation, RKIntegerToCommaStyleString( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
+        }
+        else if ( MOD->verb )
+        {
+            RKLog( ">%s ADC[%d] decimation x%s   fs = %s MHz\n",
+                  MOD->name, i, RKIntegerToCommaStyleString( MOD->ddcDecimation ), RKIntegerToCommaStyleString( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
         }
     }
 
@@ -1696,7 +1702,7 @@ int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count ) {
 
     double freq;
     double omega;
-    double omegaStride = bandwidth / ( double )count;
+    double omegaStride = bandwidth / ( double )( count - 1 );
 
     RKInt16C *wave = ( RKInt16C * )malloc( MOD->txBufSize );
     memset( wave, 0, MOD->txBufSize );
@@ -1704,7 +1710,7 @@ int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count ) {
     // Make the hops
     RKLog( "%s Frequency Hops:\n", MOD->name );
     for ( j = 0; j < count; j++ ) {
-        freq = -0.5 * bandwidth  + (j + 1) * omegaStride;
+        freq = -0.5 * bandwidth  + j * omegaStride;
         omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.clockBFreq;
         RKLog( ">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq );
         RKInt16C *x = wave;
