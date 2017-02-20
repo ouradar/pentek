@@ -106,8 +106,10 @@ typedef struct MODULE_RESRC
 
     // User Space
     int                    verb;
-    float                  prt_1;
-    float                  prt_2;
+    double                 fs_adc;
+    double                 fs_dac;
+    double                 prt_1;
+    double                 prt_2;
     unsigned int           txGateCount;
     unsigned int           rxGateCount;
     unsigned int           maxRxGateCount;
@@ -150,6 +152,7 @@ enum TRXD_EXIT_CODE {
     TRXD_EXIT_CODE_DDC_FILTER_STAGE1,
     TRXD_EXIT_CODE_DDC_FILTER_STAGE2,
     TRXD_EXIT_CODE_DAC_SET_TOO_EARLY,
+    TRXD_EXIT_CODE_TOO_MANY_WAVEFORMS,
     TRXD_EXIT_CODE_TOO_MANY_HOPS,
     TRXD_EXIT_CODE_UNKNOWN
 };
@@ -183,7 +186,7 @@ void stopModule( MODULE_RESRC *MOD );
 void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
 // Waveforms
-int loadWaveform( MODULE_RESRC *MOD );
+int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );
 int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count );
 
 #endif // trxd_fn_h

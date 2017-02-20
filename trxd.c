@@ -21,7 +21,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     // Default parameters
-    double prt = 1.0 / 4000.0;
+    //double prt = 1.0 / 4000.0;
+    double prt = 0.001;
     float fs = 50.0e6;
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
@@ -75,10 +76,12 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->verb = 1;
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
+    MOD->maxRxGateCount = 32768;
 
     // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1120;
+//    MOD->trig->port[TRIG_PORT_RX].delay = 1050;
     for (int j = 0; j < 8; j++) {
         MOD->trig->port[j].delay = 1026;
     }
@@ -89,9 +92,15 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    //loadWaveform( MOD );
-    makeHops( MOD, 20.0e6, 9 );
-    //makeHops( MOD, 0.0, 1 );
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth(22, 200);
+    RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ, 40.0e6);
+
+    loadWaveform(MOD, waveform);
+
+    free(waveform);
+
+    //makeHops( MOD, 40.0e6, 11 );
+
 
     // Custom PRT
     setPRT(MOD, prt);
@@ -137,7 +146,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             case 'r':
                 k = sscanf(input + 2, "%d", &u32);
                 if (k == 1) {
-                    sprintf(response, "ACK. RX delay -> %d", u32);
+                    sprintf(response, "ACK. RX delay -> %d" RKEOL, u32);
                     MOD->trig->port[TRIG_PORT_RX].delay = u32;
                     trigModuleUpdate(MOD->trig);
                 } else {
@@ -148,7 +157,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             case 't':
                 k = sscanf(input + 2, "%d %d", &key, &value);
                 if (k == 2) {
-                    sprintf(response, "ACK. Trig[%d] delay -> %d", key, value);
+                    sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
                     RKLog("%s %s", MOD->name, response);
                     MOD->trig->port[key].delay = value;
                     trigModuleUpdate(MOD->trig);
@@ -158,7 +167,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             case 'o':
                 k = sscanf(input + 2, "%d %d", &key, &value);
                 if (k == 2 && key < 3) {
-                    sprintf(response, "ACK. Offset[%d] -> %d", key, value);
+                    sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
                     MOD->p716xDdcParams[ key ].iDataPreOffset = value;
                     MOD->p716xDdcParams[ key ].qDataPreOffset = value;
                     P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
@@ -168,7 +177,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             case 'w':
                 k = sscanf(input + 2, "%d %d", &key, &value);
                 if (k == 2) {
-                    sprintf(response, "ACK. Trig[%d] delay -> %d",key, value);
+                    sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL,key, value);
                     RKLog("%s %s", MOD->name, response);
                     MOD->trig->port[key].width = value;
                     trigModuleUpdate(MOD->trig);
@@ -184,7 +193,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 break;
 
             default:
-                sprintf(response, "NAK. Unsupported command.");
+                sprintf(response, "NAK. Unsupported command." RKEOL);
                 break;
         }
         RKLog("%s %s", MOD->name, response);

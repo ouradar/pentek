@@ -915,10 +915,14 @@ int rxInit( MODULE_RESRC *MOD )
         }
         else if ( MOD->verb )
         {
-            RKLog( ">%s ADC[%d] decimation x%s   fs = %s MHz\n",
-                  MOD->name, i, RKIntegerToCommaStyleString( MOD->ddcDecimation ), RKIntegerToCommaStyleString( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
+            RKLog( ">%s ADC[%d] decimation x%s   fs = %s MHz   (x%s + x%s)\n",
+                  MOD->name, i, RKIntegerToCommaStyleString( MOD->ddcDecimation ), RKIntegerToCommaStyleString( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
+                  RKIntegerToCommaStyleString( MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE1 ].decimation ),
+                  RKIntegerToCommaStyleString( MOD->p716xDdcParams[ i ].stage[ P716x_DDC_STAGE2 ].decimation ) );
         }
+        MOD->fs_adc = MOD->p716xGlobalParams.clockAFreq / actualDecimation;
     }
+
 
 //    MOD->p716xDdcParams[ 2 ].iDataPreOffset = 100;
 //    MOD->p716xDdcParams[ 2 ].qDataPreOffset = 100;
@@ -1611,82 +1615,20 @@ int checkGateCount( MODULE_RESRC *MOD )
 }
 
 // This function should follow by txInit()
-int loadWaveform( MODULE_RESRC *MOD ) {
-    // Convert samples to the required format
-
-    // generate channel-packed IQ data
-    int ii = 0;
-    float m;
-
-    const int txBufLength = MOD->txBufSize / sizeof(RKInt16C);
-    const int pwn = min( 2000, txBufLength );
-
-    if ( MOD->verb )
-    {
-        RKLog( "%s Expected pulsewidth = %.2f us\n", MOD->name, ( float )pwn * 1.0e6f / MOD->p716xGlobalParams.brdClkFreq );
-        RKLog( "%s Buffer usage = %.2f % (pwn = %s / %s)\n", MOD->name, ( float )pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString( pwn ), RKIntegerToCommaStyleString( txBufLength ) );
-    }
-
-    RKInt16C *wave_hi = ( RKInt16C * )malloc( MOD->txBufSize );
-    RKInt16C *wave_lo = ( RKInt16C * )malloc( MOD->txBufSize );
-    RKInt16C *x = wave_hi;
-    RKInt16C *y = wave_lo;
-
-    memset( wave_hi, 0, MOD->txBufSize );
-    memset( wave_lo, 0, MOD->txBufSize );
-
-    // emulate < 100% duty cycle
-    const float chirpRate = 5.0e-6f;
-    //const float chirpRate = 0.0f;
-    for ( ii = 0; ii < pwn; ii++ )
-    {
-        m = chirpRate * ii * ii;
-        x->i = ( int16_t )( roundf( 32767.0f * cosf( m ) ) );
-        x->q = ( int16_t )( roundf( 32767.0f * sinf( m ) ) );
-        x++;
-    }
-    /*
-     x = &wave_hi[pwn - 1];
-     for (ii = 0; ii < pwn; ii++) {
-     *y++ = *x--;
-     }
-     */
-    memcpy( wave_lo, wave_hi, MOD->txBufSize );
-
-    // 0's & 2's
-    for ( ii = 0; ii < NUM_TX_DMA_BUFS; ii += 4 )
-    {
-        memcpy( MOD->txDmaBuf[ ii     ].usrBuf, wave_hi, MOD->txBufSize );
-        memcpy( MOD->txDmaBuf[ ii + 2 ].usrBuf, wave_lo, MOD->txBufSize );
-    }
-
-    // 1's & 3's
-    for ( ii = 1; ii < NUM_TX_DMA_BUFS; ii += 4 ) {
-        memcpy( MOD->txDmaBuf[ ii     ].usrBuf, wave_hi, MOD->txBufSize );
-        memcpy( MOD->txDmaBuf[ ii + 2 ].usrBuf, wave_lo, MOD->txBufSize );
-    }
-
-    free( wave_hi );
-    free( wave_lo );
-
-    return 0;
-}
-
-// This function should follow by setPRT(), txInit() and rxInit()
-int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count ) {
-    int j, k;
+int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform ) {
+    int j;
 
     // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
-    if ( count * 2 > NUM_TX_DMA_BUFS )
+    if ( waveform->count > NUM_TX_DMA_BUFS )
     {
-        RKLog( "%s Error. Cannot fit %d hops in TX buffer.\n", MOD->name );
-        MOD->exitCode = TRXD_EXIT_CODE_TOO_MANY_HOPS;
+        RKLog( "%s Error. Cannot fit %d waveforms in TX buffer.\n", MOD->name );
+        MOD->exitCode = TRXD_EXIT_CODE_TOO_MANY_WAVEFORMS;
         return exitHandler( MOD );
     }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
     const int txBufLength = MOD->txBufSize / sizeof( RKInt16C );
-    const int pwn = min( 400, txBufLength );
+    const int pwn = min( waveform->depth, txBufLength );
 
     MOD->txGateCount = pwn * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
@@ -1699,42 +1641,31 @@ int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count ) {
         RKLog( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString( MOD->txGateCount ) );
     }
 
-
-    double freq;
-    double omega;
-    double omegaStride = bandwidth / ( double )( count - 1 );
-
-    RKInt16C *wave = ( RKInt16C * )malloc( MOD->txBufSize );
-    memset( wave, 0, MOD->txBufSize );
-
-    // Make the hops
-    RKLog( "%s Frequency Hops:\n", MOD->name );
-    for ( j = 0; j < count; j++ ) {
-        freq = -0.5 * bandwidth  + j * omegaStride;
-        omega = 2.0f * M_PI * freq / MOD->p716xGlobalParams.clockBFreq;
-        RKLog( ">%s f[%d] = %+6.2f MHz\n", MOD->name, j, 1.0e-6 * freq );
-        RKInt16C *x = wave;
-        for ( k = 0; k < pwn; k++ ) {
-            x->i = ( int16_t )( roundf( 32767.0f * cosf( omega * k ) ) );
-            x->q = ( int16_t )( roundf( 32767.0f * sinf( omega * k ) ) );
-            x++;
-        }
-        // Each hop has two pulses
-        memcpy( MOD->txDmaBuf[ 2 * j     ].usrBuf, wave, MOD->txBufSize );
-        memcpy( MOD->txDmaBuf[ 2 * j + 1 ].usrBuf, wave, MOD->txBufSize );
+    // Convert samples to the required format
+    for ( j = 0; j < waveform->count; j++) {
+        memcpy( MOD->txDmaBuf[ j ].usrBuf, waveform->iSamples[ j ], waveform->depth * sizeof( RKInt16C ) );
     }
-
-    MOD->txDmaCount = 2 * count;
-
-    free( wave );
+    MOD->txDmaCount = waveform->count;
 
     // Set the external triggers to match the pulse width
     for ( j = 0; j < 8; j++ ) {
         MOD->trig->port[ j ].width = pwn + 4;
     }
-    
+
     trigModuleUpdate( MOD->trig );
-    
+
+    return 0;
+}
+
+// This function should follow by setPRT(), txInit() and rxInit()
+int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count )
+{
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth( 2 * count, 200 );
+    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ, 40.0e6 );
+
+    loadWaveform( MOD, waveform );
+
+    free(waveform);
     return 0;
 }
 
