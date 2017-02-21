@@ -264,9 +264,7 @@ int main(int argc, const char **argv) {
 
     // Set any parameters here:
     RKSetProcessingCoreCounts(myRadar, user.coresForPulseCompression, user.coresForProductGenerator);
-    if (user.doNotWrite) {
-        RKSweepEngineSetDoNotWrite(myRadar->sweepEngine, true);
-    }
+    RKSetDoNotWrite(myRadar, user.doNotWrite);
 
     RKLog("Radar started.\n");
 

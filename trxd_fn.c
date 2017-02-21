@@ -32,6 +32,7 @@ void *dataCollector( void *input )
 
     bool even = true;
     uint64_t tic = 0;
+    uint64_t trigCounter = 0;
 
     int dmaIndex = 0;
     int rx_err_count = 0;
@@ -140,7 +141,7 @@ void *dataCollector( void *input )
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = gateCount;
-        pulse->header.i = metaData->triggerNumber - 1;
+        pulse->header.i = trigCounter + metaData->triggerNumber - 1;
         pulse->header.t = tic;
         pulse->header.n = metaData->validSampleCount;
         pulse->header.gateSizeMeters = gateSize;
@@ -173,6 +174,11 @@ void *dataCollector( void *input )
         } else {
             even = true;
             tic += MOD->prt_2 * 1000000;
+        }
+
+        if (metaData->triggerNumber == 65535) {
+            printf("Roll over\n");
+            trigCounter += 65536;
         }
 
         dmaIndex = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
@@ -922,10 +928,6 @@ int rxInit( MODULE_RESRC *MOD )
         }
         MOD->fs_adc = MOD->p716xGlobalParams.clockAFreq / actualDecimation;
     }
-
-
-//    MOD->p716xDdcParams[ 2 ].iDataPreOffset = 100;
-//    MOD->p716xDdcParams[ 2 ].qDataPreOffset = 100;
     
     // Initialize address table of all the receive channels
     for ( i = 0; i < NUM_RX; i++ )
@@ -1615,7 +1617,8 @@ int checkGateCount( MODULE_RESRC *MOD )
 }
 
 // This function should follow by txInit()
-int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform ) {
+int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform )
+{
     int j;
 
     // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
@@ -1637,7 +1640,8 @@ int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform ) {
               MOD->name,
               ( float )pwn * 1.0e6f / MOD->p716xGlobalParams.clockBFreq,
               ( float )pwn * 1.5e5f / MOD->p716xGlobalParams.clockBFreq );
-        RKLog( ">%s Buffer usage = " UNDERLINE( "%.2f %" ) " (pwn = %s / %s)\n", MOD->name, ( float )pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString( pwn ), RKIntegerToCommaStyleString( txBufLength ) );
+        RKLog( ">%s Buffer usage = " UNDERLINE( "%.2f %" ) " (pwn = %s / %s)\n",
+              MOD->name, ( float )pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString( pwn ), RKIntegerToCommaStyleString( txBufLength ) );
         RKLog( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString( MOD->txGateCount ) );
     }
 

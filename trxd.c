@@ -72,7 +72,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         }
     }
 
-    // Change other values of MOD from default
+    // Change other values of MOD from default. Radar has default parameters in preference
     MOD->verb = 1;
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
@@ -96,6 +96,19 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ, 40.0e6);
 
     loadWaveform(MOD, waveform);
+
+    waveform->depth /= MOD->ddcDecimation;
+    RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ / MOD->ddcDecimation, 40.0e6);
+    for (int k = 0; k < waveform->count; k++) {
+        RKPulseCompressionSetFilter(radar->pulseCompressionEngine,
+                                    waveform->samples[k],
+                                    waveform->depth,
+                                    0,
+                                    MOD->maxRxGateCount,
+                                    k,
+                                    0);
+    }
+    RKPulseCompressionFilterSummary(radar->pulseCompressionEngine);
 
     free(waveform);
 
