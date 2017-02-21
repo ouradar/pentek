@@ -32,6 +32,8 @@ void *dataCollector( void *input )
 
     bool even = true;
     uint64_t tic = 0;
+
+    // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
     uint64_t trigCounter = 0;
 
     int dmaIndex = 0;
@@ -177,7 +179,7 @@ void *dataCollector( void *input )
         }
 
         if (metaData->triggerNumber == 65535) {
-            printf("Roll over\n");
+            //printf("Roll over %010d\n", trigCounter);
             trigCounter += 65536;
         }
 
@@ -266,6 +268,31 @@ void *boardBusMonitor( void *input )
 
         P716xReadSysMonValues( &MOD->sysMonValues, &MOD->p716xRegs );
 
+        int k = RKPreviousNModuloS(radar->pulseIndex, 22, radar->desc.rayBufferDepth);
+
+        RKPulse *pulse;
+        RKComplex *x;
+
+        float pow;
+        float pow_peak[2] = {0.0f, 0.0f};
+
+        for (int j = 0; j < 10; j++) {
+            pulse = RKGetPulse(radar->pulses, k);
+            for (int p = 0; p < 2; p++) {
+                x = RKGetComplexDataFromPulse(pulse, p);    // Current polarization
+                x += MOD->txGateCount;                      // jump to N gates away
+                //printf("pow[%d] =", j);
+                for (int j = 0; j < 10; j++) {
+                    pow = 10.0f * log10f(x->i * x->i + x->q * x->q) - 113.3f;
+                    pow_peak[p] = MAX(pow_peak[p], pow);
+                    //printf(" %6.3f", pow);
+                    x++;
+                }
+            }
+            k = RKNextNModuloS(k, 2, radar->desc.pulseBufferDepth);
+        }
+        //printf("--> pow_peak = %.3f dBm  %.3f dBm\n", pow_peak[0], pow_peak[1]);
+
         // Get vacant health node from RadarKit
         health = RKGetVacantHealth(radar, RKHealthNodeTransceiver);
         sprintf( health->string,
@@ -275,14 +302,18 @@ void *boardBusMonitor( void *input )
                 "\"Core Volt\":{\"Value\":\"%.2f°C\", \"Enum\": %d}, "
                 "\"Aux. Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
                 "\"XMC Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
-                "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}"
+                "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
+                "\"SSPA H\":{\"Value\":\"%.3fdBm\", \"Enum\": %d}, "
+                "\"SSPA V\":{\"Value\":\"%.3fdBm\", \"Enum\": %d}, "
                 "}",
                 refClock ? "true" : "false", refClock ? 1 : 0,
                 MOD->sysMonValues.internTemp, healthToEnum( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                 MOD->sysMonValues.coreVolts, healthToEnum( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                 MOD->sysMonValues.auxVolts, healthToEnum( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                 MOD->sysMonValues.xmcVolts, healthToEnum( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
-                MOD->sysMonValues.xmcV3p3, healthToEnum( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD )
+                MOD->sysMonValues.xmcV3p3, healthToEnum( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
+                pow_peak[0], 1,
+                pow_peak[1], 1
                 );
         RKSetHealthReady(radar, health);
 

@@ -122,8 +122,8 @@ UserParams processInput(int argc, const char **argv) {
             case 'M':
                 user.fs = 25000000;
                 user.prf = 5000;
-                user.coresForPulseCompression = 4;
-                user.coresForProductGenerator = 2;
+                user.coresForPulseCompression = 6;
+                user.coresForProductGenerator = 4;
                 break;
             case 'R':
                 RKTestOneRay();

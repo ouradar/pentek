@@ -80,7 +80,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
-    MOD->trig->port[TRIG_PORT_RX].delay = 1120;
+    MOD->trig->port[TRIG_PORT_RX].delay = 1150;
 //    MOD->trig->port[TRIG_PORT_RX].delay = 1050;
     for (int j = 0; j < 8; j++) {
         MOD->trig->port[j].delay = 1026;
