@@ -299,7 +299,7 @@ void *boardBusMonitor( void *input )
                 "{"
                 "\"Ref. Clock\":{\"Value\":%s, \"Enum\":%d}, "
                 "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
-                "\"Core Volt\":{\"Value\":\"%.2f°C\", \"Enum\": %d}, "
+                "\"Core Volt\":{\"Value\":\"%.2fV\", \"Enum\": %d}, "
                 "\"Aux. Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
                 "\"XMC Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
                 "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
@@ -1696,11 +1696,19 @@ int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform )
 int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count )
 {
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth( 2 * count, 200 );
-    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ, 40.0e6 );
+
+    // Make a waveform for DAC
+    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ, bandwidth );
 
     loadWaveform( MOD, waveform );
 
-    free(waveform);
+    // Make another exact waveform for pulse compression, at RX sampling frequency
+    waveform->depth /= MOD->ddcDecimation;
+    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ / MOD->ddcDecimation, bandwidth );
+
+    RKSetWaveform( MOD->radar, waveform, 0, MOD->maxRxGateCount );
+
+    free( waveform );
     return 0;
 }
 

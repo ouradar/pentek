@@ -92,23 +92,17 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    RKWaveform *waveform = RKWaveformInitWithCountAndDepth(22, 200);
+    RKWaveform *waveform;
+
+    waveform = RKWaveformInitWithCountAndDepth(22, 200);
     RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ, 40.0e6);
 
     loadWaveform(MOD, waveform);
 
     waveform->depth /= MOD->ddcDecimation;
     RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ / MOD->ddcDecimation, 40.0e6);
-    for (int k = 0; k < waveform->count; k++) {
-        RKPulseCompressionSetFilter(radar->pulseCompressionEngine,
-                                    waveform->samples[k],
-                                    waveform->depth,
-                                    0,
-                                    MOD->maxRxGateCount,
-                                    k,
-                                    0);
-    }
-    RKPulseCompressionFilterSummary(radar->pulseCompressionEngine);
+
+    RKSetWaveform(radar, waveform, 0, MOD->maxRxGateCount);
 
     free(waveform);
 
@@ -147,88 +141,119 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         return -1;
     }
 
-    if (!strcmp(input, "disconnect")) {
+    switch (input[0]) {
+        case 'd':
+            // Required to process "disconnect"
+            if (!strcmp(input, "disconnect")) {
+                stopModule(MOD);
+                RKLog("%s stopped.\n", MOD->name);
+            }
+            break;
 
-        stopModule(MOD);
-        RKLog("%s stopped.\n", MOD->name);
-        
-    } else if (!strcmp(input, "stat")) {
+        case 'o':
+            // Offset
+            k = sscanf(input + 1, "%d %d", &key, &value);
+            if (k == 2 && key < 3) {
+                sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
+                MOD->p716xDdcParams[ key ].iDataPreOffset = value;
+                MOD->p716xDdcParams[ key ].qDataPreOffset = value;
+                P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
+            } else if (k == 1 && key < 3) {
+                sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, MOD->p716xDdcParams[ key ].iDataPreOffset);
+            } else {
+                sprintf(response, "NAK. Unable to process." RKEOL);
+            }
+            break;
 
-    } else if (input[0] == 't') {
-        switch (input[1]) {
-            case 'r':
-                k = sscanf(input + 2, "%d", &u32);
-                if (k == 1) {
-                    sprintf(response, "ACK. RX delay -> %d" RKEOL, u32);
-                    MOD->trig->port[TRIG_PORT_RX].delay = u32;
-                    trigModuleUpdate(MOD->trig);
-                } else {
-                    sprintf(response, "NAK. Need an integer paramter");
-                }
-                break;
+        case 's':
+            // Status
+            sprintf(response, "rxLost = %d %d %d" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            break;
 
-            case 't':
-                k = sscanf(input + 2, "%d %d", &key, &value);
-                if (k == 2) {
-                    sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
-                    RKLog("%s %s", MOD->name, response);
-                    MOD->trig->port[key].delay = value;
-                    trigModuleUpdate(MOD->trig);
-                }
-                break;
+        case 't':
+            // Trigger module
+            switch (input[1]) {
+                case 'r':
+                    k = sscanf(input + 2, "%d", &u32);
+                    if (k == 1) {
+                        sprintf(response, "ACK. RX delay -> %d" RKEOL, u32);
+                        MOD->trig->port[TRIG_PORT_RX].delay = u32;
+                        trigModuleUpdate(MOD->trig);
+                    } else {
+                        sprintf(response, "ACK. RX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_RX]);
+                    }
+                    break;
 
-            case 'o':
-                k = sscanf(input + 2, "%d %d", &key, &value);
-                if (k == 2 && key < 3) {
-                    sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
-                    MOD->p716xDdcParams[ key ].iDataPreOffset = value;
-                    MOD->p716xDdcParams[ key ].qDataPreOffset = value;
-                    P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
-                }
-                break;
+                case 'd':
+                    k = sscanf(input + 2, "%d %d", &key, &value);
+                    if (k == 2) {
+                        sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
+                        RKLog("%s %s", MOD->name, response);
+                        MOD->trig->port[key].delay = value;
+                        trigModuleUpdate(MOD->trig);
+                    } else if (k == 1) {
+                        sprintf(response, "ACK. Trig[%d] delay = %d" RKEOL, key, MOD->trig->port[key].delay);
+                    }
+                    break;
 
-            case 'w':
-                k = sscanf(input + 2, "%d %d", &key, &value);
-                if (k == 2) {
-                    sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL,key, value);
-                    RKLog("%s %s", MOD->name, response);
-                    MOD->trig->port[key].width = value;
-                    trigModuleUpdate(MOD->trig);
-                }
-                break;
+                case 'w':
+                    k = sscanf(input + 2, "%d %d", &key, &value);
+                    if (k == 2) {
+                        sprintf(response, "ACK. Trig[%d] width -> %d" RKEOL,key, value);
+                        RKLog("%s %s", MOD->name, response);
+                        MOD->trig->port[key].width = value;
+                        trigModuleUpdate(MOD->trig);
+                    } else if (k == 1) {
+                        sprintf(response, "ACK. Trig[%d] width = %d" RKEOL, key, MOD->trig->port[key].width);
+                    }
+                    break;
 
-            case 'y':
-                trigModuleStart(MOD->trig);
-                break;
+                case 'y':
+                    trigModuleStart(MOD->trig);
+                    break;
 
-            case 'z':
-                trigModuleStop(MOD->trig);
-                break;
+                case 'z':
+                    trigModuleStop(MOD->trig);
+                    break;
+                    
+                default:
+                    sprintf(response, "NAK. Unsupported command." RKEOL);
+                    break;
+            }
+            RKLog("%s %s", MOD->name, response);
+            break;
 
-            default:
-                sprintf(response, "NAK. Unsupported command." RKEOL);
-                break;
-        }
-        RKLog("%s %s", MOD->name, response);
+        case 'w':
+            // Waveform
+            strncpy(str, input + (input[1] == ' ' ? 2 : 1), 63);
+            if (str[0] == 'h') {
 
-    } else if (input[0] == 'w') {
+                // Hope type
+                strncpy(s1, str + 1, 2);
+                strncpy(s2, str + 3, 2);
+                key = atoi(s1);
+                value = atoi(s2);
+                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n",
+                      MOD->name, input, str, key, value);
+                stopPulsing(MOD);
+                makeHops(MOD, 1.0e6 * (double)key, value);
+                txInit(MOD);
+                rxInit(MOD);
+                startPulsing(MOD);
 
-        strncpy(str, input + (input[1] == ' ' ? 2 : 1), 63);
-        if (str[0] == 'h') {
-            // Hope type
-            strncpy(s1, str + 1, 2);
-            strncpy(s2, str + 3, 2);
-            key = atoi(s1);
-            value = atoi(s2);
-            RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n",
-                  MOD->name, input, str, key, value);
-            stopPulsing(MOD);
-            makeHops(MOD, 1.0e6 * (double)key, value);
-            txInit(MOD);
-            rxInit(MOD);
-            startPulsing(MOD);
-        }
+            } else if (str[0] == 'w') {
 
+                // Windowed LFM
+
+            } else if (str[0] == 'r') {
+
+                // Rectangular LFM
+
+            }
+            break;
+
+        default:
+            break;
     }
 
     return 0;
