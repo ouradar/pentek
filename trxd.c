@@ -165,15 +165,26 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             }
             break;
 
+        case 'r':
+            // Registers
+            sprintf(response, "ACK. rxLost = %d %d %d" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            break;
+
         case 's':
-            // Status
-            sprintf(response, "rxLost = %d %d %d" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            // Status string
+            sprintf(response, "rxTic = %u %u %u  %u" RKEOL, MOD->rxTic[0], MOD->rxTic[1], MOD->rxTic[2], MOD->trigCounter);
+            break;
+
+        case 'T':
+            MOD->trigCounter++;
+            sprintf(response, "tirgCounter -> %llu" RKEOL, MOD->trigCounter);
             break;
 
         case 't':
-            // Trigger module
+            // Trigger module: tr, tt, td, tw
             switch (input[1]) {
                 case 'r':
+                    // RX port
                     k = sscanf(input + 2, "%d", &u32);
                     if (k == 1) {
                         sprintf(response, "ACK. RX delay -> %d" RKEOL, u32);
@@ -184,7 +195,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                     }
                     break;
 
+                case 't':
+                    // TX port
+                    k = sscanf(input + 2, "%d", &u32);
+                    if (k == 1) {
+                        sprintf(response, "ACK. TX delay -> %d" RKEOL, u32);
+                        MOD->trig->port[TRIG_PORT_TX].delay = u32;
+                        trigModuleUpdate(MOD->trig);
+                    } else {
+                        sprintf(response, "ACK. TX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_TX]);
+                    }
+                    break;
+
                 case 'd':
+                    // Delay of specific port
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
                         sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
@@ -196,10 +220,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                     }
                     break;
 
+                case 'p':
+                    // Padding of specific port
+                    break;
+
                 case 'w':
+                    // Width of specific port
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
-                        sprintf(response, "ACK. Trig[%d] width -> %d" RKEOL,key, value);
+                        sprintf(response, "ACK. Trig[%d] width -> %d" RKEOL, key, value);
                         RKLog("%s %s", MOD->name, response);
                         MOD->trig->port[key].width = value;
                         trigModuleUpdate(MOD->trig);
@@ -233,8 +262,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 strncpy(s2, str + 3, 2);
                 key = atoi(s1);
                 value = atoi(s2);
-                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n",
-                      MOD->name, input, str, key, value);
+                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n", MOD->name, input, str, key, value);
                 stopPulsing(MOD);
                 makeHops(MOD, 1.0e6 * (double)key, value);
                 txInit(MOD);

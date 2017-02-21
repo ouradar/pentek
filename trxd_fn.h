@@ -118,6 +118,9 @@ typedef struct MODULE_RESRC
     int                    exitCode;
     sem_t                  semHead;
 
+    // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
+    uint64_t               trigCounter;
+
     pthread_t              tidBoardBusMonitor;
     pthread_t              tidDataCollector;
     pthread_mutex_t        mutex;

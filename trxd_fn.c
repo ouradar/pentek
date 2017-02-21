@@ -33,8 +33,6 @@ void *dataCollector( void *input )
     bool even = true;
     uint64_t tic = 0;
 
-    // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
-    uint64_t trigCounter = 0;
 
     int dmaIndex = 0;
     int rx_err_count = 0;
@@ -76,23 +74,6 @@ void *dataCollector( void *input )
 
     while ( MOD->state & ModuleStateActive )
     {
-//        for ( k = 0; k < NUM_RX; k++ )
-//        {
-//            status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4 + k, 0 );
-//            if ( status != 0 )
-//            {
-//                if ( rx_err_count++ < 3 )
-//                {
-//                    RKLog( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
-//                }
-//                else if ( rx_err_count == 3 )
-//                {
-//                    RKLog( "%s Last message repeated 3 times.\n", MOD->name );
-//                    break;
-//                }
-//            }
-//        }
-
         status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 4, 0 );
         if ( status != 0 )
         {
@@ -106,6 +87,8 @@ void *dataCollector( void *input )
                 break;
             }
         }
+
+#if defined(WAIT_FOR_TX)
 
         status = PTKIFC_SemaphoreWait( MOD->ifcArgs, 0, 0 );
         if ( status != 0 )
@@ -121,6 +104,8 @@ void *dataCollector( void *input )
             }
         }
 
+#endif
+
         if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
         {
             printf( "    dataCollector  tx = \033[95m%zu\033[0m   tx = \033[92m%zu \033[93m%zu \033[96m%zu\033[0m\n", MOD->txTic, MOD->rxTic[ 0 ], MOD->rxTic[ 1 ]  , MOD->rxTic[ 2 ] );
@@ -131,19 +116,11 @@ void *dataCollector( void *input )
             break;
         }
 
-        gateCount = MIN( RKGetPulseCapacity( radar ), MOD->rxGateCount / stride );
-
-        for ( i = 0; i < NUM_RX; i++ )
-        {
-            PTK716X_DMASyncIo( &MOD->rxDmaBuf[ i ][ dmaIndex ] );
-            PTK716X_DMASyncIo( &MOD->mdDmaBuf[ i ][ dmaIndex ] );
-        }
-
         metaData = ( P716x_META_DATA * )MOD->mdDmaBuf[ 0 ][ dmaIndex ].usrBuf;
 
         pulse = RKGetVacantPulse( radar );
         pulse->header.gateCount = gateCount;
-        pulse->header.i = trigCounter + metaData->triggerNumber - 1;
+        pulse->header.i = MOD->trigCounter + metaData->triggerNumber - 1;
         pulse->header.t = tic;
         pulse->header.n = metaData->validSampleCount;
         pulse->header.gateSizeMeters = gateSize;
@@ -164,8 +141,8 @@ void *dataCollector( void *input )
         }
         else
         {
-            memcpy( xh, rxh, gateCount * sizeof( RKInt16C ) );
-            memcpy( xv, rxv, gateCount * sizeof( RKInt16C ) );
+            memcpy( xh, rxh, MOD->rxGateCount * sizeof( RKInt16C ) );
+            memcpy( xv, rxv, MOD->rxGateCount * sizeof( RKInt16C ) );
         }
         
         RKSetPulseHasData(radar, pulse);
@@ -180,7 +157,7 @@ void *dataCollector( void *input )
 
         if (metaData->triggerNumber == 65535) {
             //printf("Roll over %010d\n", trigCounter);
-            trigCounter += 65536;
+            MOD->trigCounter += 65536;
         }
 
         dmaIndex = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
@@ -1509,8 +1486,13 @@ void dacDmaIntHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RES
 
     MOD->txTic = intResult->intCounter;
 
+#if defined(WAIT_FOR_TX)
+
     // Post semaphore for dataCollector()
     PTKIFC_SemaphorePost( MOD->ifcArgs, dacChan );
+
+#endif
+
 }
 
 
@@ -1529,7 +1511,6 @@ void adcDmaIntHandler( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RES
     MOD->rxLost[ adcChan ] = intResult->intLost;
 
     // Post semaphore for dataCollector()
-    //PTKIFC_SemaphorePost( MOD->ifcArgs, 4 + k );
     if ( adcChan == 0 ) {
         PTKIFC_SemaphorePost( MOD->ifcArgs, 4 );
     }
