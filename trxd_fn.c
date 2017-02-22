@@ -20,7 +20,7 @@
 
 void *dataCollector ( void *input )
 {
-    int i, j, k;
+    int i, k;
     int status;
     
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
@@ -128,9 +128,10 @@ void *dataCollector ( void *input )
 
         metaData = ( P716x_META_DATA * )MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
 
+        // Fill in the data for RadarKit
         pulse = RKGetVacantPulse ( radar );
         pulse->header.gateCount = gateCount;
-        pulse->header.i = MOD->trigCounter + metaData->triggerNumber - 1;
+        pulse->header.i = MOD->triggerCounter;
         pulse->header.t = tic;
         pulse->header.n = metaData->validSampleCount;
         pulse->header.gateSizeMeters = gateSize;
@@ -165,10 +166,13 @@ void *dataCollector ( void *input )
             tic += MOD->prt_2 * 1000000;
         }
 
+        MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
         if (metaData->triggerNumber == 65535) {
             //printf("Roll over %010d\n", trigCounter);
-            MOD->trigCounter += 65536;
+            MOD->triggerCounterOffset += 65536;
         }
+
+        MOD->sampleCounter++;
 
         dmaIndex = RKNextModuloS ( dmaIndex, NUM_RX_DMA_BUFS );
     }
@@ -201,7 +205,7 @@ int healthToEnum ( double x, double lowLevel, double highLevel)
     return 2;
 }
 
-void *boardBusMonitor ( void *input )
+void *boardMonitor ( void *input )
 {
     int i, j, k, p, N;
     int status;
@@ -218,7 +222,7 @@ void *boardBusMonitor ( void *input )
 
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
-    MOD->state |= ModuleStateBusMonitorReady;
+    MOD->state |= ModuleStateBoardMonitorReady;
     pthread_mutex_unlock ( &MOD->mutex );
 
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
@@ -226,6 +230,8 @@ void *boardBusMonitor ( void *input )
     while ( MOD->rxTic [ 0 ] < 1000 ) {
         usleep ( 10000 );
     }
+
+    int lowPowerCount = 0;
 
     while ( MOD->state & ModuleStateActive )
     {
@@ -318,9 +324,9 @@ void *boardBusMonitor ( void *input )
                  "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
-                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Peak\":\"%.3f dBm\", \"Base\":\"%.3f dBm\"}, "
-                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Peak\":\"%.3f dBm\", \"Base\":\"%.3f dBm\"}, "
-                 "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%.f Hz\"}, "
+                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
+                 "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
                  "\"NULL\":\"%d\"}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
@@ -330,15 +336,18 @@ void *boardBusMonitor ( void *input )
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
-                 RKIntegerToCommaStyleString ( prf ), abs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, 1.0 / MOD->prt_1,
+                 RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  0 );
         RKSetHealthReady ( radar, health );
 
         sleep ( 1 );
 
         if ( rxTic > 10000 && pow_min [ 1 ] < -30.0 ) {
-            RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
-            RKStop ( radar );
+            if ( lowPowerCount > 10 )
+            {
+                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
+                RKStop ( radar );
+            }
         }
     }
     
@@ -761,12 +770,9 @@ int moduleAlloc ( MODULE_RESRC **MOD )
 //
 int moduleInit ( MODULE_RESRC *MOD )
 {
-    int   i, k;
     DWORD status;
     unsigned int ret;
-    
-    struct timeval t0, t1;
-    
+
     if ( NUM_RX_DMA_BUFS == 1 )
     {
         MOD->exitCode = TRXD_EXIT_CODE_INVALID_PREPROCESSOR;
@@ -832,7 +838,8 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
 
     ret = P716xCDC7005GetWord1ClockDivideSelect ( &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
-    if ( MOD->verb > 1 ) {
+    if ( MOD->verb > 1 )
+    {
         RKLog ( ">%s MUX0 divide = 0x%02x\n", MOD->name, ret );
     }
 
@@ -1532,7 +1539,7 @@ int txInit ( MODULE_RESRC *MOD )
 void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
     // Confirm this is a wanted interrupt
-    if ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT == 0 )
+    if ( ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT ) == 0 )
     {
         return;
     }
@@ -1554,9 +1561,9 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
 {
 
     // Confirm this is a wanted interrupt
-    if ( intResult->intFlag & P716x_ADC_INTR_LINK_END == 0 )
+    if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) == 0 )
     {
-        fprintf ( stderr, "Unwanted ADC int  0x%x.\n", intResult->intFlag );
+        fprintf ( stderr, "Unwanted ADC int  0x%lx.\n", intResult->intFlag );
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
@@ -1623,9 +1630,9 @@ void startModule ( MODULE_RESRC *MOD )
 {
     MOD->state |= ModuleStateActive;
 
-    if ( pthread_create ( &MOD->tidBoardBusMonitor, NULL, boardBusMonitor, ( void * )MOD ) > 0 )
+    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * )MOD ) > 0 )
     {
-        RKLog ( "ERROR. Failed setting up sync boardBusMonitor().\n" );
+        RKLog ( "ERROR. Failed setting up sync boardMonitor().\n" );
     }
 
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * )MOD ) > 0 )
@@ -1633,7 +1640,7 @@ void startModule ( MODULE_RESRC *MOD )
         RKLog ( "ERROR. Failed setting up dataCollector().\n" );
     }
 
-    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBusMonitorReady ) == 0 )
+    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
     {
         usleep ( 10000 );
     }
@@ -1648,8 +1655,6 @@ void startModule ( MODULE_RESRC *MOD )
 
 void stopModule ( MODULE_RESRC *MOD )
 {
-    int k;
-
     stopPulsing ( MOD );
 
     #ifdef DEBUG_HEAVY
@@ -1674,7 +1679,7 @@ void stopModule ( MODULE_RESRC *MOD )
 
         pthread_join ( MOD->tidDataCollector, NULL );
         RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
-        pthread_join ( MOD->tidBoardBusMonitor, NULL );
+        pthread_join ( MOD->tidBoardMonitor, NULL );
         RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
     }
 }

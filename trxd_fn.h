@@ -47,7 +47,7 @@ enum ModuleState {
     ModuleStateTransmitterInitialized  = 1 << 3,
     ModuleStateTransceiverReady        = 0xF,
     ModuleStateDataCollectorReady      = 1 << 4,
-    ModuleStateBusMonitorReady         = 1 << 5,
+    ModuleStateBoardMonitorReady       = 1 << 5,
     ModuleStateActive                  = 1 << 8
 };
 
@@ -119,9 +119,11 @@ typedef struct MODULE_RESRC
     sem_t                  semHead;
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
-    uint64_t               trigCounter;
+    uint64_t               triggerCounterOffset;
+    uint64_t               triggerCounter;
+    uint64_t               sampleCounter;
 
-    pthread_t              tidBoardBusMonitor;
+    pthread_t              tidBoardMonitor;
     pthread_t              tidDataCollector;
     pthread_mutex_t        mutex;
     FILE                  *fid;
