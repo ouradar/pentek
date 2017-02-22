@@ -190,6 +190,6 @@ void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
 // Waveforms
 int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );
-int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count );
+int makeHops( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count );
 
 #endif // trxd_fn_h

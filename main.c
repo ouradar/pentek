@@ -48,8 +48,9 @@ UserParams processInput(int argc, const char **argv) {
     // A structure unit that encapsulates command line user parameters
     UserParams user;
     memset(&user, 0, sizeof(UserParams));
-    user.fs = 5000000;
-    user.coresForPulseCompression = 10;
+    user.fs = 50000000;
+    user.prf = 5000;
+    user.coresForPulseCompression = 6;
     user.coresForProductGenerator = 4;
 
     static struct option long_options[] = {
@@ -92,7 +93,7 @@ UserParams processInput(int argc, const char **argv) {
     //printf("str = %s\n", str);
     // Process the input arguments and set the parameters
     int opt, long_index = 0;
-    while ((opt = getopt_long(argc, argv, str, long_options, &long_index)) != -1) {
+    while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
         switch (opt) {
             case 'C':
                 RKSetWantColor(false);
@@ -281,6 +282,9 @@ int main(int argc, const char **argv) {
     }
     if (user.fs) {
         i += sprintf(cmd + i, " F %d", user.fs);
+    }
+    if (user.verbose) {
+        i += sprintf(cmd + i, " v %d", user.verbose);
     }
     RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
 

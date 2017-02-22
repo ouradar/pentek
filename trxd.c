@@ -12,6 +12,7 @@
 #include "trxd_trig.c"
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
+    int j;
     MODULE_RESRC *MOD = NULL;
 
     // Allocate and initialize the transceiver board
@@ -60,6 +61,11 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
                         RKLog(">gateCount = %s", RKIntegerToCommaStyleString((long)gateCount));
                     }
                     break;
+                case 'v':
+                    MOD->verb = atoi(sv);
+                    break;
+                default:
+                    break;
             }
             sb = strchr(sv, ' ');
             if (sb == NULL) {
@@ -73,7 +79,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     // Change other values of MOD from default. Radar has default parameters in preference
-    MOD->verb = 1;
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = 32768;
@@ -82,7 +87,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1150;
 //    MOD->trig->port[TRIG_PORT_RX].delay = 1050;
-    for (int j = 0; j < 8; j++) {
+    for (j = 0; j < 8; j++) {
         MOD->trig->port[j].delay = 1026;
     }
 
@@ -92,22 +97,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    RKWaveform *waveform;
-
-    waveform = RKWaveformInitWithCountAndDepth(22, 200);
-    RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ, 40.0e6);
-
-    loadWaveform(MOD, waveform);
-
-    waveform->depth /= MOD->ddcDecimation;
-    RKWaveformMakeHops(waveform, TRXD_BRD_CLK_FREQ / MOD->ddcDecimation, 40.0e6);
-
-    RKSetWaveform(radar, waveform, 0, MOD->maxRxGateCount);
-
-    free(waveform);
-
-    //makeHops( MOD, 40.0e6, 11 );
-
+    makeHops( MOD, 40.0e6, 0.5, 11 );
 
     // Custom PRT
     setPRT(MOD, prt);
@@ -116,6 +106,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     rxInit(MOD);
 
+    RKLog("%s Start pulsing ...\n", MOD->name);
     startModule(MOD);
 
     return (RKTransceiver *)MOD;
@@ -135,6 +126,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     uint32_t key;
     uint32_t value;
     char str[64], s1[64], s2[64];
+    float fval1, fval2;
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -148,6 +140,28 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 stopModule(MOD);
                 RKLog("%s stopped.\n", MOD->name);
             }
+            break;
+
+        case 'h':
+            k = sprintf(response,
+                        UNDERLINE("o") " - sets the DDC offset.\n"
+                        UNDERLINE("r") " - gets receive counters.\n"
+                        UNDERLINE("prt") " [VALUE] - sets PRT to VALUE in seconds.\n"
+                        UNDERLINE("prf") " [VALUE] - sets PRF to Value in Hz.\n"
+                        UNDERLINE("tr") " [VALUE] - sets the RX trigger delay to VALUE clock cycles.\n"
+                        UNDERLINE("tt") " [VALUE] - sets the TX trigger delay to VALUE clock cycles.\n"
+                        UNDERLINE("td") " [PORT] [VALUE] - sets the trigger delay of PORT to VALUE clock cycles.\n"
+                        UNDERLINE("tw") " [VALUE] - sets the trigger width to VALUE in clock cycles.\n"
+                        UNDERLINE("ty") " - starts the trigger module.\n"
+                        UNDERLINE("tz") " - stops the trigger module.\n"
+                        UNDERLINE("w") " [WAVEFORM_NAME] - sets the waveform acoording to a pseudo-name in the convention:\n"
+                        "    h[BB][HH][WWW] - [BB] MHz distributed over [HH] hops with pulsewidth of [WWW] us.,\n"
+                        "                     [WWW] is assumed 1 if not supplied.\n"
+                        "        e.g.,\n"
+                        "            h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses.\n"
+                        "            h40112 - 40-MHz bandwidth over 11 hops using 2-us pulses.\n"
+                        "            h2005.1 - 20-MHz bandwidth over 5 hops using 0.1-us pulses.\n"
+                        RKEOL);
             break;
 
         case 'o':
@@ -168,6 +182,28 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         case 'r':
             // Registers
             sprintf(response, "ACK. rxLost = %d %d %d" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            break;
+
+        case 'p':
+            // Change PRT
+            if (!strncmp(input, "prt", 3)) {
+            //                //user->radar->transceiverExec(user->radar->transceiver, O->cmd, string);
+                k = sscanf(input + 3, "%f %f", &fval1, &fval2);
+                if (k == 2) {
+                    RKLog("%s Changing PRT to %.4f + %.4f ms ...\n", MOD->name, fval1, fval2);
+                } else {
+                    RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
+                }
+            } else if (!strncmp(input, "prf", 3)) {
+                k = sscanf(input + 3, "%f %f", &fval1, &fval2);
+                fval1 = roundf(fval1);
+                if (k == 2) {
+                    fval2 = roundf(fval2);
+                    RKLog("%s %s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                } else {
+                    RKLog("%s %s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
+                }
+            }
             break;
 
         case 's':
@@ -258,13 +294,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             if (str[0] == 'h') {
 
                 // Hope type
-                strncpy(s1, str + 1, 2);
-                strncpy(s2, str + 3, 2);
-                key = atoi(s1);
-                value = atoi(s2);
-                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops\n", MOD->name, input, str, key, value);
+                strncpy(s1, str + 1, 2); // [BB]
+                strncpy(s2, str + 3, 2); // [HH]
+                key = atoi(s1);          // bandwidth
+                value = atoi(s2);        // number of hops
+                fval1 = atof(str + 5);   // pulsewidth
+                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops .1f ns\n", MOD->name, input, str, key, value, fval1);
                 stopPulsing(MOD);
-                makeHops(MOD, 1.0e6 * (double)key, value);
+                makeHops(MOD, 1.0e6 * (double)key, fval1, value);
                 txInit(MOD);
                 rxInit(MOD);
                 startPulsing(MOD);

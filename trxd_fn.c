@@ -33,7 +33,6 @@ void *dataCollector( void *input )
     bool even = true;
     uint64_t tic = 0;
 
-
     int dmaIndex = 0;
     int rx_err_count = 0;
     int tx_err_count = 0;
@@ -191,6 +190,7 @@ int healthToEnum(double x, double lowLevel, double highLevel)
 
 void *boardBusMonitor( void *input )
 {
+    int i, j, k, p, N;
     int status;
 
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
@@ -205,7 +205,10 @@ void *boardBusMonitor( void *input )
     RKHealth *health;
     char *string;
     bool refClock;
-   
+
+    uint64_t rxTic = MOD->rxTic[ 0 ];
+    uint32_t prf;
+
     while ( MOD->state & ModuleStateActive )
     {
         status = P716xGetClkCtrlStatCdcStatus( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
@@ -245,59 +248,81 @@ void *boardBusMonitor( void *input )
 
         P716xReadSysMonValues( &MOD->sysMonValues, &MOD->p716xRegs );
 
-        int k = RKPreviousNModuloS(radar->pulseIndex, 22, radar->desc.rayBufferDepth);
+        // The pulse index to inspect
+        k = RKPreviousNModuloS(radar->pulseIndex, MOD->txDmaCount, radar->desc.rayBufferDepth);
 
         RKPulse *pulse;
         RKComplex *x;
 
-        float pow;
-        float pow_peak[2] = {0.0f, 0.0f};
+        double pow;
+        double pow_peak[2] = {0.0f, 0.0f};
+        double pow_mean[2] = {0.0f, 0.0f};
 
-        for (int j = 0; j < 10; j++) {
-            pulse = RKGetPulse(radar->pulses, k);
-            for (int p = 0; p < 2; p++) {
-                x = RKGetComplexDataFromPulse(pulse, p);    // Current polarization
-                x += MOD->txGateCount;                      // jump to N gates away
-                //printf("pow[%d] =", j);
-                for (int j = 0; j < 10; j++) {
-                    pow = 10.0f * log10f(x->i * x->i + x->q * x->q) - 113.3f;
-                    pow_peak[p] = MAX(pow_peak[p], pow);
-                    //printf(" %6.3f", pow);
+        N = 0;
+        for ( j = 0; j < MOD->txDmaCount; j++ ) {
+            pulse = RKGetPulse( radar->pulses, k );
+            for ( p = 0; p < 2; p++ ) {                       // H & V polarizations
+                x = RKGetComplexDataFromPulse( pulse, p );    // Current polarization
+                x += MOD->txGateCount - 5;                    // jump to N gates away so we are at the middle of a pulse
+                //printf ( "pow[%d] =", j );
+                for ( i = 0; i < 10; i++ ) {
+                    pow = x->i * x->i + x->q * x->q;
+                    //printf ( " %6.3f", pow );
+                    pow_peak [ p ] = MAX ( pow_peak [ p ], pow );
+                    pow_mean [ p ] += pow;
                     x++;
+                    N++;
                 }
+                //printf("\n");
             }
-            k = RKNextNModuloS(k, 2, radar->desc.pulseBufferDepth);
+            k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
         }
+
+        for ( p = 0; p < 2; p++ ) {
+            pow_peak [ p ] = 10.0f * log10f ( pow_peak[ p ] ) - 108.5;
+            pow_mean [ p ] = 10.0f * log10f ( pow_mean[ p ] / ( double ) ( N / 2 ) ) - 108.5;
+        }
+
         //printf("--> pow_peak = %.3f dBm  %.3f dBm\n", pow_peak[0], pow_peak[1]);
 
+        prf = (uint32_t)( MOD->rxTic [ 0 ] - rxTic );
+        rxTic = MOD->rxTic [ 0 ];
+
         // Get vacant health node from RadarKit
-        health = RKGetVacantHealth(radar, RKHealthNodeTransceiver);
-        sprintf( health->string,
-                "{"
-                "\"Ref. Clock\":{\"Value\":%s, \"Enum\":%d}, "
-                "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
-                "\"Core Volt\":{\"Value\":\"%.2fV\", \"Enum\": %d}, "
-                "\"Aux. Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
-                "\"XMC Volt\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
-                "\"XMC 3p3\":{\"Value\":\"%.3fV\", \"Enum\": %d}, "
-                "\"SSPA H\":{\"Value\":\"%.3fdBm\", \"Enum\": %d}, "
-                "\"SSPA V\":{\"Value\":\"%.3fdBm\", \"Enum\": %d}, "
-                "}",
-                refClock ? "true" : "false", refClock ? 1 : 0,
-                MOD->sysMonValues.internTemp, healthToEnum( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
-                MOD->sysMonValues.coreVolts, healthToEnum( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
-                MOD->sysMonValues.auxVolts, healthToEnum( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
-                MOD->sysMonValues.xmcVolts, healthToEnum( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
-                MOD->sysMonValues.xmcV3p3, healthToEnum( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                pow_peak[0], 1,
-                pow_peak[1], 1
-                );
-        RKSetHealthReady(radar, health);
+        health = RKGetVacantHealth ( radar, RKHealthNodeTransceiver );
+        sprintf ( health->string,
+                 "{"
+                 "\"Ref. Clock\":{\"Value\":%s, \"Enum\":%d}, "
+                 "\"Int. Temp\":{\"Value\":\"%.1f°C\", \"Enum\": %d}, "
+                 "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\": %d}, "
+                 "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
+                 "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
+                 "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
+                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Peak\":\"%.3f dBm\"}, "
+                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Peak\":\"%.3f dBm\"}, "
+                 "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%.f Hz\"}, "
+                 "\"NULL\":\"NULL\"}",
+                 refClock ? "true" : "false", refClock ? 1 : 0,
+                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
+                 MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
+                 MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
+                 MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
+                 MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
+                 pow_mean [ 0 ], 1, pow_peak [ 0 ],
+                 pow_mean [ 1 ], 1, pow_peak [ 1 ],
+                 RKIntegerToCommaStyleString(prf), abs(prf - 1.0 / MOD->prt_1) < 0.05 / MOD->prt_1 ? 0 : -1, 1.0 / MOD->prt_1
+                 );
+        RKSetHealthReady( radar, health );
 
         sleep( 1 );
+
+        if ( pow_mean [ 1 ] < -30.0 ) {
+            RKLog( "%s Stopping radar ...\n", MOD->name );
+            RKStop( radar );
+        }
     }
     
-    return ( void * )NULL;
+    return ( void * ) NULL;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -809,7 +834,8 @@ int moduleInit( MODULE_RESRC *MOD )
         {
             P716x_REG_READ( MOD->p716xRegs.clockControlStatus, status );
             usleep( 10000 );
-            if (++s % 100 == 0 && MOD->verb) {
+            if (++s % 100 == 0 && MOD->verb)
+            {
                 RKLog( ">%s sleep %.2f  clock status = 0x%x", MOD->name, s * 0.01f, status );
             }
         } while ( ( MOD->state & ModuleStateActive ) &&
@@ -817,6 +843,8 @@ int moduleInit( MODULE_RESRC *MOD )
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         RKLog( "%s Clocks locked.  status = %x", MOD->name, status );
     }
+
+    MOD->fs_dac = MOD->p716xGlobalParams.clockBFreq;
 
     MOD->state |= ModuleStateRefClockLocked;
 
@@ -1389,7 +1417,7 @@ int txInit( MODULE_RESRC *MOD )
 
     if ( MOD->verb > 1 )
     {
-        RKLog( "%s Waiting for data transfer complete", MOD->name );
+        RKLog( "%s Waiting for data transfer ...", MOD->name );
     }
     do
     {
@@ -1540,8 +1568,8 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
     {
         RKLog("%s PRF_1 = " UNDERLINE("%s Hz) ") " (%s)   PRF_2 = " UNDERLINE("%s Hz") " (%s)",
               MOD->name,
-              RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1),
-              RKIntegerToCommaStyleString(round(1.0 / MOD->prt_2)), RKIntegerToCommaStyleString(MOD->trig->prt_2));
+              RKIntegerToCommaStyleString( round( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString( MOD->trig->prt_1 ),
+              RKIntegerToCommaStyleString( round( 1.0 / MOD->prt_2 ) ), RKIntegerToCommaStyleString( MOD->trig->prt_2 ) );
     }
     else
     {
@@ -1549,7 +1577,7 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
               MOD->name,
               RKIntegerToCommaStyleString(round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString(MOD->trig->prt_1));
     }
-    MOD->rxGateCount = MIN(period1, period2) * MOD->p716xGlobalParams.clockAFreq / MOD->ddcDecimation - 2 * MOD->txGateCount;
+    MOD->rxGateCount = (MIN(period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
     MOD->rxGateCount = MIN(MOD->rxGateCount, MOD->maxRxGateCount);
     RKLog("%s Maximum sample count = " UNDERLINE("%s") "\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxGateCount));
     trigModuleUpdate( MOD->trig );
@@ -1674,23 +1702,20 @@ int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform )
 }
 
 // This function should follow by setPRT(), txInit() and rxInit()
-int makeHops( MODULE_RESRC *MOD, const double bandwidth, const int count )
+int makeHops( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count )
 {
-    RKWaveform *waveform = RKWaveformInitWithCountAndDepth( 2 * count, 200 );
+    const int pwn = pulsewidth * MOD->fs_dac / 1000000;
+
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth( 2 * count, pwn );
 
     // Make a waveform for DAC
-    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ, bandwidth );
-
+    RKWaveformHops( waveform, TRXD_BRD_CLK_FREQ, bandwidth );
     loadWaveform( MOD, waveform );
 
-    // Make another exact waveform for pulse compression, at RX sampling frequency
-    waveform->depth /= MOD->ddcDecimation;
-    RKWaveformMakeHops( waveform, TRXD_BRD_CLK_FREQ / MOD->ddcDecimation, bandwidth );
-
+    // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
+    RKWaveformDecimate(waveform, MOD->ddcDecimation);
     RKSetWaveform( MOD->radar, waveform, 0, MOD->maxRxGateCount );
 
     free( waveform );
     return 0;
 }
-
-
