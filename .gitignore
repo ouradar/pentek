@@ -4,8 +4,11 @@
 */*.xcuserstate
 project.xcworkspace/
 xcuserdata/
+data/
+moment/
 *.o
 
 trxd
 messages.log
 dac5866-reg.txt
+radarkit-fft-wisdom

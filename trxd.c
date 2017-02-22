@@ -97,16 +97,14 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    makeHops( MOD, 40.0e6, 0.5, 11 );
-
-    // Custom PRT
     setPRT(MOD, prt);
+
+    makeHops(MOD, 40.0e6, 0.5, 11);
 
     txInit(MOD);
 
     rxInit(MOD);
 
-    RKLog("%s Start pulsing ...\n", MOD->name);
     startModule(MOD);
 
     return (RKTransceiver *)MOD;
