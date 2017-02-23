@@ -234,6 +234,8 @@ void *boardMonitor ( void *input )
 
     int lowPowerCount = 0;
 
+    int n = 0;
+
     while ( MOD->state & ModuleStateActive )
     {
         status = P716xGetClkCtrlStatCdcStatus ( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
@@ -341,7 +343,7 @@ void *boardMonitor ( void *input )
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 0 );
+                 n++ );
         RKSetHealthReady ( radar, health );
 
         for (j = 0; j < 10 && MOD->state & ModuleStateActive; j++)
@@ -350,8 +352,8 @@ void *boardMonitor ( void *input )
         }
 
         if ( rxTic > 10000 && pow_min [ 1 ] < -30.0 ) {
-            RKLog( "%s Lost power %d.\n", MOD->name, lowPowerCount );
-            if ( lowPowerCount > 3 )
+            RKLog( "%s Lost power %d (n = %d).\n", MOD->name, lowPowerCount, n );
+            if ( lowPowerCount++ > 3 )
             {
                 RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
                 RKStop ( radar );
@@ -1119,7 +1121,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
@@ -1130,7 +1132,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
@@ -1155,7 +1157,7 @@ int rxInit ( MODULE_RESRC *MOD )
         P716xTimestampStart ( &MOD->p716xRegs, ( unsigned int )seconds );
         
         // Enable the DMA interrupt
-        status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID )MOD, &adcDmaIntHandler );
+        status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID ) MOD, &adcDmaIntHandler );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
