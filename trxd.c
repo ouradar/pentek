@@ -124,7 +124,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     uint32_t key;
     uint32_t value;
     char str[64], s1[64], s2[64];
-    float fval1, fval2;
+    double fval1, fval2;
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -186,20 +186,22 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             // Change PRT
             if (!strncmp(input, "prt", 3)) {
             //                //user->radar->transceiverExec(user->radar->transceiver, O->cmd, string);
-                k = sscanf(input + 3, "%f %f", &fval1, &fval2);
+                k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
                 if (k == 2) {
                     RKLog("%s Changing PRT to %.4f + %.4f ms ...\n", MOD->name, fval1, fval2);
                 } else {
                     RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
                 }
             } else if (!strncmp(input, "prf", 3)) {
-                k = sscanf(input + 3, "%f %f", &fval1, &fval2);
+                k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
                 fval1 = roundf(fval1);
                 if (k == 2) {
                     fval2 = roundf(fval2);
-                    RKLog("%s %s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                    RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                    setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
                 } else {
-                    RKLog("%s %s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
+                    RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
+                    setPRT(MOD , 1.0 / fval1);
                 }
             }
             break;
@@ -211,6 +213,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
         case 'T':
             MOD->triggerCounter--;
+            MOD->sampleCounter--;
             sprintf(response, "tirgCounter -> %llu" RKEOL, MOD->triggerCounter);
             break;
 

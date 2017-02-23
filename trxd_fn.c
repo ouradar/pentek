@@ -63,10 +63,10 @@ void *dataCollector ( void *input )
     MOD->state |= ModuleStateDataCollectorReady;
     pthread_mutex_unlock ( &MOD->mutex );
     
-    RKLog ( "%s <DataCollector> Started.   tx = %d   rx = %d %d %d   state = 0x%x", MOD->name , MOD->txTic, MOD->rxTic [ 0 ], MOD->rxTic [ 1 ], MOD->rxTic [ 2 ], MOD->state );
+    RKLog ( "%s <DataCollector> Started.   triggerCounter = %d   state = 0x%x", MOD->name , MOD->triggerCounter, MOD->state );
 
     const int stride = 1;
-    int gateCount = MIN ( RKGetPulseCapacity ( radar ), MOD->rxGateCount / stride );
+    int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
     float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) *  (float ) stride;
 
     if ( MOD->verb )
@@ -131,9 +131,9 @@ void *dataCollector ( void *input )
         // Fill in the data for RadarKit
         pulse = RKGetVacantPulse ( radar );
         pulse->header.gateCount = gateCount;
-        pulse->header.i = MOD->triggerCounter;
+        pulse->header.i = MOD->sampleCounter;
         pulse->header.t = tic;
-        pulse->header.n = metaData->validSampleCount;
+        pulse->header.n = MOD->triggerCounter;
         pulse->header.gateSizeMeters = gateSize;
 
         xh = RKGetInt16CDataFromPulse ( pulse, 0 );
@@ -167,6 +167,7 @@ void *dataCollector ( void *input )
         }
 
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
+        //printf("MOD->triggerCounter = %d\n", MOD->triggerCounter);
         if (metaData->triggerNumber == 65535) {
             //printf("Roll over %010d\n", trigCounter);
             MOD->triggerCounterOffset += 65536;
@@ -227,7 +228,7 @@ void *boardMonitor ( void *input )
 
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
 
-    while ( MOD->rxTic [ 0 ] < 1000 ) {
+    while ( MOD->rxTic [ 0 ] < 1000 && MOD->state & ModuleStateActive ) {
         usleep ( 10000 );
     }
 
@@ -273,7 +274,7 @@ void *boardMonitor ( void *input )
         P716xReadSysMonValues ( &MOD->sysMonValues, &MOD->p716xRegs );
 
         // The pulse index to inspect
-        k = RKPreviousNModuloS ( radar->pulseIndex, 1000, radar->desc.rayBufferDepth);
+        k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
 
         RKPulse *pulse;
         RKComplex *x;
@@ -290,17 +291,20 @@ void *boardMonitor ( void *input )
             for ( p = 0; p < 2; p++ ) {                       // H & V polarizations
                 x = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
                 x += MOD->txGateCount;                        // jump to N gates away so we are at the middle of a pulse
-                //printf ( "pow [%2d] =", j );
+//                if (p == 1)
+//                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 5; i++ ) {
                     pow = x->i * x->i + x->q * x->q;
-                    //printf ( " %6.2f", 10.0f * log10f ( pow ) - pow_cor );
+//                    if (p == 1)
+//                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor, 10.0 * log10f(pow_min[p]) - pow_cor );
                     pow_max [ p ] = MAX ( pow_max [ p ], pow );
                     pow_min [ p ] = MIN ( pow_min [ p ], pow );
                     pow_mean [ p ] += pow;
                     x++;
                     N++;
                 }
-                //printf ( "\n" );
+//                if (p == 1)
+//                    printf ( "\n" );
             }
             k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
         }
@@ -340,14 +344,20 @@ void *boardMonitor ( void *input )
                  0 );
         RKSetHealthReady ( radar, health );
 
-        sleep ( 1 );
+        for (j = 0; j < 10 && MOD->state & ModuleStateActive; j++)
+        {
+            usleep ( 100000 );
+        }
 
         if ( rxTic > 10000 && pow_min [ 1 ] < -30.0 ) {
-            if ( lowPowerCount > 10 )
+            RKLog( "%s Lost power %d.\n", MOD->name, lowPowerCount );
+            if ( lowPowerCount > 3 )
             {
                 RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
                 RKStop ( radar );
             }
+        } else {
+            lowPowerCount = 0;
         }
     }
     
@@ -605,6 +615,8 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
     MOD->maxRxGateCount = TRXD_MAX_RX_SAMPLES;
     MOD->fid = NULL;
+    MOD->triggerCounter = 0;
+    MOD->triggerCounterOffset = 0;
 
     // Display some information
     if ( MOD->verb > 1 )
@@ -1090,7 +1102,7 @@ int rxInit ( MODULE_RESRC *MOD )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
             | P716x_ADC_DMA_CWORD_START_MODE_AUTO
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
-            rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
+            rxDmaDesc.xferLength = ( MOD->rxGateCount ) * sizeof ( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress ( MOD->rxDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
             {
@@ -1107,7 +1119,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
@@ -1118,7 +1130,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
@@ -1134,8 +1146,6 @@ int rxInit ( MODULE_RESRC *MOD )
         }
         
         // Flush the CPU caches, ADC input FIFOs
-        //PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ i ][ 0 ] );
-        //PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ i ][ 0 ] );
         P716xAdcFifoFlush ( &MOD->p716xRegs, P716x_ADC1 + i );
         
         // Put Input DMA FIFO in reset
