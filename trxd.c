@@ -313,11 +313,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                     fval1 = 0.5;
                 }
                 RKLog("%s Command %s --> '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, input, str, key, value, fval1);
-                stopPulsing(MOD);
+                stopModule(MOD);
                 makeHops(MOD, 1.0e6 * (double)key, fval1, value);
                 txInit(MOD);
                 rxInit(MOD);
-                startPulsing(MOD);
+                startModule(MOD);
                 sprintf(response, "ACK. Waveform change to '%s' --> %d MHz in %d hops %.1f us." RKEOL, str, key, value, fval1 );
 
             } else if (str[0] == 'w') {

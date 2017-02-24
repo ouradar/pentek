@@ -34,7 +34,6 @@ void *dataCollector ( void *input )
     RKInt16C *rxv;
 
     bool even = true;
-    uint64_t tic = 0;
 
     int dmaIndex = 0;
     int rx_err_count = 0;
@@ -151,7 +150,7 @@ void *dataCollector ( void *input )
         pulse = RKGetVacantPulse ( radar );
         pulse->header.gateCount = gateCount;
         pulse->header.i = MOD->triggerCounter;
-        pulse->header.t = tic;
+        pulse->header.t = MOD->tic;
         pulse->header.n = MOD->sampleCounter;
         pulse->header.gateSizeMeters = gateSize;
 
@@ -179,10 +178,10 @@ void *dataCollector ( void *input )
 
         if ( even ) {
             even = false;
-            tic += MOD->prt_1 * 1000000;
+            MOD->tic += MOD->prt_1 * 1000000;
         } else {
             even = true;
-            tic += MOD->prt_2 * 1000000;
+            MOD->tic += MOD->prt_2 * 1000000;
         }
         MOD->sampleCounter++;
 
@@ -258,7 +257,7 @@ void *boardMonitor ( void *input )
 
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
 
-    while ( MOD->state & ModuleStateActive ) {
+    while ( MOD->sampleCounter < 1000 &&  MOD->state & ModuleStateActive ) {
         usleep ( 10000 );
     }
 
@@ -323,7 +322,7 @@ void *boardMonitor ( void *input )
             pulse = RKGetPulse ( radar->pulses, k );
             for ( p = 0; p < 2; p++ ) {                       // H & V polarizations
                 x = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
-                x += MOD->txGateCount;                        // jump to N gates away so we are at the middle of a pulse
+                x += MOD->rxTxGateCount;                        // jump to N gates away so we are at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 5; i++ ) {
@@ -405,11 +404,11 @@ void *boardMonitor ( void *input )
 
 // -------------------------------------------------------------------------------------------------
 
-int exitHandler ( MODULE_RESRC *MOD )
+int abortDMAs ( MODULE_RESRC *MOD )
 {
-    int i, k;
+    int i;
     DWORD status;
-    
+
     // Abort Tx DMA
     status = PTK716X_intDisable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
     if ( status != PTK716X_STATUS_OK )
@@ -422,21 +421,6 @@ int exitHandler ( MODULE_RESRC *MOD )
     }
 
     P716xDacDmaAbort ( &MOD->p716xRegs, P716x_DAC1 );
-    
-    // Free the DAC DMA buffer
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
-    {
-        if ( MOD->txDmaBuf [ k ].usrBuf != NULL )
-        {
-            PTK716X_DMAFreeMem ( MOD->txDmaHandle, &MOD->txDmaBuf [ k ] );
-        }
-    }
-    if ( MOD->verb > 1 )
-    {
-        RKLog ( "%s Closing DAC DMA ...", MOD->name );
-    }
-    PTK716X_DMAClose ( MOD->hDev, MOD->txDmaHandle );
-    //PTKIFC_SemaphoreDestroy ( moduleResrc->ifcArgs, 0 );
 
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -456,9 +440,31 @@ int exitHandler ( MODULE_RESRC *MOD )
             RKLog ( ">%s ADC [%d] interrupt aborted.", MOD->name, i );
         }
     }
-    
-    BaseboardDelayuS ( 100 );
-    
+    return 0;
+}
+
+int exitHandler ( MODULE_RESRC *MOD )
+{
+    int i, k;
+    DWORD status;
+
+    abortDMAs( MOD );
+
+    // Free the DAC DMA buffer
+    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
+        if ( MOD->txDmaBuf [ k ].usrBuf != NULL )
+        {
+            PTK716X_DMAFreeMem ( MOD->txDmaHandle, &MOD->txDmaBuf [ k ] );
+        }
+    }
+    if ( MOD->verb > 1 )
+    {
+        RKLog ( "%s Closing DAC DMA ...", MOD->name );
+    }
+    PTK716X_DMAClose ( MOD->hDev, MOD->txDmaHandle );
+    //PTKIFC_SemaphoreDestroy ( moduleResrc->ifcArgs, 0 );
+
     // Free the ADC DMA buffers
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -1558,7 +1564,7 @@ int txInit ( MODULE_RESRC *MOD )
     P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
 
 #endif
-
+/*
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
     status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, &dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
@@ -1576,7 +1582,7 @@ int txInit ( MODULE_RESRC *MOD )
 
     //status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
     //printf ( "---- Data Receive flag = 0x%016lx\n", status );
-
+*/
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
@@ -1729,6 +1735,8 @@ void startModule ( MODULE_RESRC *MOD )
         RKLog ( "%s Start pulsing ...\n", MOD->name );
     }
 
+    BaseboardDelayuS( 100 );
+
     startPulsing ( MOD );
 }
 
@@ -1761,6 +1769,8 @@ void stopModule ( MODULE_RESRC *MOD )
         pthread_join ( MOD->tidBoardMonitor, NULL );
         RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
     }
+
+    abortDMAs( MOD );
 }
 
 int checkGateCount ( MODULE_RESRC *MOD )
@@ -1787,19 +1797,18 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
-    const int txBufLength = MOD->txBufSize / sizeof ( RKInt16C );
-    const int pwn = min ( waveform->depth, txBufLength );
-
-    MOD->txGateCount = pwn * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
+    MOD->txGateCount = min ( waveform->depth, TRXD_MAX_TX_SAMPLES );
+    MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
+    MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
     if ( MOD->verb ) {
         RKLog ( "%s Expected pulsewidth = " UNDERLINE ( "%.2f us" ) " / " UNDERLINE ( "%.2f km" ) "\n",
               MOD->name,
-              ( float )pwn * 1.0e6f / MOD->p716xGlobalParams.clockBFreq,
-              ( float )pwn * 1.5e5f / MOD->p716xGlobalParams.clockBFreq );
+              ( float )MOD->txGateCount * 1.0e6f / MOD->p716xGlobalParams.clockBFreq,
+              ( float )MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq );
         RKLog ( ">%s Buffer usage = " UNDERLINE ( "%.2f %" ) " (pwn = %s / %s)\n",
-              MOD->name, ( float )pwn / txBufLength * 100.0f, RKIntegerToCommaStyleString ( pwn ), RKIntegerToCommaStyleString ( txBufLength ) );
-        RKLog ( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString ( MOD->txGateCount ) );
+              MOD->name, ( float ) MOD->txGateCount / TRXD_MAX_TX_SAMPLES * 100.0f, RKIntegerToCommaStyleString ( MOD->txGateCount ), RKIntegerToCommaStyleString ( TRXD_MAX_TX_SAMPLES ) );
+        RKLog ( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxTxGateCount ) );
     }
 
     // Convert samples to the required format
@@ -1811,7 +1820,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 
     // Set the external triggers to match the pulse width
     for ( j = 0; j < 8; j++ ) {
-        MOD->trig->port [ j ].width = pwn + 4;
+        MOD->trig->port [ j ].width = MOD->txGateCount + 4;
     }
 
     trigModuleUpdate ( MOD->trig );

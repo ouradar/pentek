@@ -111,8 +111,9 @@ typedef struct MODULE_RESRC
     double                 fs_dac;
     double                 prt_1;
     double                 prt_2;
-    unsigned int           txGateCount;
-    unsigned int           rxGateCount;
+    unsigned int           txGateCount;       // Transmit sample count in DAC clock
+    unsigned int           rxTxGateCount;     // Transmit sample count after DDC (include decimation)
+    unsigned int           rxGateCount;       // Receive sample count of each pulse
     unsigned int           maxRxGateCount;
     bool                   useLoopback;
     bool                   useInternalClock;
@@ -124,6 +125,7 @@ typedef struct MODULE_RESRC
     unsigned long          triggerCounterOffset;
     unsigned long          triggerCounter;
     unsigned long          sampleCounter;
+    unsigned long          tic;
 
     pthread_t              tidBoardMonitor;
     pthread_t              tidDataCollector;
