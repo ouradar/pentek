@@ -134,10 +134,16 @@ void *dataCollector ( void *input )
 
 #endif
 
-        if ( ! radar->active )
+        if ( ! MOD->state & ModuleStateActive )
         {
             break;
         }
+
+//        for ( i = 0; i < NUM_RX; i++ )
+//        {
+//            PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ dmaIndex ] );
+//            PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ dmaIndex ] );
+//        }
 
         metaData = ( P716x_META_DATA * )MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
 
@@ -152,7 +158,7 @@ void *dataCollector ( void *input )
         xh = RKGetInt16CDataFromPulse ( pulse, 0 );
         xv = RKGetInt16CDataFromPulse ( pulse, 1 );
         rxh = MOD->rxDmaBuf [ 0 ][ dmaIndex ].usrBuf;
-        rxv = MOD->rxDmaBuf [ 2 ][ dmaIndex ].usrBuf;
+        rxv = MOD->rxDmaBuf [ 1 ][ dmaIndex ].usrBuf;
         if (stride > 1)
         {
             for ( k = 0; k < gateCount; k++ )
@@ -180,11 +186,22 @@ void *dataCollector ( void *input )
         }
         MOD->sampleCounter++;
 
-        if (metaData->triggerNumber < previousTriggerNumber) {
-            MOD->triggerCounterOffset += 65536;
-            printf("Roll over %d -> %d ============================== %d vs %d -> %d\n",
-                   previousTriggerNumber, metaData->triggerNumber,
-                   MOD->rxTic[0], MOD->sampleCounter, MOD->rxTic[0] - MOD->sampleCounter);
+        if ( metaData->triggerNumber < previousTriggerNumber )
+        {
+            unsigned long rxTic = MOD->rxTic [ 0 ][ dmaIndex ];
+            int diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
+            if ( diff == 65535 )
+            {
+                MOD->triggerCounterOffset += 65536;
+                printf("Roll over %d -> %d = %d ============================== %lu vs %lu -> %d\n",
+                       previousTriggerNumber, metaData->triggerNumber, diff,
+                       rxTic, MOD->sampleCounter, ( int ) ( rxTic - MOD->sampleCounter ) );
+            }
+            else
+            {
+                printf("Overflow %d -> %d = %d\n",
+                       previousTriggerNumber, metaData->triggerNumber, diff );
+            }
         }
         previousTriggerNumber = metaData->triggerNumber;
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
@@ -232,8 +249,7 @@ void *boardMonitor ( void *input )
     RKHealth *health;
     bool refClock;
 
-    unsigned long rxTic = MOD->rxTic [ 0 ];
-    uint32_t prf;
+    unsigned long prf;
 
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
@@ -242,7 +258,7 @@ void *boardMonitor ( void *input )
 
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
 
-    while ( MOD->rxTic [ 0 ] < 1000 && MOD->state & ModuleStateActive ) {
+    while ( MOD->state & ModuleStateActive ) {
         usleep ( 10000 );
     }
 
@@ -332,11 +348,13 @@ void *boardMonitor ( void *input )
             pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 3 ) ) - pow_cor;
         }
 
-        // PRF from received pulses
-        prf = (uint32_t)( MOD->rxTic [ 0 ] - rxTic );
-        rxTic = MOD->rxTic [ 0 ];
+        // PRF from received pulses from channel 0
+        j = RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
+        prf = MOD->rxTic [ 0 ][ j ];
+        j = RKPreviousModuloS( j, NUM_RX_DMA_BUFS );
+        prf -= MOD->rxTic [ 0 ][ j ];
 
-        lag = ( int ) MOD->rxTic [ 0 ] - MOD->sampleCounter;
+        lag = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
 
         // Get vacant health node from RadarKit
         health = RKGetVacantHealth ( radar, RKHealthNodeTransceiver );
@@ -362,15 +380,15 @@ void *boardMonitor ( void *input )
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  n++, radar->healthIndex, lag );
-        printf("%s\n", health->string);
         RKSetHealthReady ( radar, health );
 
+        // Sleep for a second, do it this way allows a responsive exit
         for (j = 0; j < 10 && MOD->state & ModuleStateActive; j++)
         {
             usleep ( 100000 );
         }
 
-        if ( rxTic > 10000 && pow_min [ 1 ] < -30.0 ) {
+        if ( MOD->triggerCounter > 10000 && pow_min [ 1 ] < -30.0 ) {
             RKLog( "%s Lost power %d (n = %d).\n", MOD->name, lowPowerCount, n );
 //            if ( lowPowerCount++ > 3 )
 //            {
@@ -629,6 +647,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Other parameters that I added, we can use MOD->name from now on
     strncpy ( MOD->name, name, 63);
     MOD->verb = verb;
+    MOD->useLoopback = false;
     MOD->useInternalClock = true;
     MOD->showSemaphoreTic = false;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
@@ -768,19 +787,9 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( ">%s -  md [%d] @ %p", MOD->name, i, &MOD->mdDmaBuf [ i ] );
             }
         }
-        
-        // Set the rx counter to 0
-        MOD->rxTic [ i ] = 0;
     }
-    
-//    status = PTKIFC_MutexCreate ( MOD->ifcArgs, 0 );
-//    if ( status != PTK716X_STATUS_OK )
-//    {
-//        MOD->exitCode = TRXD_EXIT_CODE_MUTEX_ALLOCATION;
-//        RKLog ( "ERROR. Failed to allocate mutex." );
-//        return exitHandler ( MOD );
-//    }
 
+    // Trigger module
     MOD->trig = trigModuleAlloc ( MOD->BAR2Base );
     MOD->state |= ModuleStateTriggerInitialized;
 
@@ -921,6 +930,23 @@ int rxInit ( MODULE_RESRC *MOD )
         P716xAdcDmaAbort ( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
+    // Flushes the data in FIFO buffers between PCI and RAM
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        MOD->dmaIndices [ i ] = 0;
+        MOD->rxLost [ i ] = 0;
+        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        {
+            MOD->rxTic [ i ][ k ] = 0;
+            PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ k ] );
+            PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ k ] );
+            BaseboardDelayuS ( 100 );
+            PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ i ][ k ] );
+            PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ i ][ k ] );
+            BaseboardDelayuS ( 100 );
+        }
+    }
+
     // Mark the state to be un-initialized
     MOD->state &= ~ModuleStateReceiverInitialized;
 
@@ -945,19 +971,19 @@ int rxInit ( MODULE_RESRC *MOD )
 
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
+    RKLog( "%s Use loopback = %d\n", MOD->name, MOD->useLoopback );
     for ( i = 0; i < NUM_RX; i++ )
     {
-        //MOD->p716xAdcParams [ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_ADC_1 + i;
-        MOD->p716xAdcParams [ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DAC_LOOPBACK;
-        MOD->p716xAdcParams [ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams [ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
+        MOD->p716xAdcParams [ i ].dataSource          = P716x_ADC_DATA_CTRL_DATA_SRC_DEFAULT_ADC;
+        MOD->p716xAdcParams [ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams [ i ].rateDivide          = 1;
         MOD->p716xAdcParams [ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;
-        MOD->p716xAdcParams [ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
+        MOD->p716xAdcParams [ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_DISABLE;
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
-        MOD->p716xDdcParams [ i ].iDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+        MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
         MOD->p716xDdcParams [ i ].freqLdMode          = P716x_DDC_CH_CTRL1_FREQ_LOAD_ON_SYNC;
@@ -1591,7 +1617,8 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
 
 void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
-    //fprintf( stderr, "intResult[%d] = 0x%08x 0x%08x -> 0x%08x\n", adcChan, intResult->intFlag, intResult->intCounter, intResult->intCounter & 0x7F );
+//    fprintf( stderr, "intResult[%d] = 0x%08x 0x%08x -> 0x%08x\n",
+//            ( int ) adcChan, ( int ) intResult->intFlag, ( int ) intResult->intCounter, ( int ) ( intResult->intCounter & 0x7F ) );
 
 
     // Confirm this is a wanted interrupt
@@ -1605,15 +1632,23 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     if ( adcChan == 0 ) {
         if ( intResult->intCounter != intCounter + 1 )
         {
-            fprintf( stderr, "Skipped intCounter. %d -> %d\n", intCounter, intResult->intCounter );
+            fprintf( stderr, "Skipped intCounter. %d -> %d\n", ( int ) intCounter, ( int ) intResult->intCounter );
         }
         intCounter = intResult->intCounter;
     }
 
     //PTK716X_DMASyncIo ( MOD->rxDmaBuf[ adcChan ] [ intResult->intCounter & 0x7F ] );
 
-    MOD->rxTic [ adcChan ] = intResult->intCounter;
+    unsigned int dmaIndex = MOD->dmaIndices [ adcChan ];
+
+    MOD->rxTic [ adcChan ] [ dmaIndex ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
+
+    PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ][ dmaIndex ] );
+    PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ adcChan ][ dmaIndex ] );
+
+    // Update DMA index for next iteration
+    MOD->dmaIndices [ adcChan ] = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
 
     // Post semaphore for dataCollector()
     if ( adcChan == 0 ) {

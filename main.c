@@ -13,6 +13,7 @@ typedef struct user_params {
     int   verbose;
     int   testPulseCompression;
     bool  doNotWrite;
+    bool  useLoopback;
     char  pedzyHost[256];
     char  tweetaHost[256];
 } UserParams;
@@ -73,6 +74,7 @@ UserParams processInput(int argc, const char **argv) {
         {"prf"                   , required_argument, NULL, 'f'},
         {"gate"                  , required_argument, NULL, 'g'},
         {"help"                  , no_argument      , NULL, 'h'},
+        {"loopback"              , no_argument      , NULL, 'l'},
         {"test-mod"              , no_argument      , NULL, 'm'},
         {"pedzy-host"            , required_argument, NULL, 'p'},
         {"quiet"                 , no_argument      , NULL, 'q'},
@@ -178,6 +180,9 @@ UserParams processInput(int argc, const char **argv) {
             case 'h':
                 showHelp();
                 exit(EXIT_SUCCESS);
+                break;
+            case 'l':
+                user.useLoopback = true;
                 break;
             case 'm':
                 // Modulo-math test
@@ -285,6 +290,9 @@ int main(int argc, const char **argv) {
     }
     if (user.verbose) {
         i += sprintf(cmd + i, " v %d", user.verbose);
+    }
+    if (user.useLoopback) {
+        i += sprintf(cmd + i, " l 1");
     }
     RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
 

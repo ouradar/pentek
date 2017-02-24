@@ -28,7 +28,7 @@ TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     trig->port[TRIG_PORT_RX].delay = 1000;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
-    usleep(1000);
+    usleep(10);
     trig->control = TRIG_CONTROL_STANDBY;
     return trig;
 }

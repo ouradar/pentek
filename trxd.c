@@ -61,6 +61,12 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
                         RKLog(">gateCount = %s", RKIntegerToCommaStyleString((long)gateCount));
                     }
                     break;
+                case 'l':
+                    MOD->useLoopback = true;
+                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+                        RKLog(">loopback = true\n");
+                    }
+                    break;
                 case 'v':
                     MOD->verb = atoi(sv);
                     break;
@@ -83,6 +89,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = 32768;
 
+    RKLog("===== loopback = %d\n", MOD->useLoopback);
     // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1150;
@@ -100,7 +107,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     setPRT(MOD, prt);
 
     //makeHops(MOD, 40.0e6, 0.5, 11);
-    makeHops(MOD, 0.0, 0.5, 1);
+    makeHops(MOD, 0.0, 1.0, 1);
 
     txInit(MOD);
 
@@ -229,7 +236,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                         MOD->trig->port[TRIG_PORT_RX].delay = u32;
                         trigModuleUpdate(MOD->trig);
                     } else {
-                        sprintf(response, "ACK. RX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_RX]);
+                        sprintf(response, "ACK. RX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_RX].delay);
                     }
                     break;
 
@@ -241,7 +248,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                         MOD->trig->port[TRIG_PORT_TX].delay = u32;
                         trigModuleUpdate(MOD->trig);
                     } else {
-                        sprintf(response, "ACK. TX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_TX]);
+                        sprintf(response, "ACK. TX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_TX].delay);
                     }
                     break;
 
@@ -300,13 +307,18 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 strncpy(s2, str + 3, 2); // [HH]
                 key = atoi(s1);          // bandwidth
                 value = atoi(s2);        // number of hops
-                fval1 = atof(str + 5);   // pulsewidth
-                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops .1f ns\n", MOD->name, input, str, key, value, fval1);
+                if (str[5] != '\0') {
+                    fval1 = atof(str + 5);   // pulsewidth
+                } else {
+                    fval1 = 0.5;
+                }
+                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, input, str, key, value, fval1);
                 stopPulsing(MOD);
                 makeHops(MOD, 1.0e6 * (double)key, fval1, value);
                 txInit(MOD);
                 rxInit(MOD);
                 startPulsing(MOD);
+                sprintf(response, "ACK. Waveform change to '%s' --> %d MHz in %d hops %.1f us." RKEOL, str, key, value, fval1 );
 
             } else if (str[0] == 'w') {
 

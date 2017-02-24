@@ -95,7 +95,8 @@ typedef struct MODULE_RESRC
     PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
-    unsigned long          rxTic[ NUM_RX ];
+    unsigned int           dmaIndices[ NUM_RX ];
+    unsigned long          rxTic[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned long          rxLost[ NUM_RX ];
 
     // Board Parameters: Health
@@ -113,6 +114,7 @@ typedef struct MODULE_RESRC
     unsigned int           txGateCount;
     unsigned int           rxGateCount;
     unsigned int           maxRxGateCount;
+    bool                   useLoopback;
     bool                   useInternalClock;
     bool                   showSemaphoreTic;
     int                    exitCode;
