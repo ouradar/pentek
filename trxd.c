@@ -99,7 +99,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     setPRT(MOD, prt);
 
-    makeHops(MOD, 40.0e6, 0.5, 11);
+    //makeHops(MOD, 40.0e6, 0.5, 11);
+    makeHops(MOD, 0.0, 0.5, 1);
 
     txInit(MOD);
 
@@ -179,7 +180,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
         case 'r':
             // Registers
-            sprintf(response, "ACK. rxLost = %d %d %d" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            sprintf(response, "ACK. rxLost = %lu %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
             break;
 
         case 'p':

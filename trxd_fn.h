@@ -119,9 +119,9 @@ typedef struct MODULE_RESRC
     sem_t                  semHead;
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
-    uint64_t               triggerCounterOffset;
-    uint64_t               triggerCounter;
-    uint64_t               sampleCounter;
+    unsigned long          triggerCounterOffset;
+    unsigned long          triggerCounter;
+    unsigned long          sampleCounter;
 
     pthread_t              tidBoardMonitor;
     pthread_t              tidDataCollector;
