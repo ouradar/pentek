@@ -62,12 +62,15 @@ void *dataCollector ( void *input )
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
-        PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ 0 ] );
-        PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ 0 ] );
-        BaseboardDelayuS ( 100 );
-        PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ i ][ 0 ] );
-        PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ i ][ 0 ] );
-        BaseboardDelayuS ( 100 );
+        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        {
+            PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ k ] );
+            PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ k ] );
+            BaseboardDelayuS ( 100 );
+            PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ i ][ k ] );
+            PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ i ][ k ] );
+            BaseboardDelayuS ( 100 );
+        }
     }
 
     // Set ready flag so that startModule() knows it
@@ -137,12 +140,6 @@ void *dataCollector ( void *input )
         {
             break;
         }
-
-//        for ( i = 0; i < NUM_RX; i++ )
-//        {
-//            PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ dmaIndex ] );
-//            PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ dmaIndex ] );
-//        }
 
         metaData = ( P716x_META_DATA * )MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
 
@@ -419,6 +416,7 @@ int abortDMAs ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s DAC interrupt aborted.", MOD->name );
     }
+    P716xClearAdcInterruptFlag ( MOD->p716xRegs.dacRegs [ 0 ].interruptFlag, P716x_DAC_INTR_REG_MASK );
 
     P716xDacDmaAbort ( &MOD->p716xRegs, P716x_DAC1 );
 
@@ -439,6 +437,7 @@ int abortDMAs ( MODULE_RESRC *MOD )
         {
             RKLog ( ">%s ADC [%d] interrupt aborted.", MOD->name, i );
         }
+        P716xClearAdcInterruptFlag ( MOD->p716xRegs.adcRegs [ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
     }
     return 0;
 }
@@ -447,8 +446,6 @@ int exitHandler ( MODULE_RESRC *MOD )
 {
     int i, k;
     DWORD status;
-
-    abortDMAs( MOD );
 
     // Free the DAC DMA buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
@@ -543,7 +540,7 @@ int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
     // Set BAR4 to NULL, for 78110 or Onyx modules
     if ( ( moduleResrc->moduleId == P78110_MODULE_ID ) || ( ( moduleResrc->moduleId & 0x000FFF00 ) == 0x71700 ) )
     {
-        moduleResrc->BAR4Base = ( BAR_ADDR )NULL;
+        moduleResrc->BAR4Base = ( BAR_ADDR ) NULL;
     }
     
     // Initialize register address and board resource tables
@@ -985,7 +982,7 @@ int rxInit ( MODULE_RESRC *MOD )
         MOD->p716xAdcParams [ i ].dataPackMode        = P716x_ADC_DATA_CTRL_PACK_MODE_IQ_DATA_PACK;
         MOD->p716xAdcParams [ i ].rateDivide          = 1;
         MOD->p716xAdcParams [ i ].userDataValidEnable = P716x_ADC_GATE_TRIG_CTRL_USER_DVAL_ENABLE;
-        MOD->p716xAdcParams [ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_DISABLE;
+        MOD->p716xAdcParams [ i ].timestamp           = P716x_ADC_DATA_CTRL_TIMESTAMP_ENABLE;
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
@@ -1153,7 +1150,7 @@ int rxInit ( MODULE_RESRC *MOD )
             rxDmaDesc.linkCtrlWord
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
+            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256                                      // Depends on motherboard
             | P716x_ADC_DMA_CWORD_START_MODE_AUTO
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
@@ -1172,7 +1169,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 rxDmaDesc.linkCtrlWord
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
@@ -1183,7 +1180,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 rxDmaDesc.linkCtrlWord
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
@@ -1369,7 +1366,6 @@ int txInit ( MODULE_RESRC *MOD )
         PTK716X_DMASyncCpu ( &MOD->txDmaBuf [ k ] );
     }
 
-
     // Wait until the PLL is locked if it is used
     if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
     {
@@ -1406,9 +1402,12 @@ int txInit ( MODULE_RESRC *MOD )
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
-        txLListDef.length = MOD->txBufSize / sizeof ( RKInt16C ) - 1;                 // Length in sample count minus one
-        txLListDef.ramLength = MOD->txBufSize / sizeof ( RKInt16C );                  // NOTE: Different for QDR memory
-        txLListDef.ramOffset = k * MOD->txBufSize / sizeof ( RKInt16C );              // Read data from the corresponding RAM offset
+//        txLListDef.length = MOD->txBufSize / sizeof ( RKInt16C ) - 1;                 // Length in sample count minus one
+//        txLListDef.ramLength = MOD->txBufSize / sizeof ( RKInt16C );                  // NOTE: Different for QDR memory
+//        txLListDef.ramOffset = k * MOD->txBufSize / sizeof ( RKInt16C );              // Read data from the corresponding RAM offset
+        txLListDef.length = TRXD_MAX_TX_SAMPLES - 1;                                  // Length in sample count minus one
+        txLListDef.ramLength = TRXD_MAX_TX_SAMPLES;                                   // NOTE: Different for QDR memory
+        txLListDef.ramOffset = k * TRXD_MAX_TX_SAMPLES;                               // Read data from the corresponding RAM offset
         txLListDef.continueImmed = P716x_DAC_OCTRL_LLIST_CONTINUE_WAIT_FOR_TRIG;      // Wait for trigger
         txLListDef.reserved = 0;
 
@@ -1453,7 +1452,8 @@ int txInit ( MODULE_RESRC *MOD )
             | P716x_DAC_DMA_CWORD_CHAIN_END_INTR_ENABLE
             | P716x_DAC_DMA_CWORD_END_OF_CHAIN_ENABLE;
         }
-        txDmaDesc.xferLength = MOD->txBufSize;
+        //txDmaDesc.xferLength =  MOD->txBufSize;
+        txDmaDesc.xferLength = TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C );
         P716xSetDacDmaLListDescriptorAddress ( MOD->txDmaBuf [ k ].kernBuf, &txDmaDesc.mswAddress, &txDmaDesc.lswAddress );
         if ( MOD->verb > 2 )
         {
@@ -1524,7 +1524,7 @@ int txInit ( MODULE_RESRC *MOD )
 
     gettimeofday ( &t1, NULL );
 
-    if ( MOD->verb )
+    if ( MOD->verb > 1 )
     {
         RKLog ( ">%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta ( t0, t1) * 1000.0 );
     }
@@ -1564,7 +1564,7 @@ int txInit ( MODULE_RESRC *MOD )
     P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
 
 #endif
-/*
+
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
     status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, &dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
@@ -1582,7 +1582,7 @@ int txInit ( MODULE_RESRC *MOD )
 
     //status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
     //printf ( "---- Data Receive flag = 0x%016lx\n", status );
-*/
+
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
@@ -1634,14 +1634,15 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) userData;
-    static DWORD intCounter;
-    if ( adcChan == 0 ) {
-        if ( intResult->intCounter != intCounter + 1 )
-        {
-            fprintf( stderr, "Skipped intCounter. %d -> %d\n", ( int ) intCounter, ( int ) intResult->intCounter );
-        }
-        intCounter = intResult->intCounter;
-    }
+
+//    static DWORD intCounter;
+//    if ( adcChan == 0 ) {
+//        if ( intResult->intCounter != intCounter + 1 )
+//        {
+//            fprintf( stderr, "Skipped intCounter. %d -> %d\n", ( int ) intCounter, ( int ) intResult->intCounter );
+//        }
+//        intCounter = intResult->intCounter;
+//    }
 
     //PTK716X_DMASyncIo ( MOD->rxDmaBuf[ adcChan ] [ intResult->intCounter & 0x7F ] );
 
@@ -1814,6 +1815,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Convert samples to the required format
     for ( j = 0; j < waveform->count; j++)
     {
+        memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C ) );
         memcpy ( MOD->txDmaBuf [ j ].usrBuf, waveform->iSamples [ j ], waveform->depth * sizeof ( RKInt16C ) );
     }
     MOD->txDmaCount = waveform->count;
