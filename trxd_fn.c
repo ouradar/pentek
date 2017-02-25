@@ -16,6 +16,8 @@
 // include Pentek High-Level Library routines
 #include "ptkhll.c"
 
+#define SEMAPHORE_NAME "rk-trx"
+
 // -------------------------------------------------------------------------------------------------
 
 void *dataCollector ( void *input )
@@ -38,12 +40,6 @@ void *dataCollector ( void *input )
     int dmaIndex = 0;
     int rx_err_count = 0;
 
-#if defined ( WAIT_FOR_TX)
-
-    int tx_err_count = 0;
-
-#endif
-
     P716x_META_DATA *metaData;
 
     unsigned int previousTriggerNumber = 0;
@@ -58,20 +54,6 @@ void *dataCollector ( void *input )
     pthread_setaffinity_np(me->tid, sizeof(cpu_set_t), &cpuset);
 
 #endif
-
-    // Flushes the data in FIFO buffers between PCI and RAM
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
-        {
-            PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ k ] );
-            PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ k ] );
-            BaseboardDelayuS ( 100 );
-            PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ i ][ k ] );
-            PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ i ][ k ] );
-            BaseboardDelayuS ( 100 );
-        }
-    }
 
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
@@ -90,16 +72,11 @@ void *dataCollector ( void *input )
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
     }
 
-    // Wait for the very 1-st trigger, then we are one pulse behind to ensure all transfers are complete
-    status = PTKIFC_SemaphoreWait ( MOD->ifcArgs, 4, 0 );
-    if ( status != 0 )
-    {
-        RKLog ( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
-    }
-
+    // Getting busy
     while ( MOD->state & ModuleStateActive )
     {
-        status = PTKIFC_SemaphoreWait ( MOD->ifcArgs, 4, 0 );
+        //status = PTKIFC_SemaphoreWait ( MOD->ifcArgs, 4, 0 );
+        status = sem_wait( MOD->semRx );
         if ( status != 0 )
         {
             if ( rx_err_count++ < 3 )
@@ -113,37 +90,16 @@ void *dataCollector ( void *input )
             }
         }
 
-#if defined ( WAIT_FOR_TX )
-
-        status = PTKIFC_SemaphoreWait ( MOD->ifcArgs, 0, 0 );
-        if ( status != 0 )
-        {
-            if ( tx_err_count++ < 3 )
-            {
-                fprintf ( stderr, "Error in PTKIFC_SemaphoreWait()\n" );
-            }
-            else if ( tx_err_count == 3 )
-            {
-                fprintf ( stderr, "Last message repeated 3 times.\n" );
-                break;
-            }
-        }
-
-        if ( MOD->showSemaphoreTic && ( MOD->txTic - 1 ) % 1 == 0 )
-        {
-            printf ( "    dataCollector  tx = \033[95m%zu\033[0m   tx = \033[92m%zu \033[93m%zu \033[96m%zu\033[0m\n", MOD->txTic, MOD->rxTic [ 0 ], MOD->rxTic [ 1 ]  , MOD->rxTic [ 2 ] );
-        }
-
-#endif
-
         if ( ! MOD->state & ModuleStateActive )
         {
             break;
         }
 
-        metaData = ( P716x_META_DATA * )MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
+        metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
 
-        // Fill in the data for RadarKit
+        //unsigned int metaDmaIndex = P716xGetMetaDataParam(metaData, P716x_META_DATA_LINK_NUM);
+
+        // Fill in the header data for RadarKit
         pulse = RKGetVacantPulse ( radar );
         pulse->header.gateCount = gateCount;
         pulse->header.i = MOD->triggerCounter;
@@ -151,6 +107,37 @@ void *dataCollector ( void *input )
         pulse->header.n = MOD->sampleCounter;
         pulse->header.gateSizeMeters = gateSize;
 
+        MOD->sampleCounter++;
+
+        //printf("metaData->triggerNumber = %d\n", metaData->triggerNumber);
+
+        if ( metaData->triggerNumber < previousTriggerNumber )
+        {
+            unsigned long rxTic = MOD->rxTic [ 0 ][ dmaIndex ];
+            int diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
+            if ( diff == 65535 )
+            {
+                MOD->triggerCounterOffset += 65536;
+                printf("Roll over %d -> %d = %d [%d] ============================== %lu - %lu -> %d\n",
+                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex,
+                       rxTic, MOD->sampleCounter, ( int ) ( rxTic - MOD->sampleCounter ) );
+            }
+            else
+            {
+                printf("Phantom interrupt %d - %d = %d [%d]\n",
+                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                i = 0;
+                while ( metaData->triggerNumber < previousTriggerNumber )
+                {
+                    sem_wait( MOD->semRx );
+                    diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
+                    printf("----- %d ---- %d - %d = %d [%d]\n",
+                           i++, previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                }
+            }
+        }
+
+        // Fill in the samples for RadarKit
         xh = RKGetInt16CDataFromPulse ( pulse, 0 );
         xv = RKGetInt16CDataFromPulse ( pulse, 1 );
         rxh = MOD->rxDmaBuf [ 0 ][ dmaIndex ].usrBuf;
@@ -170,7 +157,6 @@ void *dataCollector ( void *input )
             memcpy ( xh, rxh, MOD->rxGateCount * sizeof ( RKInt16C ) );
             memcpy ( xv, rxv, MOD->rxGateCount * sizeof ( RKInt16C ) );
         }
-
         RKSetPulseHasData ( radar, pulse);
 
         if ( even ) {
@@ -180,25 +166,8 @@ void *dataCollector ( void *input )
             even = true;
             MOD->tic += MOD->prt_2 * 1000000;
         }
-        MOD->sampleCounter++;
 
-        if ( metaData->triggerNumber < previousTriggerNumber )
-        {
-            unsigned long rxTic = MOD->rxTic [ 0 ][ dmaIndex ];
-            int diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
-            if ( diff == 65535 )
-            {
-                MOD->triggerCounterOffset += 65536;
-                printf("Roll over %d -> %d = %d ============================== %lu vs %lu -> %d\n",
-                       previousTriggerNumber, metaData->triggerNumber, diff,
-                       rxTic, MOD->sampleCounter, ( int ) ( rxTic - MOD->sampleCounter ) );
-            }
-            else
-            {
-                printf("Overflow %d -> %d = %d\n",
-                       previousTriggerNumber, metaData->triggerNumber, diff );
-            }
-        }
+        // Prepare for the next round
         previousTriggerNumber = metaData->triggerNumber;
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
 
@@ -262,6 +231,7 @@ void *boardMonitor ( void *input )
 
     int n = 0;
     int lag;
+    unsigned long rxTic = 0;
 
     while ( MOD->state & ModuleStateActive )
     {
@@ -345,11 +315,9 @@ void *boardMonitor ( void *input )
         }
 
         // PRF from received pulses from channel 0
-        j = RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
-        prf = MOD->rxTic [ 0 ][ j ];
-        j = RKPreviousModuloS( j, NUM_RX_DMA_BUFS );
-        prf -= MOD->rxTic [ 0 ][ j ];
-
+        j =  MOD->dmaIndices [ 0 ];
+        prf = MOD->rxTic [ 0 ][ j ] - rxTic;
+        rxTic = MOD->rxTic [ 0 ][ j ];
         lag = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
 
         // Get vacant health node from RadarKit
@@ -460,7 +428,6 @@ int exitHandler ( MODULE_RESRC *MOD )
         RKLog ( "%s Closing DAC DMA ...", MOD->name );
     }
     PTK716X_DMAClose ( MOD->hDev, MOD->txDmaHandle );
-    //PTKIFC_SemaphoreDestroy ( moduleResrc->ifcArgs, 0 );
 
     // Free the ADC DMA buffers
     for ( i = 0; i < NUM_RX; i++ )
@@ -488,7 +455,6 @@ int exitHandler ( MODULE_RESRC *MOD )
             RKLog ( ">%s Closing ADC [%d] DMA ...", MOD->name, i );
         }
         PTK716X_DMAClose ( MOD->hDev, MOD->rxDmaHandle [ i ] );
-        //PTKIFC_SemaphoreDestroy ( MOD->ifcArgs, 4 + i );
     }
 
 //    PTKIFC_MutexDestroy ( MOD->ifcArgs, 0 );
@@ -1402,9 +1368,6 @@ int txInit ( MODULE_RESRC *MOD )
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
-//        txLListDef.length = MOD->txBufSize / sizeof ( RKInt16C ) - 1;                 // Length in sample count minus one
-//        txLListDef.ramLength = MOD->txBufSize / sizeof ( RKInt16C );                  // NOTE: Different for QDR memory
-//        txLListDef.ramOffset = k * MOD->txBufSize / sizeof ( RKInt16C );              // Read data from the corresponding RAM offset
         txLListDef.length = TRXD_MAX_TX_SAMPLES - 1;                                  // Length in sample count minus one
         txLListDef.ramLength = TRXD_MAX_TX_SAMPLES;                                   // NOTE: Different for QDR memory
         txLListDef.ramOffset = k * TRXD_MAX_TX_SAMPLES;                               // Read data from the corresponding RAM offset
@@ -1600,6 +1563,8 @@ int txInit ( MODULE_RESRC *MOD )
 
 // ----------------------------------------------------------------------------------------------------
 
+#pragma mark - Interrupt Handlers
+
 void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
     // Confirm this is a wanted interrupt
@@ -1610,14 +1575,6 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
 
     MOD->txTic = intResult->intCounter;
-
-#if defined ( WAIT_FOR_TX )
-
-    // Post semaphore for dataCollector()
-    PTKIFC_SemaphorePost ( MOD->ifcArgs, dacChan );
-
-#endif
-
 }
 
 
@@ -1628,38 +1585,25 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
 
 
     // Confirm this is a wanted interrupt
-    if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) == 0 )
+    if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) != P716x_ADC_INTR_LINK_END )
     {
         fprintf ( stderr, "Unwanted ADC int  0x%lx.\n", intResult->intFlag );
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) userData;
 
-//    static DWORD intCounter;
-//    if ( adcChan == 0 ) {
-//        if ( intResult->intCounter != intCounter + 1 )
-//        {
-//            fprintf( stderr, "Skipped intCounter. %d -> %d\n", ( int ) intCounter, ( int ) intResult->intCounter );
-//        }
-//        intCounter = intResult->intCounter;
-//    }
-
-    //PTK716X_DMASyncIo ( MOD->rxDmaBuf[ adcChan ] [ intResult->intCounter & 0x7F ] );
-
     unsigned int dmaIndex = MOD->dmaIndices [ adcChan ];
 
     MOD->rxTic [ adcChan ] [ dmaIndex ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-    PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ][ dmaIndex ] );
-    PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ adcChan ][ dmaIndex ] );
-
     // Update DMA index for next iteration
     MOD->dmaIndices [ adcChan ] = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
 
     // Post semaphore for dataCollector()
-    if ( adcChan == 0 ) {
-        PTKIFC_SemaphorePost ( MOD->ifcArgs, 4 );
+    if ( adcChan == 0 )
+    {
+        sem_post( MOD->semRx );
     }
 }
 
@@ -1667,6 +1611,8 @@ void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT
 {
     fprintf ( stderr, "DAC FIFO empty %d\n", ( int ) intResult->intCounter );
 }
+
+#pragma mark - Trigger Module
 
 // ----------------------------------------------------------------------------------------------------
 
@@ -1714,14 +1660,37 @@ void stopPulsing ( MODULE_RESRC *MOD )
 
 void startModule ( MODULE_RESRC *MOD )
 {
+    sem_t *sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+    if ( sem == SEM_FAILED )
+    {
+        if ( MOD->verb > 1 )
+        {
+            RKLog( ">%s Info. Semaphore %s exists. Try to remove and recreate.\n", MOD->name, SEMAPHORE_NAME );
+        }
+        if ( sem_unlink( SEMAPHORE_NAME ) )
+        {
+            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
+        }
+        // 2nd trial
+        sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+        if ( sem == SEM_FAILED )
+        {
+            RKLog(">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME);
+        }
+        else if ( MOD->verb > 1 )
+        {
+            RKLog(">%s Info. Semaphore %s removed and recreated.\n", MOD->name, SEMAPHORE_NAME);
+        }
+    }
+    MOD->semRx = sem;
     MOD->state |= ModuleStateActive;
 
-    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * )MOD ) > 0 )
+    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
     {
         RKLog ( "ERROR. Failed setting up sync boardMonitor().\n" );
     }
 
-    if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * )MOD ) > 0 )
+    if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {
         RKLog ( "ERROR. Failed setting up dataCollector().\n" );
     }
@@ -1758,17 +1727,17 @@ void stopModule ( MODULE_RESRC *MOD )
         MOD->state ^= ModuleStateActive;
         
         // Post semaphore for dataCollector()
-        PTKIFC_SemaphorePost ( MOD->ifcArgs, 0 );
-//        for ( k = 0; k < NUM_RX; k++ )
-//        {
-//            PTKIFC_SemaphorePost ( MOD->ifcArgs, 4 + k );
-//        }
-        PTKIFC_SemaphorePost ( MOD->ifcArgs, 4 );
+        sem_post( MOD->semRx );
 
         pthread_join ( MOD->tidDataCollector, NULL );
         RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
         pthread_join ( MOD->tidBoardMonitor, NULL );
         RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+
+        if ( sem_unlink( SEMAPHORE_NAME ) )
+        {
+            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
+        }
     }
 
     abortDMAs( MOD );

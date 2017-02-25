@@ -51,6 +51,7 @@ enum ModuleState {
     ModuleStateActive                  = 1 << 8
 };
 
+
 // Some notes for convenient reference:
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
 // #define DWORD              unsigned long (32-bit)
@@ -91,8 +92,8 @@ typedef struct MODULE_RESRC
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
-    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    volatile PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    volatile PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned int           dmaIndices[ NUM_RX ];
@@ -120,6 +121,7 @@ typedef struct MODULE_RESRC
     bool                   showSemaphoreTic;
     int                    exitCode;
     sem_t                  semHead;
+    sem_t                  *semRx;
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
     unsigned long          triggerCounterOffset;
