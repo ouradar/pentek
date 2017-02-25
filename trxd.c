@@ -89,7 +89,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = 20000;
 
-    RKLog("===== loopback = %d\n", MOD->useLoopback);
     // Any custom GPIO port delays
     MOD->trig->port[TRIG_PORT_TX].delay = 800;
     MOD->trig->port[TRIG_PORT_RX].delay = 1150;
@@ -133,6 +132,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     uint32_t value;
     char str[64], s1[64], s2[64];
     double fval1, fval2;
+
+    sprintf(response[0], "NAK.");
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);

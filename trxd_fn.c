@@ -115,25 +115,25 @@ void *dataCollector ( void *input )
         {
             unsigned long rxTic = MOD->rxTic [ 0 ][ dmaIndex ];
             int diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
-            if ( diff == 65535 )
+            if ( diff < 32768 )
+            {
+                printf("Pre-mature interrupt %d - %d = %d [%d]\n",
+                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                i = 0;
+                while ( metaData->triggerNumber < previousTriggerNumber && diff < 32768 )
+                {
+                    usleep( 200 );
+                    diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
+                    printf("   +---- %d ---- %d - %d = %d [%d]\n",
+                           i++, previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                }
+            }
+            else
             {
                 MOD->triggerCounterOffset += 65536;
                 printf("Roll over %d -> %d = %d [%d] ============================== %lu - %lu -> %d\n",
                        previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex,
                        rxTic, MOD->sampleCounter, ( int ) ( rxTic - MOD->sampleCounter ) );
-            }
-            else
-            {
-                printf("Phantom interrupt %d - %d = %d [%d]\n",
-                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
-                i = 0;
-                while ( metaData->triggerNumber < previousTriggerNumber )
-                {
-                    sem_wait( MOD->semRx );
-                    diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
-                    printf("----- %d ---- %d - %d = %d [%d]\n",
-                           i++, previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
-                }
             }
         }
 
@@ -142,7 +142,7 @@ void *dataCollector ( void *input )
         xv = RKGetInt16CDataFromPulse ( pulse, 1 );
         rxh = MOD->rxDmaBuf [ 0 ][ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf [ 1 ][ dmaIndex ].usrBuf;
-        if (stride > 1)
+        if ( stride > 1 )
         {
             for ( k = 0; k < gateCount; k++ )
             {
@@ -315,7 +315,7 @@ void *boardMonitor ( void *input )
         }
 
         // PRF from received pulses from channel 0
-        j =  MOD->dmaIndices [ 0 ];
+        j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
         prf = MOD->rxTic [ 0 ][ j ] - rxTic;
         rxTic = MOD->rxTic [ 0 ][ j ];
         lag = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
@@ -940,7 +940,11 @@ int rxInit ( MODULE_RESRC *MOD )
 
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
-    RKLog( "%s Use loopback = %d\n", MOD->name, MOD->useLoopback );
+    if ( MOD->verb && MOD->useLoopback )
+    {
+        RKLog( "%s Using loopback = %d\n", MOD->name, MOD->useLoopback );
+    }
+
     for ( i = 0; i < NUM_RX; i++ )
     {
         MOD->p716xAdcParams [ i ].dataSelect          = P716x_ADC_DATA_CTRL_USR_DATA_SEL_USER;
@@ -1493,7 +1497,7 @@ int txInit ( MODULE_RESRC *MOD )
     }
 
     // Derived expected returns for sanity checks
-    MOD->expectedTxCaptureCount = MOD->txBufSize * MOD->txDmaCount / sizeof ( RKInt16C );
+    MOD->expectedTxCaptureCount = TRXD_MAX_TX_SAMPLES * MOD->txDmaCount;
 
     status = P716xGetDacCaptCount ( MOD->p716xRegs.dacRegs [ dacChan ].ramCaptureCount );
 
