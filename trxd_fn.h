@@ -92,13 +92,16 @@ typedef struct MODULE_RESRC
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
-    volatile PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    volatile PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    bool                   wrDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned int           dmaIndices[ NUM_RX ];
     unsigned long          rxTic[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned long          rxLost[ NUM_RX ];
+    unsigned long          rxOverrunCounts;
+    unsigned long          rxUnderrunCounts;
 
     // Board Parameters: Health
     P716x_SYS_MON_VALUES   sysMonValues;

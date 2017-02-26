@@ -89,6 +89,16 @@ void *dataCollector ( void *input )
 
 #endif
 
+    // Reset some counters
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        MOD->rxLost [ i ] = 0;
+    }
+    MOD->rxUnderrunCounts = 0;
+    MOD->rxOverrunCounts = 0;
+    MOD->triggerCounter = 0;
+    MOD->triggerCounterOffset = 0;
+
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
     MOD->state |= ModuleStateDataCollectorReady;
@@ -107,9 +117,14 @@ void *dataCollector ( void *input )
     }
 
     // Initialize the conditions of triggerNumber. See below about triggerNumber.
-    for ( i = 0; i < NUM_RX_DMA_BUFS; i++) {
-        metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ] [ i ].usrBuf;
-        metaData->triggerNumber = i + 65280;
+    for ( k = 0; k < NUM_RX; k++ )
+    {
+        for ( i = 0; i < NUM_RX_DMA_BUFS; i++ )
+        {
+            metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ k ] [ i ].usrBuf;
+            metaData->triggerNumber = i + 65280;
+            MOD->wrDmaBuf [ k ] [ i ] = true;
+        }
     }
 
     // Getting busy
@@ -172,9 +187,10 @@ void *dataCollector ( void *input )
             int diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
             if ( diff == 256 || diff == -65280 )
             {
+                MOD->rxUnderrunCounts++;
                 if ( showWait )
                 {
-                    fprintf( stderr, "Pre-mature interrupt: %d - %d = %d [%d]  (%d %d)\n",
+                    fprintf( stderr, "Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
                             expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 }
                 i = 0;
@@ -189,8 +205,9 @@ void *dataCollector ( void *input )
             }
             else
             {
-                RKLog ( "%s Overrun %d. Trig %04Xh - %04Xh = %d [%d]  (%d %d)\n",
-                         MOD->name, overrunCount++, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
+                MOD->rxOverrunCounts++;
+                RKLog ( "%s Overrun %d. Trig %04Xh - %04Xh = %d [%d]  (%d %d) / %d\n",
+                         MOD->name, MOD->rxOverrunCounts, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ], overrunCount );
                 expectedTriggerNumber = metaData->triggerNumber;
                 MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
                 MOD->triggerCounter = MOD->triggerCounterOffset + RKPreviousModuloS( metaData->triggerNumber, 65536 );
@@ -236,6 +253,7 @@ void *dataCollector ( void *input )
         // Prepare for the next round
         for ( k = 0; k < NUM_RX; k++ )
         {
+            MOD->wrDmaBuf [ 0 ] [ dmaIndex ] = true;
             PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ k ] [ dmaIndex ] );
             PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ k ] [ dmaIndex ] );
         }
@@ -394,7 +412,8 @@ void *boardMonitor ( void *input )
                  "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
                  "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
-                 "\"NULL\":\"%d, %d, %d, %d\"}",
+                 "\"UnderOver\": [%s, %s], "
+                 "\"NULL\":[%d, %d, %d, %d]}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
@@ -404,6 +423,7 @@ void *boardMonitor ( void *input )
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
+                 RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ], n++ );
         RKSetHealthReady ( radar, health );
 
@@ -520,8 +540,6 @@ int exitHandler ( MODULE_RESRC *MOD )
         PTK716X_DMAClose ( MOD->hDev, MOD->rxDmaHandle [ i ] );
     }
 
-//    PTKIFC_MutexDestroy ( MOD->ifcArgs, 0 );
-
     if ( MOD->verb )
     {
         RKLog ( "%s Closing device ...", MOD->name );
@@ -537,7 +555,6 @@ int exitHandler ( MODULE_RESRC *MOD )
     free ( MOD->ifcArgs );
     
     // Release my creations
-
     if ( MOD->verb )
     {
         RKLog ( "%s All done.", MOD->name );
@@ -581,8 +598,7 @@ int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
     
     // Reset all registers to default values
     P716xResetRegs ( &moduleResrc->p716xRegs );
-    //DAC5688ResetDac5688Regs ( moduleResrc->p716xRegs.dacRegs [ 0 ].serialAddr );
-    
+
     // Load global parameter table with default values
     P716xSetGlobalDefaults ( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xGlobalParams );
     
@@ -985,10 +1001,12 @@ int rxInit ( MODULE_RESRC *MOD )
     // Derive the down-convert frequency
     k = 0;
     double downConvertFrequency = TRXD_IF_FREQ;
-    while ( downConvertFrequency >= 0.5 * TRXD_BRD_CLK_FREQ ) {
+    while ( downConvertFrequency >= 0.5 * TRXD_BRD_CLK_FREQ )
+    {
         downConvertFrequency -= TRXD_BRD_CLK_FREQ;
         k++;
-        if ( downConvertFrequency >= 0.5 * TRXD_IF_FREQ ) {
+        if ( downConvertFrequency >= 0.5 * TRXD_IF_FREQ )
+        {
             downConvertFrequency -= TRXD_BRD_CLK_FREQ;
         }
     }
@@ -1183,8 +1201,8 @@ int rxInit ( MODULE_RESRC *MOD )
             rxDmaDesc.linkCtrlWord
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128                                     // Depends on motherboard
-            | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+            | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256                                     // Depends on motherboard, most only support up to 256
+            | P716x_ADC_DMA_CWORD_START_MODE_MANUAL
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress ( MOD->rxDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
@@ -1203,7 +1221,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128                                 // P716x_META_DATA is only 64 bytes
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
@@ -1258,6 +1276,7 @@ int rxInit ( MODULE_RESRC *MOD )
         P716xSetAdcDmaCtrlDmaInFifoResetState ( MOD->p716xRegs.adcRegs [ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
     }
 
+    // Start the very first DMA of each RX channela
     for ( i = 0; i < NUM_RX; i++ )
     {
         P716xAdcDmaStart ( &MOD->p716xRegs, P716x_ADC1 + i );
@@ -1610,9 +1629,6 @@ int txInit ( MODULE_RESRC *MOD )
     P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
     P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RUN );
 
-    //status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_ALL_DATA_RCV );
-    //printf ( "---- Data Receive flag = 0x%016lx\n", status );
-
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
@@ -1620,7 +1636,7 @@ int txInit ( MODULE_RESRC *MOD )
     // Set the User LED to something we connected in user-app-container
     P716xSetLedCtrlUserLedSource ( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
 
-    // Start all the DMAs
+    // Start the very first DAC DMAs
     P716xDacDmaStart ( &MOD->p716xRegs, dacChan );
 
     MOD->state |= ModuleStateTransmitterInitialized;
@@ -1747,13 +1763,15 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-    //PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ] [ k ] );
-    //PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ adcChan ] [ k ] );
-    //PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ adcChan ] [ k ] );
-    //BaseboardDelayuS ( 100 );
-
     // Update DMA index for next iteration
-    MOD->dmaIndices [ adcChan ] = RKNextModuloS( k, NUM_RX_DMA_BUFS );
+    k = RKNextModuloS( k, NUM_RX_DMA_BUFS );
+    MOD->dmaIndices [ adcChan ] = k;
+
+    while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false )
+    {
+        BaseboardDelayuS( 10 );
+    }
+    P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + adcChan );
 
     // Post semaphore for dataCollector()
     if ( adcChan == 0 )
