@@ -69,13 +69,14 @@ void *dataCollector ( void *input )
 
     bool even = true;
 
-    int dmaIndex = 0;
-    int rx_err_count = 0;
+    int overrunCount = 0;
+    int rxErrorCount = 0;
 
     P716x_META_DATA *metaData;
 
     unsigned int expectedTriggerNumber = 1;
-    unsigned int dmaIndexFromMetaData;
+    unsigned int dmaIndexFromMetaData = 0;
+    unsigned int dmaIndex = 0;
 
 #if defined(_GNU_SOURCE)
 
@@ -118,11 +119,11 @@ void *dataCollector ( void *input )
         status = sem_wait( MOD->semRx );
         if ( status != 0 )
         {
-            if ( rx_err_count++ < 3 )
+            if ( rxErrorCount++ < 3 )
             {
                 RKLog ( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
             }
-            else if ( rx_err_count == 3 )
+            else if ( rxErrorCount == 3 )
             {
                 RKLog ( "%s Last message repeated 3 times.\n", MOD->name );
                 break;
@@ -153,8 +154,6 @@ void *dataCollector ( void *input )
 
         // Fill in the header data for RadarKit
         pulse = RKGetVacantPulse ( radar );
-        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
-        pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
         pulse->header.n = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
         pulse->header.gateCount = gateCount;
         pulse->header.gateSizeMeters = gateSize;
@@ -190,11 +189,16 @@ void *dataCollector ( void *input )
             }
             else
             {
-                fprintf ( stderr, "Overrun. %d - %d = %d [%d]  (%d %d)\n",
-                         expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
+                RKLog ( "%s Overrun %d. Trig %04Xh - %04Xh = %d [%d]  (%d %d)\n",
+                         MOD->name, overrunCount++, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 expectedTriggerNumber = metaData->triggerNumber;
+                MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
+                MOD->triggerCounter = MOD->triggerCounterOffset + RKPreviousModuloS( metaData->triggerNumber, 65536 );
             }
         }
+
+        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
+        pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
 
         // Fill in the samples for RadarKit
         xh = RKGetInt16CDataFromPulse ( pulse, 0 );
@@ -434,7 +438,7 @@ int abortDMAs ( MODULE_RESRC *MOD )
     DWORD status;
 
     // Abort Tx DMA
-    status = PTK716X_intDisable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_ALL );
+    status = PTK716X_intDisable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1, P716x_DAC_INTR_REG_MASK );
     if ( status != PTK716X_STATUS_OK )
     {
         RKLog ( "%s Error disabling interrupt of DAC.", MOD->name );
@@ -455,7 +459,7 @@ int abortDMAs ( MODULE_RESRC *MOD )
         P716xAdcDmaAbort ( &MOD->p716xRegs, P716x_ADC1 + i );
 
         // Abort Rx DMA
-        status = PTK716X_intDisable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END );
+        status = PTK716X_intDisable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_REG_MASK );
         if ( status != PTK716X_STATUS_OK )
         {
             RKLog ( "%s Error disabling interrupt of ADC [%d].", MOD->name, i );
@@ -1719,6 +1723,7 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
     // Confirm this is a wanted interrupt
     if ( ( intResult->intFlag & P716x_DAC_INTR_TRIG_CMPLT ) == 0 )
     {
+        fprintf ( stderr, "Unwanted DAC interrupt 0x%lx.\n", intResult->intFlag );
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
@@ -1730,9 +1735,9 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
 void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
     // Confirm this is a wanted interrupt
-    if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) != P716x_ADC_INTR_LINK_END )
+    if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) == 0 )
     {
-        fprintf ( stderr, "Unwanted ADC int  0x%lx.\n", intResult->intFlag );
+        fprintf ( stderr, "Unwanted ADC interrupt 0x%lx.\n", intResult->intFlag );
         return;
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) userData;
