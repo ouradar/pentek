@@ -133,7 +133,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     char str[64], s1[64], s2[64];
     double fval1, fval2;
 
-    sprintf(response[0], "NAK.");
+    sprintf(response, "NAK.");
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);

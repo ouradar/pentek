@@ -42,7 +42,8 @@ void *dataCollector ( void *input )
 
     P716x_META_DATA *metaData;
 
-    unsigned int previousTriggerNumber = 0;
+    unsigned int expectedTriggerNumber = 1;
+    unsigned int dmaIndexFromMetaData;
 
 #if defined(_GNU_SOURCE)
 
@@ -64,7 +65,7 @@ void *dataCollector ( void *input )
 
     const int stride = 1;
     int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
-    float gateSize = 0.5f * 3.0e8f / (MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) *  (float ) stride;
+    float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) *  ( float ) stride;
 
     if ( MOD->verb )
     {
@@ -95,45 +96,53 @@ void *dataCollector ( void *input )
             break;
         }
 
+        // Grab the meta data
         metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
 
-        //unsigned int metaDmaIndex = P716xGetMetaDataParam(metaData, P716x_META_DATA_LINK_NUM);
+        // Meta data contains DMA index; divide by 2 since we are doing flip-flop between RX samples and metadata
+        dmaIndexFromMetaData = P716xGetMetaDataParam ( metaData, P716x_META_DATA_LINK_NUM ) / 2;
+        if ( dmaIndex != dmaIndexFromMetaData )
+        {
+            fprintf( stderr, "Inconsitency %d %d\n", dmaIndex, dmaIndexFromMetaData );
+        }
+
+//        fprintf(stderr, "triggerCounter = %d / %d\n", MOD->triggerCounter, MOD->triggerCounterOffset);
 
         // Fill in the header data for RadarKit
         pulse = RKGetVacantPulse ( radar );
         pulse->header.gateCount = gateCount;
-        pulse->header.i = MOD->triggerCounter;
-        pulse->header.t = MOD->tic;
-        pulse->header.n = MOD->sampleCounter;
+        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, even metaData->triggerNumber = 1
+        pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
+        pulse->header.n = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
         pulse->header.gateSizeMeters = gateSize;
 
         MOD->sampleCounter++;
 
-        //printf("metaData->triggerNumber = %d\n", metaData->triggerNumber);
+        //fprintf( stderr, "metaData->triggerNumber = %d / %d [%d]\n", metaData->triggerNumber, expectedTriggerNumber, dmaIndex );
 
-        if ( metaData->triggerNumber < previousTriggerNumber )
+        // triggerNumber is actually a uint16_t counter in the gate array.
+        // Since there are 256 link descriptors, the difference on the same spot should always be 256
+        // Expected trigger number can be derived.
+        // If it is triggerNumber is less than expectedTriggerNumber, there are two possibilities:
+        // 1) The triggerCounter is 256 smaller than expectedTriggerCounter, the meta data has not been transferred.
+        // 2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field
+        //    This happens when expectedTriggerCounter is in [0 - 255] but old triggerCounter is in [65280 - 65535] (last 256 values)
+        if ( metaData->triggerNumber != expectedTriggerNumber )
         {
-            unsigned long rxTic = MOD->rxTic [ 0 ][ dmaIndex ];
-            int diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
-            if ( diff < 32768 )
+            int diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
+            fprintf("diff = %d\n", diff);
+            if ( diff == 256 || diff == -65280 )
             {
-                printf("Pre-mature interrupt %d - %d = %d [%d]\n",
-                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                printf("Pre-mature interrupt: %d - %d = %d [%d]\n",
+                       expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
                 i = 0;
-                while ( metaData->triggerNumber < previousTriggerNumber && diff < 32768 )
+                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
                 {
-                    usleep( 200 );
-                    diff = ( int ) ( previousTriggerNumber - metaData->triggerNumber );
-                    printf("   +---- %d ---- %d - %d = %d [%d]\n",
-                           i++, previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                    BaseboardDelayuS( 100 );
+                    diff = ( int ) ( expectedTriggerNumber - metaData->triggerNumber );
+                    printf("       +---- %2d ---: %d - %d = %d [%d]\n",
+                           i++, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
                 }
-            }
-            else
-            {
-                MOD->triggerCounterOffset += 65536;
-                printf("Roll over %d -> %d = %d [%d] ============================== %lu - %lu -> %d\n",
-                       previousTriggerNumber, metaData->triggerNumber, diff, dmaIndex,
-                       rxTic, MOD->sampleCounter, ( int ) ( rxTic - MOD->sampleCounter ) );
             }
         }
 
@@ -168,10 +177,14 @@ void *dataCollector ( void *input )
         }
 
         // Prepare for the next round
-        previousTriggerNumber = metaData->triggerNumber;
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
-
+        expectedTriggerNumber = RKNextModuloS(expectedTriggerNumber, 65536);
         dmaIndex = RKNextModuloS ( dmaIndex, NUM_RX_DMA_BUFS );
+        if ( expectedTriggerNumber == 0 )
+        {
+            printf("Roll over ============================== %d\n", dmaIndex);
+            MOD->triggerCounterOffset += 65536;
+        }
     }
 
     if ( MOD->verb > 1 )
@@ -230,7 +243,7 @@ void *boardMonitor ( void *input )
     int lowPowerCount = 0;
 
     int n = 0;
-    int lag;
+    int lag[2];
     unsigned long rxTic = 0;
 
     while ( MOD->state & ModuleStateActive )
@@ -318,7 +331,8 @@ void *boardMonitor ( void *input )
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
         prf = MOD->rxTic [ 0 ][ j ] - rxTic;
         rxTic = MOD->rxTic [ 0 ][ j ];
-        lag = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
+        lag[ 0 ] = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
+        lag[ 1 ] = ( int ) ( MOD->rxTic [ 1 ][ j ] - MOD->sampleCounter );
 
         // Get vacant health node from RadarKit
         health = RKGetVacantHealth ( radar, RKHealthNodeTransceiver );
@@ -333,7 +347,7 @@ void *boardMonitor ( void *input )
                  "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
-                 "\"NULL\":\"%d, %d, %d\"}",
+                 "\"NULL\":\"%d, %d, %d, %d\"}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
@@ -343,7 +357,7 @@ void *boardMonitor ( void *input )
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 n++, radar->healthIndex, lag );
+                 n++, radar->healthIndex, lag [ 0 ], lag [ 1 ] );
         RKSetHealthReady ( radar, health );
 
         // Sleep for a second, do it this way allows a responsive exit
@@ -352,8 +366,8 @@ void *boardMonitor ( void *input )
             usleep ( 100000 );
         }
 
-        if ( MOD->triggerCounter > 10000 && pow_min [ 1 ] < -30.0 ) {
-            RKLog( "%s Lost power %d (n = %d).\n", MOD->name, lowPowerCount, n );
+        if ( MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 ) {
+            RKLog( "%s Lost power to %.2f dBm   count = %d  (stat n = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, n );
 //            if ( lowPowerCount++ > 3 )
 //            {
 //                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
@@ -1600,6 +1614,10 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
 
     MOD->rxTic [ adcChan ] [ dmaIndex ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
+
+    PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ] [ dmaIndex ] );
+    PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ adcChan ] [ dmaIndex ] );
+    BaseboardDelayuS ( 100 );
 
     // Update DMA index for next iteration
     MOD->dmaIndices [ adcChan ] = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
