@@ -18,7 +18,39 @@
 
 #define SEMAPHORE_NAME "rk-trx"
 
+#pragma mark - Local Functions
+
+int healthToEnum ( double x, double lowLevel, double highLevel)
+{
+    double safeLevel = 0.3 * lowLevel + 0.7 * highLevel;
+    if (x < lowLevel)
+    {
+        return -1;
+    }
+    else if (x < safeLevel)
+    {
+        return 0;
+    }
+    else if (x < highLevel)
+    {
+        return 1;
+    }
+    return 2;
+}
+
+int checkGateCount ( MODULE_RESRC *MOD )
+{
+    if ( MOD->rxGateCount > TRXD_BRD_CLK_FREQ / MOD->ddcDecimation * MOD->prt_1 )
+    {
+        RKLog ( "%s ERROR. Receive length cannot be longer than the PRT.\n", MOD->name );
+        return 1;
+    }
+    return 0;
+}
+
+
 // -------------------------------------------------------------------------------------------------
+#pragma mark - Threads
 
 void *dataCollector ( void *input )
 {
@@ -139,9 +171,9 @@ void *dataCollector ( void *input )
                 while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
                 {
                     BaseboardDelayuS( 100 );
-                    diff = ( int ) ( expectedTriggerNumber - metaData->triggerNumber );
-                    printf("       +---- %2d ---: %d - %d = %d [%d]\n",
-                           i++, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                    diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
+                    printf("        +---- %2d ---: %d - %d = %d\n",
+                           i++, expectedTriggerNumber, metaData->triggerNumber, diff );
                 }
             }
         }
@@ -196,24 +228,6 @@ void *dataCollector ( void *input )
 }
 
 // -------------------------------------------------------------------------------------------------
-
-int healthToEnum ( double x, double lowLevel, double highLevel)
-{
-    double safeLevel = 0.3 * lowLevel + 0.7 * highLevel;
-    if (x < lowLevel)
-    {
-        return -1;
-    }
-    else if (x < safeLevel)
-    {
-        return 0;
-    }
-    else if (x < highLevel)
-    {
-        return 1;
-    }
-    return 2;
-}
 
 void *boardMonitor ( void *input )
 {
@@ -344,9 +358,9 @@ void *boardMonitor ( void *input )
                  "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
+                 "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
                  "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
-                 "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
                  "\"NULL\":\"%d, %d, %d, %d\"}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
@@ -354,9 +368,9 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
+                 RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
-                 RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  n++, radar->healthIndex, lag [ 0 ], lag [ 1 ] );
         RKSetHealthReady ( radar, health );
 
@@ -382,6 +396,8 @@ void *boardMonitor ( void *input )
 }
 
 // -------------------------------------------------------------------------------------------------
+
+#pragma mark - Transceiver Module
 
 int abortDMAs ( MODULE_RESRC *MOD )
 {
@@ -1154,7 +1170,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
@@ -1165,7 +1181,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 = ( 0 << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
-                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
+                | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
                 | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
@@ -1579,6 +1595,91 @@ int txInit ( MODULE_RESRC *MOD )
     return 0;
 }
 
+void startModule ( MODULE_RESRC *MOD )
+{
+    sem_t *sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+    if ( sem == SEM_FAILED )
+    {
+        if ( MOD->verb > 1 )
+        {
+            RKLog( ">%s Info. Semaphore %s exists. Try to remove and recreate.\n", MOD->name, SEMAPHORE_NAME );
+        }
+        if ( sem_unlink( SEMAPHORE_NAME ) )
+        {
+            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
+        }
+        // 2nd trial
+        sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+        if ( sem == SEM_FAILED )
+        {
+            RKLog(">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME);
+        }
+        else if ( MOD->verb > 1 )
+        {
+            RKLog(">%s Info. Semaphore %s removed and recreated.\n", MOD->name, SEMAPHORE_NAME);
+        }
+    }
+    MOD->semRx = sem;
+    MOD->state |= ModuleStateActive;
+
+    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
+    {
+        RKLog ( "ERROR. Failed setting up sync boardMonitor().\n" );
+    }
+
+    if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
+    {
+        RKLog ( "ERROR. Failed setting up dataCollector().\n" );
+    }
+
+    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
+    {
+        usleep ( 10000 );
+    }
+
+    if ( MOD->verb )
+    {
+        RKLog ( "%s Start pulsing ...\n", MOD->name );
+    }
+
+    BaseboardDelayuS( 100 );
+
+    startPulsing ( MOD );
+}
+
+void stopModule ( MODULE_RESRC *MOD )
+{
+    stopPulsing ( MOD );
+
+#ifdef DEBUG_HEAVY
+
+    FILE *fid = fopen ( "dac5866-reg.txt", "w" );
+    DAC5688RegDump ( ( unsigned int * )MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, fid );
+    fclose ( fid );
+
+#endif
+
+    if ( MOD->state & ModuleStateActive )
+    {
+        MOD->state ^= ModuleStateActive;
+
+        // Post semaphore for dataCollector()
+        sem_post( MOD->semRx );
+
+        pthread_join ( MOD->tidDataCollector, NULL );
+        RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
+        pthread_join ( MOD->tidBoardMonitor, NULL );
+        RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+
+        if ( sem_unlink( SEMAPHORE_NAME ) )
+        {
+            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
+        }
+    }
+    
+    abortDMAs( MOD );
+}
+
 // ----------------------------------------------------------------------------------------------------
 
 #pragma mark - Interrupt Handlers
@@ -1598,10 +1699,6 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
 
 void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RESULT *intResult )
 {
-//    fprintf( stderr, "intResult[%d] = 0x%08x 0x%08x -> 0x%08x\n",
-//            ( int ) adcChan, ( int ) intResult->intFlag, ( int ) intResult->intCounter, ( int ) ( intResult->intCounter & 0x7F ) );
-
-
     // Confirm this is a wanted interrupt
     if ( ( intResult->intFlag & P716x_ADC_INTR_LINK_END ) != P716x_ADC_INTR_LINK_END )
     {
@@ -1610,17 +1707,18 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) userData;
 
-    unsigned int dmaIndex = MOD->dmaIndices [ adcChan ];
+    unsigned int k = MOD->dmaIndices [ adcChan ];
 
-    MOD->rxTic [ adcChan ] [ dmaIndex ] = intResult->intCounter;
+    MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-    PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ] [ dmaIndex ] );
-    PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ adcChan ] [ dmaIndex ] );
-    BaseboardDelayuS ( 100 );
+    PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ adcChan ] [ k ] );
+    PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ adcChan ] [ k ] );
+    //PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ adcChan ] [ k ] );
+    //BaseboardDelayuS ( 100 );
 
     // Update DMA index for next iteration
-    MOD->dmaIndices [ adcChan ] = RKNextModuloS( dmaIndex, NUM_RX_DMA_BUFS );
+    MOD->dmaIndices [ adcChan ] = RKNextModuloS( k, NUM_RX_DMA_BUFS );
 
     // Post semaphore for dataCollector()
     if ( adcChan == 0 )
@@ -1680,100 +1778,7 @@ void stopPulsing ( MODULE_RESRC *MOD )
     trigModuleStop ( MOD->trig );
 }
 
-void startModule ( MODULE_RESRC *MOD )
-{
-    sem_t *sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
-    if ( sem == SEM_FAILED )
-    {
-        if ( MOD->verb > 1 )
-        {
-            RKLog( ">%s Info. Semaphore %s exists. Try to remove and recreate.\n", MOD->name, SEMAPHORE_NAME );
-        }
-        if ( sem_unlink( SEMAPHORE_NAME ) )
-        {
-            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
-        }
-        // 2nd trial
-        sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
-        if ( sem == SEM_FAILED )
-        {
-            RKLog(">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME);
-        }
-        else if ( MOD->verb > 1 )
-        {
-            RKLog(">%s Info. Semaphore %s removed and recreated.\n", MOD->name, SEMAPHORE_NAME);
-        }
-    }
-    MOD->semRx = sem;
-    MOD->state |= ModuleStateActive;
-
-    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
-    {
-        RKLog ( "ERROR. Failed setting up sync boardMonitor().\n" );
-    }
-
-    if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
-    {
-        RKLog ( "ERROR. Failed setting up dataCollector().\n" );
-    }
-
-    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
-    {
-        usleep ( 10000 );
-    }
-
-    if ( MOD->verb )
-    {
-        RKLog ( "%s Start pulsing ...\n", MOD->name );
-    }
-
-    BaseboardDelayuS( 100 );
-
-    startPulsing ( MOD );
-}
-
-void stopModule ( MODULE_RESRC *MOD )
-{
-    stopPulsing ( MOD );
-
-    #ifdef DEBUG_HEAVY
-
-    FILE *fid = fopen ( "dac5866-reg.txt", "w" );
-    DAC5688RegDump ( ( unsigned int * )MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, fid );
-    fclose ( fid );
-
-    #endif
-
-    if ( MOD->state & ModuleStateActive )
-    {
-        MOD->state ^= ModuleStateActive;
-        
-        // Post semaphore for dataCollector()
-        sem_post( MOD->semRx );
-
-        pthread_join ( MOD->tidDataCollector, NULL );
-        RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
-        pthread_join ( MOD->tidBoardMonitor, NULL );
-        RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
-
-        if ( sem_unlink( SEMAPHORE_NAME ) )
-        {
-            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
-        }
-    }
-
-    abortDMAs( MOD );
-}
-
-int checkGateCount ( MODULE_RESRC *MOD )
-{
-    if ( MOD->rxGateCount > TRXD_BRD_CLK_FREQ / MOD->ddcDecimation * MOD->prt_1 )
-    {
-        RKLog ( "%s ERROR. Receive length cannot be longer than the PRT.\n", MOD->name );
-        return 1;
-    }
-    return 0;
-}
+#pragma mark - Waveform
 
 // This function should follow by txInit()
 int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )

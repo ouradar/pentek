@@ -168,9 +168,11 @@ enum TRXD_EXIT_CODE {
     TRXD_EXIT_CODE_UNKNOWN
 };
 
+// Surrogate workers
 void *dataCollector( void *input );
 void *boardBusMonitor( void *input );
 
+// Transceiver module
 int exitHandler( MODULE_RESRC *moduleResrc );
 int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
 int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
@@ -180,6 +182,10 @@ int moduleInit( MODULE_RESRC *MOD );
 int rxInit( MODULE_RESRC *MOD );
 int txInit( MODULE_RESRC *MOD );
 int upload( MODULE_RESRC *MOD );
+
+void startModule( MODULE_RESRC *MOD );
+void stopModule( MODULE_RESRC *MOD );
+void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
 // Delegate functions for interrupt handling
 void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
@@ -192,9 +198,6 @@ void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 )
 void startPulsing( MODULE_RESRC *MOD );
 void stopPulsing( MODULE_RESRC *MOD );
 
-void startModule( MODULE_RESRC *MOD );
-void stopModule( MODULE_RESRC *MOD );
-void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
 // Waveforms
 int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );
