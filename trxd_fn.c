@@ -105,6 +105,12 @@ void *dataCollector ( void *input )
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
     }
 
+    // Initialize the conditions of triggerNumber. See below about triggerNumber.
+    for ( i = 0; i < NUM_RX_DMA_BUFS; i++) {
+        metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ] [ i ].usrBuf;
+        metaData->triggerNumber = i + 65280;
+    }
+
     // Getting busy
     while ( MOD->state & ModuleStateActive )
     {
@@ -142,39 +148,42 @@ void *dataCollector ( void *input )
 
         // Fill in the header data for RadarKit
         pulse = RKGetVacantPulse ( radar );
-        pulse->header.gateCount = gateCount;
-        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, even metaData->triggerNumber = 1
+        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
         pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
         pulse->header.n = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
+        pulse->header.gateCount = gateCount;
         pulse->header.gateSizeMeters = gateSize;
-
-        MOD->sampleCounter++;
 
         //fprintf( stderr, "metaData->triggerNumber = %d / %d [%d]\n", metaData->triggerNumber, expectedTriggerNumber, dmaIndex );
 
-        // triggerNumber is actually a uint16_t counter in the gate array.
+        // metaData->triggerNumber is actually a uint16_t counter in the gate array.
         // Since there are 256 link descriptors, the difference on the same spot should always be 256
-        // Expected trigger number can be derived.
-        // If it is triggerNumber is less than expectedTriggerNumber, there are two possibilities:
-        // 1) The triggerCounter is 256 smaller than expectedTriggerCounter, the meta data has not been transferred.
-        // 2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field
+        // The expected trigger number can be derived.
+        // If it is metaData->triggerNumber is less than expectedTriggerNumber, there are a few possibilities:
+        // (1) The triggerCounter is 256 smaller than expectedTriggerCounter, the meta data has not been transferred.
+        // (2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field
         //    This happens when expectedTriggerCounter is in [0 - 255] but old triggerCounter is in [65280 - 65535] (last 256 values)
+        // (3) Differences other than (1) and (2) would be considerred overrun
         if ( metaData->triggerNumber != expectedTriggerNumber )
         {
             int diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
-            fprintf("diff = %d\n", diff);
             if ( diff == 256 || diff == -65280 )
             {
-                printf("Pre-mature interrupt: %d - %d = %d [%d]\n",
-                       expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex );
+                fprintf(stderr, "Pre-mature interrupt: %d - %d = %d [%d]  (%d %d)\n",
+                       expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 i = 0;
                 while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
                 {
                     BaseboardDelayuS( 100 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
-                    printf("        +---- %2d ---: %d - %d = %d\n",
-                           i++, expectedTriggerNumber, metaData->triggerNumber, diff );
+                    fprintf(stderr, "        +---- %2d ---: %d - %d = %d [%d]  (%d %d)\n",
+                           i++, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ]  );
                 }
+            }
+            else
+            {
+                fprintf(stderr, "Overrun. %d - %d = %d\n", expectedTriggerNumber, metaData->triggerNumber, diff);
+                expectedTriggerNumber = metaData->triggerNumber;
             }
         }
 
@@ -209,6 +218,7 @@ void *dataCollector ( void *input )
         }
 
         // Prepare for the next round
+        MOD->sampleCounter++;
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
         expectedTriggerNumber = RKNextModuloS(expectedTriggerNumber, 65536);
         dmaIndex = RKNextModuloS ( dmaIndex, NUM_RX_DMA_BUFS );
@@ -260,6 +270,11 @@ void *boardMonitor ( void *input )
     int lag[2];
     unsigned long rxTic = 0;
 
+    RKPulse *pulse;
+    RKComplex *x;
+
+    const float pow_cor = 108.5;
+
     while ( MOD->state & ModuleStateActive )
     {
         status = P716xGetClkCtrlStatCdcStatus ( MOD->p716xRegs.clockControlStatus, P716x_CDC_CLKB, P716x_CDC_CLK_STAT_DETECT );
@@ -302,14 +317,10 @@ void *boardMonitor ( void *input )
         // The pulse index to inspect
         k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
 
-        RKPulse *pulse;
-        RKComplex *x;
-
         float pow;
         float pow_max [2] = {0.0f, 0.0f};
         float pow_min [2] = {LONG_MAX, LONG_MAX};
         float pow_mean [2] = {0.0f, 0.0f};
-        const float pow_cor = 108.5;
 
         N = 0;
         for ( j = 0; j < MOD->txDmaCount; j++ ) {
@@ -361,7 +372,7 @@ void *boardMonitor ( void *input )
                  "\"PRF\":{\"Value\":%s Hz, \"Enum\":%d, \"Target\":\"%s Hz\"}, "
                  "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
-                 "\"NULL\":\"%d, %d, %d, %d\"}",
+                 "\"NULL\":\"%d, %d, %d\"}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
@@ -371,7 +382,7 @@ void *boardMonitor ( void *input )
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
-                 n++, radar->healthIndex, lag [ 0 ], lag [ 1 ] );
+                 lag [ 0 ], lag [ 1 ], n++ );
         RKSetHealthReady ( radar, health );
 
         // Sleep for a second, do it this way allows a responsive exit
