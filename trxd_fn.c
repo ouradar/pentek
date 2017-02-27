@@ -57,7 +57,7 @@ void *dataCollector ( void *input )
     int i, k;
     int status;
     
-    MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
+    MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
 
     RKRadar *radar = MOD->radar;
     RKPulse *pulse;
@@ -69,7 +69,6 @@ void *dataCollector ( void *input )
 
     bool even = true;
 
-    int overrunCount = 0;
     int rxErrorCount = 0;
 
     P716x_META_DATA *metaData;
@@ -82,10 +81,10 @@ void *dataCollector ( void *input )
 
     // Set my CPU core
     cpu_set_t cpuset;
-    CPU_ZERO(&cpuset);
-    CPU_SET(18, &cpuset);
-    sched_setaffinity(0, sizeof(cpuset), &cpuset);
-    pthread_setaffinity_np(me->tid, sizeof(cpu_set_t), &cpuset);
+    CPU_ZERO ( &cpuset );
+    CPU_SET ( 18, &cpuset );
+    sched_setaffinity ( 0, sizeof ( cpuset ), &cpuset );
+    pthread_setaffinity_np ( me->tid, sizeof( cpu_set_t ), &cpuset );
 
 #endif
 
@@ -98,6 +97,17 @@ void *dataCollector ( void *input )
     MOD->rxOverrunCounts = 0;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
+
+    // Initialize the conditions of triggerNumber. See below about triggerNumber.
+    for ( k = 0; k < NUM_RX; k++ )
+    {
+        for ( i = 0; i < NUM_RX_DMA_BUFS; i++ )
+        {
+            metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ k ] [ i ].usrBuf;
+            metaData->triggerNumber = i + 65280;
+            MOD->wrDmaBuf [ k ] [ i ] = true;
+        }
+    }
 
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
@@ -116,27 +126,15 @@ void *dataCollector ( void *input )
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
     }
 
-    // Initialize the conditions of triggerNumber. See below about triggerNumber.
-    for ( k = 0; k < NUM_RX; k++ )
-    {
-        for ( i = 0; i < NUM_RX_DMA_BUFS; i++ )
-        {
-            metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ k ] [ i ].usrBuf;
-            metaData->triggerNumber = i + 65280;
-            MOD->wrDmaBuf [ k ] [ i ] = true;
-        }
-    }
-
     // Getting busy
     while ( MOD->state & ModuleStateActive )
     {
-        //status = PTKIFC_SemaphoreWait ( MOD->ifcArgs, 4, 0 );
         status = sem_wait( MOD->semRx );
         if ( status != 0 )
         {
             if ( rxErrorCount++ < 3 )
             {
-                RKLog ( "%s Error in PTKIFC_SemaphoreWait()\n", MOD->name );
+                RKLog ( "%s Error in sem_wait()\n", MOD->name );
             }
             else if ( rxErrorCount == 3 )
             {
@@ -156,6 +154,7 @@ void *dataCollector ( void *input )
             PTK716X_DMASyncIo ( &MOD->rxDmaBuf[ k ] [ dmaIndex ] );
             PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ dmaIndex ] );
         }
+        BaseboardDelayuS( 1 );
 
         // Grab the meta data
         metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ][ dmaIndex ].usrBuf;
@@ -169,7 +168,6 @@ void *dataCollector ( void *input )
 
         // Fill in the header data for RadarKit
         pulse = RKGetVacantPulse ( radar );
-        pulse->header.n = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
         pulse->header.gateCount = gateCount;
         pulse->header.gateSizeMeters = gateSize;
 
@@ -181,40 +179,37 @@ void *dataCollector ( void *input )
         // (2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field
         //    This happens when expectedTriggerCounter is in [0 - 255] but old triggerCounter is in [65280 - 65535] (last 256 values)
         // (3) Differences other than (1) and (2) would be considerred overrun
-        bool showWait = false;
         if ( metaData->triggerNumber != expectedTriggerNumber )
         {
             int diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
             if ( diff == 256 || diff == -65280 )
             {
                 MOD->rxUnderrunCounts++;
-                if ( showWait )
-                {
-                    fprintf( stderr, "Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
-                            expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
-                }
+                RKLog( "%s Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
+                        MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 i = 0;
                 while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
                 {
-                    BaseboardDelayuS( 100 );
+                    BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
-                    if ( showWait )
-                        fprintf ( stderr, "        +---- %2d ---: %d - %d = %d\n",
-                                i++, expectedTriggerNumber, metaData->triggerNumber, diff );
+                    RKLog ( "%s        +---- %2d ---: %d - %d = %d\n",
+                            MOD->name, i, expectedTriggerNumber, metaData->triggerNumber, diff );
+                    i++;
                 }
             }
             else
             {
                 MOD->rxOverrunCounts++;
                 RKLog ( "%s Overrun %d. Trig %04Xh - %04Xh = %d [%d]  (%d %d) / %d\n",
-                         MOD->name, MOD->rxOverrunCounts, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ], overrunCount );
+                         MOD->name, MOD->rxOverrunCounts, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ], MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
                 expectedTriggerNumber = metaData->triggerNumber;
                 MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
                 MOD->triggerCounter = MOD->triggerCounterOffset + RKPreviousModuloS( metaData->triggerNumber, 65536 );
             }
         }
 
-        pulse->header.i = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
+        pulse->header.n = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
+        pulse->header.i = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
         pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
 
         // Fill in the samples for RadarKit
@@ -253,9 +248,9 @@ void *dataCollector ( void *input )
         // Prepare for the next round
         for ( k = 0; k < NUM_RX; k++ )
         {
-            MOD->wrDmaBuf [ 0 ] [ dmaIndex ] = true;
             PTK716X_DMASyncCpu ( &MOD->rxDmaBuf [ k ] [ dmaIndex ] );
             PTK716X_DMASyncCpu ( &MOD->mdDmaBuf [ k ] [ dmaIndex ] );
+            MOD->wrDmaBuf [ k ] [ dmaIndex ] = true;
         }
         MOD->sampleCounter++;
         MOD->triggerCounter = MOD->triggerCounterOffset + metaData->triggerNumber;
@@ -413,7 +408,8 @@ void *boardMonitor ( void *input )
                  "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"Min\":\"%.3f dBm\"}, "
                  "\"UnderOver\": [%s, %s], "
-                 "\"NULL\":[%d, %d, %d, %d]}",
+                 "\"Lags\":[%d, %d, %d], "
+                 "\"NULL\":[%d]}",
                  refClock ? "true" : "false", refClock ? 1 : 0,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
@@ -424,7 +420,8 @@ void *boardMonitor ( void *input )
                  pow_mean [ 0 ], 1, pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], 1, pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
-                 lag [ 0 ], lag [ 1 ], lag [ 2 ], n++ );
+                 lag [ 0 ], lag [ 1 ], lag [ 2 ],
+                 n++ );
         RKSetHealthReady ( radar, health );
 
         // Sleep for a second, do it this way allows a responsive exit
@@ -1703,7 +1700,7 @@ void stopModule ( MODULE_RESRC *MOD )
 #ifdef DEBUG_HEAVY
 
     FILE *fid = fopen ( "dac5866-reg.txt", "w" );
-    DAC5688RegDump ( ( unsigned int * )MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, fid );
+    DAC5688RegDump ( ( unsigned int * ) MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, fid );
     fclose ( fid );
 
 #endif
@@ -1742,7 +1739,7 @@ void dacDmaIntHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RE
         fprintf ( stderr, "Unwanted DAC interrupt 0x%lx.\n", intResult->intFlag );
         return;
     }
-    MODULE_RESRC *MOD = ( MODULE_RESRC * )userData;
+    MODULE_RESRC * MOD = ( MODULE_RESRC * ) userData;
 
     MOD->txTic = intResult->intCounter;
 }
@@ -1763,21 +1760,24 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-    // Update DMA index for next iteration
-    k = RKNextModuloS( k, NUM_RX_DMA_BUFS );
-    MOD->dmaIndices [ adcChan ] = k;
-
-    while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false )
-    {
-        BaseboardDelayuS( 10 );
-    }
-    P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + adcChan );
-
     // Post semaphore for dataCollector()
     if ( adcChan == 0 )
     {
         sem_post( MOD->semRx );
     }
+
+    // Update DMA index for next iteration
+    k = RKNextModuloS( k, NUM_RX_DMA_BUFS );
+
+    while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
+    {
+        fprintf( stderr, "Wait until it is safe to transfer.  adcChan = %lu   k = %d\n", adcChan, k );
+        BaseboardDelayuS( 100 );
+    }
+    P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 + adcChan );
+    MOD->wrDmaBuf [ adcChan ] [ k ] = false;
+
+    MOD->dmaIndices [ adcChan ] = k;
 }
 
 void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
@@ -1804,20 +1804,20 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->trig->prt_2 = ( uint32_t )( round ( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
     if ( MOD->prt_1 != MOD->prt_2 )
     {
-        RKLog("%s PRF_1 = " UNDERLINE("%s Hz) ") " (%s)   PRF_2 = " UNDERLINE("%s Hz") " (%s)",
+        RKLog( "%s PRF_1 = " UNDERLINE("%s Hz) ") " (%s)   PRF_2 = " UNDERLINE("%s Hz") " (%s)",
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ),
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_2 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_2 ) );
     }
     else if ( MOD->verb )
     {
-        RKLog("%s PRF = \033[4m%s Hz\033[24m (FPGA count = %s)",
+        RKLog( "%s PRF = \033[4m%s Hz\033[24m (FPGA count = %s)",
               MOD->name,
-              RKIntegerToCommaStyleString ( round(1.0 / MOD->prt_1)), RKIntegerToCommaStyleString ( MOD->trig->prt_1));
+              RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ) );
     }
     MOD->rxGateCount = (MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount);
-    RKLog("%s Maximum sample count = " UNDERLINE("%s") "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount));
+    RKLog( "%s Maximum sample count = " UNDERLINE("%s") "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
 }
 
@@ -1870,7 +1870,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     MOD->txDmaCount = waveform->count;
 
     // Set the external triggers to match the pulse width
-    for ( j = 0; j < 8; j++ ) {
+    for ( j = 0; j < 8; j++ )
+    {
         MOD->trig->port [ j ].width = MOD->txGateCount + 4;
     }
 

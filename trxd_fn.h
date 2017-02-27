@@ -92,9 +92,9 @@ typedef struct MODULE_RESRC
     P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
     P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
     PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
-    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    bool                   wrDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Buffers for receive sample
+    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Buffers for meta data
+    bool                   wrDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Write ready flag of the DMAs
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
     unsigned int           dmaIndices[ NUM_RX ];

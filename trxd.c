@@ -217,7 +217,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
         case 's':
             // Status string
-            sprintf(response, "rxTic = %lu %lu %lu   counters = %llu %llu" RKEOL, MOD->rxTic[0], MOD->rxTic[1], MOD->rxTic[2], MOD->triggerCounter, MOD->sampleCounter);
+            k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
+            sprintf(response, "rxTic = %lu %lu %lu   counters = %llu %llu" RKEOL,
+                    MOD->rxTic[0][k], MOD->rxTic[1][k], MOD->rxTic[2][k], MOD->triggerCounter, MOD->sampleCounter);
             break;
 
         case 'T':
