@@ -218,8 +218,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         case 's':
             // Status string
             k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-            sprintf(response, "rxTic = %lu %lu %lu   counters = %llu %llu" RKEOL,
-                    MOD->rxTic[0][k], MOD->rxTic[1][k], MOD->rxTic[2][k], MOD->triggerCounter, MOD->sampleCounter);
+            sprintf(response, "rxTic = %s / %s / %s   counters = %s (ReadyFlow) / %s (User)" RKEOL,
+                    RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
+                    RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
+                    RKIntegerToCommaStyleString(MOD->rxTic[2][k]),
+                    RKIntegerToCommaStyleString(MOD->triggerCounter),
+                    RKIntegerToCommaStyleString(MOD->sampleCounter));
             break;
 
         case 'T':
@@ -332,6 +336,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
                 // Rectangular LFM
 
             }
+            break;
+
+        case 'y':
+            stopModule(MOD);
+            break;
+
+        case 'z':
+            startModule(MOD);
             break;
 
         default:
