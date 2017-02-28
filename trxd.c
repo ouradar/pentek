@@ -291,12 +291,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
                 case 'y':
                     trigModuleStart(MOD->trig);
+                    sprintf(response, "ACK. Trigger started." RKEOL);
                     break;
 
                 case 'z':
                     trigModuleStop(MOD->trig);
+                    sprintf(response, "ACK. Trigger stopped." RKEOL);
                     break;
-                    
+
                 default:
                     sprintf(response, "NAK. Unsupported command." RKEOL);
                     break;

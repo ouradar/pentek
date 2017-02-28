@@ -28,7 +28,7 @@ TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     trig->port[TRIG_PORT_RX].delay = 1000;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
-    BaseboardDelayuS(10);
+    BaseboardDelayuS(1);
     trig->control = TRIG_CONTROL_STANDBY;
     return trig;
 }
@@ -46,7 +46,7 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
-    BaseboardDelayuS(10);
+    BaseboardDelayuS(1);
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 
