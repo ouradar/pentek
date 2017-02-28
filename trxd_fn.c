@@ -268,6 +268,11 @@ void *dataCollector ( void *input )
         }
     }
 
+    // Unset the flag
+    pthread_mutex_lock ( &MOD->mutex );
+    MOD->state ^= ModuleStateDataCollectorReady;
+    pthread_mutex_unlock ( &MOD->mutex );
+
     if ( MOD->verb > 1 )
     {
         RKLog ( "%s <DataCollector> Stopping ...\n", MOD->name );
@@ -461,7 +466,12 @@ void *boardMonitor ( void *input )
             lowPowerCount = 0;
         }
     }
-    
+
+    // Unset the flag
+    pthread_mutex_lock ( &MOD->mutex );
+    MOD->state ^= ModuleStateBoardMonitorReady;
+    pthread_mutex_unlock ( &MOD->mutex );
+
     return ( void * ) NULL;
 }
 
@@ -572,6 +582,7 @@ int exitHandler ( MODULE_RESRC *MOD )
     free ( MOD->ifcArgs );
     
     // Release my creations
+    pthread_mutex_destroy( &MOD->mutex );
     if ( MOD->verb )
     {
         RKLog ( "%s All done.", MOD->name );
@@ -722,6 +733,10 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     MOD->fid = NULL;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
+    if ( pthread_mutex_init ( &MOD->mutex, NULL ) )
+    {
+        RKLog( "%s Error. Failed to initialize a mutex.\n", MOD->name );
+    }
 
     // Display some information
     if ( MOD->verb > 1 )
@@ -1013,7 +1028,9 @@ int rxInit ( MODULE_RESRC *MOD )
     }
 
     // Mark the state to be un-initialized
+    pthread_mutex_lock( &MOD->mutex );
     MOD->state &= ~ModuleStateReceiverInitialized;
+    pthread_mutex_unlock( &MOD->mutex );
 
     // Derive the down-convert frequency
     k = 0;
@@ -1700,7 +1717,7 @@ void startModule ( MODULE_RESRC *MOD )
 
     while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
     {
-        usleep ( 10000 );
+        usleep ( 100000 );
     }
 
     if ( MOD->verb )
@@ -1708,6 +1725,16 @@ void startModule ( MODULE_RESRC *MOD )
         RKLog ( "%s Start pulsing ...\n", MOD->name );
     }
 
+    // Flush the data in the FIFOs between PCI and memory
+    int i, k;
+    for ( k = 0; k < NUM_RX; k++ )
+    {
+        for ( i = 0; i < NUM_RX_DMA_BUFS; i++ )
+        {
+            PTK716X_DMASyncIo ( &MOD->rxDmaBuf[ k ] [ i ] );
+            PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ i ] );
+        }
+    }
     BaseboardDelayuS( 100 );
 
     startPulsing ( MOD );

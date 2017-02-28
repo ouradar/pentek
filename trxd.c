@@ -133,7 +133,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     char str[64], s1[64], s2[64];
     double fval1, fval2;
 
-    sprintf(response, "NAK.");
+    sprintf(response, "NAK. Not ready yet." RKEOL);
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -218,12 +218,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         case 's':
             // Status string
             k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-            sprintf(response, "rxTic = %s / %s / %s   counters = %s (ReadyFlow) / %s (User)" RKEOL,
+            sprintf(response, "rxTic = %s / %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
                     RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                     RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
                     RKIntegerToCommaStyleString(MOD->rxTic[2][k]),
                     RKIntegerToCommaStyleString(MOD->triggerCounter),
-                    RKIntegerToCommaStyleString(MOD->sampleCounter));
+                    RKIntegerToCommaStyleString(MOD->sampleCounter),
+                    MOD->state);
             break;
 
         case 'T':
@@ -341,11 +342,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             break;
 
         case 'y':
-            stopModule(MOD);
+            sprintf(response, "ACK. Starting transceiver module." RKEOL);
+            startModule(MOD);
             break;
 
         case 'z':
-            startModule(MOD);
+            sprintf(response, "ACK. Stopping transceiver module." RKEOL);
+            stopModule(MOD);
             break;
 
         default:
