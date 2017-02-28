@@ -180,8 +180,8 @@ void *dataCollector ( void *input )
         // The expected trigger number can be derived.
         // If it is metaData->triggerNumber is less than expectedTriggerNumber, there are a few possibilities:
         // (1) The triggerCounter is 256 smaller than expectedTriggerCounter, the meta data has not been transferred.
-        // (2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field
-        //    This happens when expectedTriggerCounter is in [0 - 255] but old triggerCounter is in [65280 - 65535] (last 256 values)
+        // (2) The triggerCounter is 65280 larger than expectedTriggerCounter. This is actually 256 smaller in 16-bit field;
+        //     This happens when expectedTriggerCounter is in [0 - 255] but old triggerCounter is in [65280 - 65535] (last 256 values)
         // (3) Differences other than (1) and (2) would be considerred overrun
         //
         if ( metaData->triggerNumber != expectedTriggerNumber )
@@ -205,8 +205,8 @@ void *dataCollector ( void *input )
             else
             {
                 MOD->rxOverrunCounts += diff;
-                RKLog ( "%s Overrun %d. Trig %04Xh - %04Xh = %d [%d]  (%d %d) / %d\n",
-                         MOD->name, MOD->rxOverrunCounts, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ], MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
+                RKLog ( "%s Exception.   Trig %04Xh - %04Xh = %d -> %d [D%02X]   wr = %d\n",
+                         MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCounts, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
                 expectedTriggerNumber = metaData->triggerNumber;
                 //MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
                 //MOD->triggerCounter = MOD->triggerCounterOffset + RKPreviousModuloS( metaData->triggerNumber, 65536 );
@@ -288,8 +288,9 @@ void *boardMonitor ( void *input )
     RKRadar *radar = MOD->radar;
 
     RKHealth *health;
-    bool refClock;
 
+    bool refClock;
+    unsigned int pllLock;
     unsigned long prf;
 
     // Set ready flag so that startModule() knows it
@@ -344,7 +345,7 @@ void *boardMonitor ( void *input )
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
         {
-            unsigned char pllLock = DAC5688_REG_READ ( ( unsigned int * )MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
+            pllLock = DAC5688_REG_READ ( ( unsigned int * )MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
             if ( ! pllLock )
             {
                 RKLog ( "%s PLL on DAC5688 is not locked.", MOD->name );
@@ -415,7 +416,8 @@ void *boardMonitor ( void *input )
         health = RKGetVacantHealth ( radar, RKHealthNodeTransceiver );
         sprintf ( health->string,
                  "{"
-                 "\"Ref. Clock\":{\"Value\":%s, \"Enum\":%d}, "
+                 "\"10-MHz. Clock\":{\"Value\":%s, \"Enum\":%d}, "
+                 "\"DAC PLL\":{\"Value\":%s, \"Enum\":%d}, "
                  "\"Int. Temp\":{\"Value\":\"%.1fdegC\", \"Enum\": %d}, "
                  "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\": %d}, "
                  "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
@@ -427,15 +429,16 @@ void *boardMonitor ( void *input )
                  "\"UnderOver\": [%s, %s], "
                  "\"Lags\":[%d, %d, %d], "
                  "\"NULL\":[%d]}",
-                 refClock ? "true" : "false", refClock ? 1 : 0,
+                 refClock ? "true" : "false", refClock ? 0 : 1,
+                 pllLock ? "true" : "false", pllLock ? 0 : 1,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? 0 : -1, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_mean [ 0 ], 1, idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_mean [ 1 ], 1, idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_mean [ 0 ], healthToEnum ( pow_mean [ 0 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_mean [ 1 ], healthToEnum ( pow_mean [ 1 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  n++ );
