@@ -34,6 +34,7 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
+    myRadar->healthRelayExec(myRadar->healthRelay, "twt off", NULL);
     RKStop(myRadar);
     pthread_t t;
     pthread_create(&t, NULL, exitAfterAWhile, NULL);
@@ -312,18 +313,22 @@ int main(int argc, const char **argv) {
                   RKPedestalPedzyInit,
                   RKPedestalPedzyExec,
                   RKPedestalPedzyFree);
-//
-//    if (!strlen(user.tweetaHost)) {
-//        strcpy(user.tweetaHost, "localhost");
-//    }
-//    RKLog("Health relay input = '%s'", user.tweetaHost);
-//    RKSetHealthRelay(myRadar,
-//                     (void *)user.tweetaHost,
-//                     RKHealthRelayTweetaInit,
-//                     RKHealthRelayTweetaExec,
-//                     RKHealthRelayTweetaFree);
+
+    if (!strlen(user.tweetaHost)) {
+        strcpy(user.tweetaHost, "localhost");
+    }
+    RKLog("Health relay input = '%s'", user.tweetaHost);
+    RKSetHealthRelay(myRadar,
+                     (void *)user.tweetaHost,
+                     RKHealthRelayTweetaInit,
+                     RKHealthRelayTweetaExec,
+                     RKHealthRelayTweetaFree);
 
     RKGoLive(myRadar);
+
+    // Turn on TWT
+    char response[256];
+    myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
 
     RKWaitWhileActive(myRadar);
 
