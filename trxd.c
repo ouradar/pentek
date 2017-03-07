@@ -11,6 +11,23 @@
 #include "trxd_fn.c"
 #include "trxd_trig.c"
 
+// User parameters in a struct
+typedef struct system_preference {
+    int            coresForPulseCompression;
+    int            coresForProductGenerator;
+    int            prf;
+    int            fs;
+    int            gateCount;
+    int            verbose;
+    bool           doNotWrite;
+    bool           useLoopback;
+    char           pedzyHost[256];
+    char           tweetaHost[256];
+    char           pedestalMode[256];
+    unsigned int   triggerDelay[TRIG_COUNT];
+    unsigned int   triggerPadding[TRIG_COUNT];
+} SystemPreference;
+
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     int j;
     MODULE_RESRC *MOD = NULL;
@@ -21,66 +38,35 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    // Default parameters
-    //double prt = 1.0 / 4000.0;
+    SystemPreference *desc = (SystemPreference *)input;
+
+//    // Default parameters
+//    //double prt = 1.0 / 4000.0;
     double prt = 0.001;
     float fs = 50.0e6;
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
 
     // Parse out input parameters
-    if (input) {
-        RKLog("%s Input = %s\n", MOD->name, (char *)input);
-        char *sb = (char *)input, *se = NULL, *sv = NULL;
-        while (*sb == ' ') {
-            sb++;
+    if (desc->prf) {
+        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+            RKLog(">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString((long)(1.0f / prt)));
         }
-        while ((se = strchr(sb, ' ')) != NULL) {
-            sv = se + 1;
-            switch (*sb) {
-                case 'f':
-                    prt = 1.0 / (double)atof(sv);
-                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-                        RKLog(">prf = %s Hz", RKIntegerToCommaStyleString((long)(1.0f / prt)));
-                    }
-                    break;
-                case 'F':
-                    fs = atof(sv);
-                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-                        RKLog(">fs = %s Hz", RKIntegerToCommaStyleString((long)fs));
-                    }
-                    break;
-                case 'g':
-                    gateCount = atoi(sv);
-                    if (gateCount > capacity) {
-                        RKLog("Warning. gateCount %s is clamped to the capacity %s",
-                              RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
-                        gateCount = capacity;
-                    }
-                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-                        RKLog(">gateCount = %s", RKIntegerToCommaStyleString((long)gateCount));
-                    }
-                    break;
-                case 'l':
-                    MOD->useLoopback = true;
-                    if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-                        RKLog(">loopback = true\n");
-                    }
-                    break;
-                case 'v':
-                    MOD->verb = atoi(sv);
-                    break;
-                default:
-                    break;
-            }
-            sb = strchr(sv, ' ');
-            if (sb == NULL) {
-                break;
-            } else {
-                while (*sb == ' ') {
-                    sb++;
-                }
-            }
+    }
+    if (desc->useLoopback) {
+        MOD->useLoopback = true;
+        RKLog(">loopback = true\n");
+        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+            RKLog(">loopback = true\n");
+        }
+    }
+    MOD->verb = desc->verbose;
+    if (desc->gateCount) {
+        gateCount = desc->gateCount;
+        if (gateCount > capacity) {
+            RKLog("Warning. gateCount %s is clamped to the capacity %s",
+                  RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
+            gateCount = capacity;
         }
     }
 
@@ -90,12 +76,18 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->maxRxGateCount = 20000;
 
     // Any custom GPIO port delays
-    MOD->trig->port[TRIG_PORT_TX].delay = 800;
-    MOD->trig->port[TRIG_PORT_RX].delay = 1150;
-//    MOD->trig->port[TRIG_PORT_RX].delay = 1050;
-    for (j = 0; j < 8; j++) {
-        MOD->trig->port[j].delay = 1026;
+    for (j = 0; j < TRIG_COUNT; j++) {
+        MOD->trig->port[j].delay = desc->triggerDelay[j];   // This is actual registers on the Gate array
+        MOD->triggerPadding[j] = desc->triggerPadding[j];   // This is for later adjustments of the width
     }
+    // Overide others that I don't want users to change at all
+    MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
+    MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
+    MOD->triggerPadding[TRIG_PORT_RX] = 0;
+
+//    for (j = 0; j < TRIG_COUNT; j++) {
+//        printf("trig[%d] -> %d / %d\n", j, desc->triggerDelay[j], desc->triggerPadding[j]);
+//    }
 
     // Initialize the board module
     if (moduleInit(MOD)) {
@@ -275,6 +267,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
                 case 'p':
                     // Padding of specific port
+                    k = sscanf(input + 2, "%d %d", &key, &value);
+                    if (k == 2) {
+                        sprintf(response, "ACK. Trig[%d] padding -> %d" RKEOL, key, value);
+                        RKLog("%s %s", MOD->name, response);
+                        MOD->triggerPadding[key] = value;
+                        MOD->trig->port[key].width = MOD->txGateCount + MOD->triggerPadding[key];
+                        trigModuleUpdate(MOD->trig);
+                    } else if (k == 1) {
+                        sprintf(response, "ACK. Trig[%d] padding = %d" RKEOL, key, MOD->triggerPadding[key]);
+                    }
                     break;
 
                 case 'w':
@@ -343,7 +345,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
         case 'y':
             sprintf(response, "ACK. Starting transceiver module." RKEOL);
-            startModule(MOD);
+            //startModule(MOD);
+
+
             break;
 
         case 'z':

@@ -3,21 +3,6 @@
 #include "trxd.c"
 #include <getopt.h>
 
-// User parameters in a struct
-typedef struct user_params {
-    int   coresForPulseCompression;
-    int   coresForProductGenerator;
-    int   prf;
-    int   fs;
-    int   gateCount;
-    int   verbose;
-    int   testPulseCompression;
-    bool  doNotWrite;
-    bool  useLoopback;
-    char  pedzyHost[256];
-    char  tweetaHost[256];
-} UserParams;
-
 // Global variables
 RKRadar *myRadar = NULL;
 
@@ -34,7 +19,7 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
-    myRadar->healthRelayExec(myRadar->healthRelay, "twt off", NULL);
+    //myRadar->healthRelayExec(myRadar->healthRelay, "twt off", NULL);
     RKStop(myRadar);
     pthread_t t;
     pthread_create(&t, NULL, exitAfterAWhile, NULL);
@@ -44,7 +29,7 @@ void showHelp() {
     printf("Radar\n\n");
 }
 
-void processInput(UserParams *user, int argc, const char **argv) {
+void processInput(SystemPreference *user, int argc, const char **argv) {
     int k;
 
     // A structure unit that encapsulates command line user->parameters
@@ -155,13 +140,6 @@ void processInput(UserParams *user, int argc, const char **argv) {
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
                 break;
-            case 'P':
-                if (optarg) {
-                    user->testPulseCompression = atoi(optarg);
-                } else {
-                    user->testPulseCompression = 1;
-                }
-                break;
             case 'c':
                 sscanf(optarg, "%d,%d", &user->coresForPulseCompression, &user->coresForProductGenerator);
                 break;
@@ -220,38 +198,79 @@ void processInput(UserParams *user, int argc, const char **argv) {
 //
 int main(int argc, const char **argv) {
 
+    int j, k;
+    char keyword[RKNameLength];
+    SystemPreference *systemPreference = (SystemPreference *)malloc(sizeof(SystemPreference));
+    memset(systemPreference, 0, sizeof(SystemPreference));
+    // External IO pins to have default delay
+    for (k = 0; k < 8; k++) {
+        systemPreference->triggerDelay[k] = TRIG_DEFAULT_DELAY;
+        systemPreference->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+    }
+    systemPreference->fs = 50000000;
+    systemPreference->prf = 5000;
+    systemPreference->coresForPulseCompression = 6;
+    systemPreference->coresForProductGenerator = 4;
+
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
 
-    UserParams *user = (UserParams *)malloc(sizeof(UserParams));
-    memset(user, 0, sizeof(UserParams));
-    user->fs = 50000000;
-    user->prf = 5000;
-    user->coresForPulseCompression = 6;
-    user->coresForProductGenerator = 4;
-
     // Read in preference configuration
-    RKPreference *preference = RKPreferenceInit();
+    RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
-    if ((object = RKPreferenceFindKeyword(preference, "PedzyHost")) != NULL) {
-        strcpy(user->pedzyHost, object->valueString);
-        RKLog("Preference.PedzyHost: %s\n", user->pedzyHost);
+    if ((object = RKPreferenceFindKeyword(userPreference, "PedzyHost")) != NULL) {
+        strcpy(systemPreference->pedzyHost, object->valueString);
+        RKLog("Preference.PedzyHost: %s\n", systemPreference->pedzyHost);
     }
-    if ((object = RKPreferenceFindKeyword(preference, "TweetaHost")) != NULL) {
-        strcpy(user->tweetaHost, object->valueString);
-        RKLog("Preference.TweetaHost: %s\n", user->tweetaHost);
+    if ((object = RKPreferenceFindKeyword(userPreference, "TweetaHost")) != NULL) {
+        strcpy(systemPreference->tweetaHost, object->valueString);
+        RKLog("Preference.TweetaHost: %s\n", systemPreference->tweetaHost);
     }
+    for (k = 0; k < 8; k++) {
+        sprintf(keyword, "TriggerDelay%d", k);
+        if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+            systemPreference->triggerDelay[k] = (unsigned int)object->parameters[0];
+            RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
+        }
+    }
+    for (k = 0; k < 8; k++) {
+        sprintf(keyword, "TriggerPadding%d", k);
+        if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+            systemPreference->triggerPadding[k] = (unsigned int)object->parameters[0];
+            RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
+        }
+    }
+    k = TRIG_PORT_RX;
+    sprintf(keyword, "TriggerDelayRX");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->triggerDelay[k] = (unsigned int)object->parameters[0];
+        RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
+    }
+    //for (k = 0; k < TRIG_COUNT; k++) {
+    //    printf("trigger[%d]   delay = %d   padding = %d\n", k, systemPreference->triggerDelay[k], systemPreference->triggerPadding[k]);
+    //}
+    if ((object = RKPreferenceFindKeyword(userPreference, "PedestalMode")) != NULL) {
+        strcpy(systemPreference->pedestalMode, object->valueString);
+    } else {
+        j = sprintf(systemPreference->pedestalMode, "vol");
+        for (k = 0; k < 11; k++) {
+            j += sprintf(systemPreference->pedestalMode + j, "p %d 20 180/", k * 2);
+        }
+        // Erase the last '/'
+        systemPreference->pedestalMode[j] = '\0';
+    }
+    RKLog("PedestalMode %s\n", systemPreference->pedestalMode);
 
     // Override with command line input arguments
-    processInput(user, argc, argv);
+    processInput(systemPreference, argc, argv);
 
     // Build an initialization description
     RKRadarDesc desc;
     memset(&desc, 0, sizeof(RKRadarDesc));
     desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = (uint32_t)ceilf((float)user->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
-    if (user->gateCount >= 4000) {
-        desc.pulseToRayRatio = ceilf((float)user->gateCount / 2000);
+    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreference->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
+    if (systemPreference->gateCount >= 4000) {
+        desc.pulseToRayRatio = ceilf((float)systemPreference->gateCount / 2000);
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;
@@ -270,10 +289,10 @@ int main(int argc, const char **argv) {
         exit(EXIT_FAILURE);
     }
 
-    RKSetVerbose(myRadar, user->verbose);
+    RKSetVerbose(myRadar, systemPreference->verbose);
 
     RKCommandCenter *center = RKCommandCenterInit();
-    RKCommandCenterSetVerbose(center, user->verbose);
+    RKCommandCenterSetVerbose(center, systemPreference->verbose);
     RKCommandCenterAddRadar(center, myRadar);
     RKCommandCenterStart(center);
 
@@ -282,62 +301,40 @@ int main(int argc, const char **argv) {
     signal(SIGQUIT, handleSignals);
 
     // Set any parameters here:
-    RKSetProcessingCoreCounts(myRadar, user->coresForPulseCompression, user->coresForProductGenerator);
-    RKSetDoNotWrite(myRadar, user->doNotWrite);
+    RKSetProcessingCoreCounts(myRadar, systemPreference->coresForPulseCompression, systemPreference->coresForProductGenerator);
+    RKSetDoNotWrite(myRadar, systemPreference->doNotWrite);
 
     RKLog("Radar started.\n");
 
     // -------------------------------------------- other threads ------------------------------------------------
 
-    // Build a series of options for transceiver, only pass down the relevant parameters
-    int i = 0;
-    char cmd[64] = "";
-    if (user->prf) {
-        i += sprintf(cmd + i, " f %d", user->prf);
-    }
-    if (user->gateCount) {
-        i += sprintf(cmd + i, " g %d", user->gateCount);
-    }
-    if (user->fs) {
-        i += sprintf(cmd + i, " F %d", user->fs);
-    }
-    if (user->verbose) {
-        i += sprintf(cmd + i, " v %d", user->verbose);
-    }
-    if (user->useLoopback) {
-        i += sprintf(cmd + i, " l 1");
-    }
-    RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
-
+    // Copy over some relevant parameters
     RKSetTransceiver(myRadar,
-                     cmd + 1,
+                     (void *)systemPreference,
                      pentekTransceiverInit,
                      pentekTransceiverExec,
                      pentekTransceiverFree);
 
     // Build a series of options for pedestal, only pass down the relevant parameters
-    if (!strlen(user->pedzyHost)) {
-        strcpy(user->pedzyHost, "localhost");
+    if (!strlen(systemPreference->pedzyHost)) {
+        strcpy(systemPreference->pedzyHost, "localhost");
     }
-    RKLog("Pedestal input = '%s'", user->pedzyHost);
+    RKLog("Pedestal input = '%s'", systemPreference->pedzyHost);
     RKSetPedestal(myRadar,
-                  (void *)user->pedzyHost,
+                  (void *)systemPreference->pedzyHost,
                   RKPedestalPedzyInit,
                   RKPedestalPedzyExec,
                   RKPedestalPedzyFree);
 
-    if (!strlen(user->tweetaHost)) {
-        strcpy(user->tweetaHost, "localhost");
+    if (!strlen(systemPreference->tweetaHost)) {
+        strcpy(systemPreference->tweetaHost, "localhost");
     }
-    RKLog("Health relay input = '%s'", user->tweetaHost);
+    RKLog("Health relay input = '%s'", systemPreference->tweetaHost);
     RKSetHealthRelay(myRadar,
-                     (void *)user->tweetaHost,
+                     (void *)systemPreference->tweetaHost,
                      RKHealthRelayTweetaInit,
                      RKHealthRelayTweetaExec,
                      RKHealthRelayTweetaFree);
-
-    RKPreferenceFree(preference);
-    free(user);
 
     RKGoLive(myRadar);
 
@@ -354,6 +351,9 @@ int main(int argc, const char **argv) {
     RKCommandCenterFree(center);
 
     RKFree(myRadar);
+
+    RKPreferenceFree(userPreference);
+    free(systemPreference);
 
     // done
     return EXIT_SUCCESS;

@@ -17,15 +17,17 @@ TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     trig->prt_2 = 100000;
     trig->invert = 0;
     for (int i = 0; i < 9; i++) {
-        trig->port[i].width = TRIG_DEFAULT_WIDTH;
-        trig->port[i].delay = 1130;
+        trig->port[i].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
+        trig->port[i].delay = TRIG_DEFAULT_DELAY;
     }
-    trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH;
+    // SYNC first, hard-coded to be no delay.
+    trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
     trig->port[TRIG_PORT_SYNC].delay = 0;
-    trig->port[TRIG_PORT_TX].width = TRIG_DEFAULT_WIDTH;
-    trig->port[TRIG_PORT_TX].delay = 1000;
-    trig->port[TRIG_PORT_RX].width = TRIG_DEFAULT_WIDTH;
-    trig->port[TRIG_PORT_RX].delay = 1000;
+    // Everything else follow by SYNC
+    trig->port[TRIG_PORT_TX].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
+    trig->port[TRIG_PORT_TX].delay = TRIG_DEFAULT_DELAY;
+    trig->port[TRIG_PORT_RX].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
+    trig->port[TRIG_PORT_RX].delay = TRIG_DEFAULT_DELAY;
     trig->trig_en = TRIG_ENABLE_ALL;
     trig->control = TRIG_CONTROL_UPDATE;
     BaseboardDelayuS(1);
@@ -63,4 +65,3 @@ void trigModuleRegDump(const TRIG_REG_ADDR trig) {
         printf("    trig->port[%x].width = %u\n", i, trig->port[i].width);
     }
 }
-

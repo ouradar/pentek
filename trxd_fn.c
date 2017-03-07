@@ -1935,7 +1935,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Set the external triggers to match the pulse width
     for ( j = 0; j < 8; j++ )
     {
-        MOD->trig->port [ j ].width = MOD->txGateCount + 4;
+        MOD->trig->port [ j ].width = MOD->txGateCount + MOD->triggerPadding [ j ];
     }
 
     trigModuleUpdate ( MOD->trig );

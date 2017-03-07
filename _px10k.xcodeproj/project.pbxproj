@@ -38,6 +38,7 @@
 		B5E986A91B82712600E9B158 /* trxd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = trxd; sourceTree = BUILT_PRODUCTS_DIR; };
 		B5E986B01B82777900E9B158 /* trxd.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = trxd.h; sourceTree = "<group>"; };
 		B5E986B21B828E2B00E9B158 /* devinfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = devinfo.h; sourceTree = "<group>"; };
+		B5F3EC8D1E6F16D400B82CB0 /* pref.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.conf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +57,7 @@
 			children = (
 				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
 				B5C62AA81B7E79180050ADD2 /* README.md */,
+				B5F3EC8D1E6F16D400B82CB0 /* pref.conf */,
 				B5E986B21B828E2B00E9B158 /* devinfo.h */,
 				B56A7CEB1C0FA07F00133ACF /* trxd_num.h */,
 				B5A25C961D50DEE600C3C70D /* trxd_trig.h */,
