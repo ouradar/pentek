@@ -44,17 +44,10 @@ void showHelp() {
     printf("Radar\n\n");
 }
 
-UserParams processInput(int argc, const char **argv) {
+void processInput(UserParams *user, int argc, const char **argv) {
     int k;
 
-    // A structure unit that encapsulates command line user parameters
-    UserParams user;
-    memset(&user, 0, sizeof(UserParams));
-    user.fs = 50000000;
-    user.prf = 5000;
-    user.coresForPulseCompression = 6;
-    user.coresForProductGenerator = 4;
-
+    // A structure unit that encapsulates command line user->parameters
     static struct option long_options[] = {
         {"alarm"                 , no_argument      , NULL, 'A'}, // ASCII 65 - 90 : A - Z
         {"no-color"              , no_argument      , NULL, 'C'},
@@ -102,32 +95,32 @@ UserParams processInput(int argc, const char **argv) {
                 RKSetWantColor(false);
                 break;
             case 'D':
-                user.fs = 5000000;
-                user.prf = 6;
-                user.coresForPulseCompression = 2;
-                user.coresForProductGenerator = 2;
+                user->fs = 5000000;
+                user->prf = 6;
+                user->coresForPulseCompression = 2;
+                user->coresForProductGenerator = 2;
                 break;
             case 'b':
             case 'F':
-                user.fs = atof(optarg);
+                user->fs = atof(optarg);
                 break;
             case 'H':
-                user.fs = 50000000;
-                user.prf = 5000;
-                user.coresForPulseCompression = 10;
-                user.coresForProductGenerator = 4;
+                user->fs = 50000000;
+                user->prf = 5000;
+                user->coresForPulseCompression = 10;
+                user->coresForProductGenerator = 4;
                 break;
             case 'L':
-                user.fs = 5000000;
-                user.prf = 2000;
-                user.coresForPulseCompression = 2;
-                user.coresForProductGenerator = 2;
+                user->fs = 5000000;
+                user->prf = 2000;
+                user->coresForPulseCompression = 2;
+                user->coresForProductGenerator = 2;
                 break;
             case 'M':
-                user.fs = 25000000;
-                user.prf = 5000;
-                user.coresForPulseCompression = 6;
-                user.coresForProductGenerator = 4;
+                user->fs = 25000000;
+                user->prf = 5000;
+                user->coresForPulseCompression = 6;
+                user->coresForProductGenerator = 4;
                 break;
             case 'R':
                 RKTestOneRay();
@@ -140,10 +133,10 @@ UserParams processInput(int argc, const char **argv) {
                     if (atoi(optarg) > 1) {
                         k |= RKTestSIMDFlagPerformanceTestAll;
                     } else {
-                        user.verbose = MAX(1, user.verbose);
+                        user->verbose = MAX(1, user->verbose);
                     }
                 }
-                if (user.verbose) {
+                if (user->verbose) {
                     k |= RKTestSIMDFlagShowNumbers;
                 }
                 RKTestSIMD(k);
@@ -164,26 +157,26 @@ UserParams processInput(int argc, const char **argv) {
                 break;
             case 'P':
                 if (optarg) {
-                    user.testPulseCompression = atoi(optarg);
+                    user->testPulseCompression = atoi(optarg);
                 } else {
-                    user.testPulseCompression = 1;
+                    user->testPulseCompression = 1;
                 }
                 break;
             case 'c':
-                sscanf(optarg, "%d,%d", &user.coresForPulseCompression, &user.coresForProductGenerator);
+                sscanf(optarg, "%d,%d", &user->coresForPulseCompression, &user->coresForProductGenerator);
                 break;
             case 'f':
-                user.prf = (int)atof(optarg);
+                user->prf = (int)atof(optarg);
                 break;
             case 'g':
-                user.gateCount = (int)atof(optarg);
+                user->gateCount = (int)atof(optarg);
                 break;
             case 'h':
                 showHelp();
                 exit(EXIT_SUCCESS);
                 break;
             case 'l':
-                user.useLoopback = true;
+                user->useLoopback = true;
                 break;
             case 'm':
                 // Modulo-math test
@@ -191,19 +184,19 @@ UserParams processInput(int argc, const char **argv) {
                 exit(EXIT_SUCCESS);
                 break;
             case 'p':
-                strncpy(user.pedzyHost, optarg, sizeof(user.pedzyHost));
+                strncpy(user->pedzyHost, optarg, sizeof(user->pedzyHost));
                 break;
             case 'q':
-                user.verbose = MAX(user.verbose - 1, 0);
+                user->verbose = MAX(user->verbose - 1, 0);
                 break;
             case 't':
-                strncpy(user.tweetaHost, optarg, sizeof(user.tweetaHost));
+                strncpy(user->tweetaHost, optarg, sizeof(user->tweetaHost));
                 break;
             case 'v':
-                user.verbose++;
+                user->verbose++;
                 break;
             case 'w':
-                user.doNotWrite = true;
+                user->doNotWrite = true;
                 break;
             case 'y':
                 RKTestCacheWrite();
@@ -214,13 +207,12 @@ UserParams processInput(int argc, const char **argv) {
                 break;
         }
     }
-    if (user.gateCount == 0 && user.fs > 0) {
-        user.gateCount = 16000;
+    if (user->gateCount == 0 && user->fs > 0) {
+        user->gateCount = 16000;
     }
 
-    return user;
+    return;
 }
-
 
 
 //
@@ -231,15 +223,35 @@ int main(int argc, const char **argv) {
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
 
-    UserParams user = processInput(argc, argv);
+    UserParams *user = (UserParams *)malloc(sizeof(UserParams));
+    memset(user, 0, sizeof(UserParams));
+    user->fs = 50000000;
+    user->prf = 5000;
+    user->coresForPulseCompression = 6;
+    user->coresForProductGenerator = 4;
+
+    // Read in preference configuration
+    RKPreference *preference = RKPreferenceInit();
+    RKPreferenceObject *object;
+    if ((object = RKPreferenceFindKeyword(preference, "PedzyHost")) != NULL) {
+        strcpy(user->pedzyHost, object->valueString);
+        RKLog("Preference.PedzyHost: %s\n", user->pedzyHost);
+    }
+    if ((object = RKPreferenceFindKeyword(preference, "TweetaHost")) != NULL) {
+        strcpy(user->tweetaHost, object->valueString);
+        RKLog("Preference.TweetaHost: %s\n", user->tweetaHost);
+    }
+
+    // Override with command line input arguments
+    processInput(user, argc, argv);
 
     // Build an initialization description
     RKRadarDesc desc;
     memset(&desc, 0, sizeof(RKRadarDesc));
     desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = (uint32_t)ceilf((float)user.gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
-    if (user.gateCount >= 4000) {
-        desc.pulseToRayRatio = ceilf((float)user.gateCount / 2000);
+    desc.pulseCapacity = (uint32_t)ceilf((float)user->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
+    if (user->gateCount >= 4000) {
+        desc.pulseToRayRatio = ceilf((float)user->gateCount / 2000);
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;
@@ -258,10 +270,10 @@ int main(int argc, const char **argv) {
         exit(EXIT_FAILURE);
     }
 
-    RKSetVerbose(myRadar, user.verbose);
+    RKSetVerbose(myRadar, user->verbose);
 
     RKCommandCenter *center = RKCommandCenterInit();
-    RKCommandCenterSetVerbose(center, user.verbose);
+    RKCommandCenterSetVerbose(center, user->verbose);
     RKCommandCenterAddRadar(center, myRadar);
     RKCommandCenterStart(center);
 
@@ -270,8 +282,8 @@ int main(int argc, const char **argv) {
     signal(SIGQUIT, handleSignals);
 
     // Set any parameters here:
-    RKSetProcessingCoreCounts(myRadar, user.coresForPulseCompression, user.coresForProductGenerator);
-    RKSetDoNotWrite(myRadar, user.doNotWrite);
+    RKSetProcessingCoreCounts(myRadar, user->coresForPulseCompression, user->coresForProductGenerator);
+    RKSetDoNotWrite(myRadar, user->doNotWrite);
 
     RKLog("Radar started.\n");
 
@@ -280,19 +292,19 @@ int main(int argc, const char **argv) {
     // Build a series of options for transceiver, only pass down the relevant parameters
     int i = 0;
     char cmd[64] = "";
-    if (user.prf) {
-        i += sprintf(cmd + i, " f %d", user.prf);
+    if (user->prf) {
+        i += sprintf(cmd + i, " f %d", user->prf);
     }
-    if (user.gateCount) {
-        i += sprintf(cmd + i, " g %d", user.gateCount);
+    if (user->gateCount) {
+        i += sprintf(cmd + i, " g %d", user->gateCount);
     }
-    if (user.fs) {
-        i += sprintf(cmd + i, " F %d", user.fs);
+    if (user->fs) {
+        i += sprintf(cmd + i, " F %d", user->fs);
     }
-    if (user.verbose) {
-        i += sprintf(cmd + i, " v %d", user.verbose);
+    if (user->verbose) {
+        i += sprintf(cmd + i, " v %d", user->verbose);
     }
-    if (user.useLoopback) {
+    if (user->useLoopback) {
         i += sprintf(cmd + i, " l 1");
     }
     RKLog("Transceiver input = '%s' (%d / %s)", cmd + 1, i, RKIntegerToCommaStyleString(RKMaximumStringLength));
@@ -304,27 +316,32 @@ int main(int argc, const char **argv) {
                      pentekTransceiverFree);
 
     // Build a series of options for pedestal, only pass down the relevant parameters
-    if (!strlen(user.pedzyHost)) {
-        strcpy(user.pedzyHost, "localhost");
+    if (!strlen(user->pedzyHost)) {
+        strcpy(user->pedzyHost, "localhost");
     }
-    RKLog("Pedestal input = '%s'", user.pedzyHost);
+    RKLog("Pedestal input = '%s'", user->pedzyHost);
     RKSetPedestal(myRadar,
-                  (void *)user.pedzyHost,
+                  (void *)user->pedzyHost,
                   RKPedestalPedzyInit,
                   RKPedestalPedzyExec,
                   RKPedestalPedzyFree);
 
-    if (!strlen(user.tweetaHost)) {
-        strcpy(user.tweetaHost, "localhost");
+    if (!strlen(user->tweetaHost)) {
+        strcpy(user->tweetaHost, "localhost");
     }
-    RKLog("Health relay input = '%s'", user.tweetaHost);
+    RKLog("Health relay input = '%s'", user->tweetaHost);
     RKSetHealthRelay(myRadar,
-                     (void *)user.tweetaHost,
+                     (void *)user->tweetaHost,
                      RKHealthRelayTweetaInit,
                      RKHealthRelayTweetaExec,
                      RKHealthRelayTweetaFree);
 
+    RKPreferenceFree(preference);
+    free(user);
+
     RKGoLive(myRadar);
+
+    // Wait until all connections are established
 
     // Turn on TWT
     char response[256];
