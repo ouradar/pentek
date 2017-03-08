@@ -432,7 +432,7 @@ void *boardMonitor ( void *input )
                  "{"
                  "\"10-MHz. Clock\":{\"Value\":%s, \"Enum\":%d}, "
                  "\"DAC PLL\":{\"Value\":%s, \"Enum\":%d}, "
-                 "\"Int. Temp\":{\"Value\":\"%.1fdegC\", \"Enum\": %d}, "
+                 "\"FPGA Temp\":{\"Value\":\"%.1fdegC\", \"Enum\": %d}, "
                  "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\": %d}, "
                  "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
@@ -525,6 +525,95 @@ int abortDMAs ( MODULE_RESRC *MOD )
             RKLog ( ">%s ADC [%d] interrupt aborted.", MOD->name, i );
         }
         P716xClearAdcInterruptFlag ( MOD->p716xRegs.adcRegs [ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
+    }
+    return 0;
+}
+
+int startDMAs ( MODULE_RESRC *MOD )
+{
+    int i;
+    DWORD status;
+
+    const unsigned int dacChan = P716x_DAC1;
+
+#ifdef WANT_FIFO_EMPTY_INT
+
+    P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
+    RKLog ( "%s Trigger Complete Interrupt is enabled", MOD->name );
+
+    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, &dacFiFoEmptyHandler );
+    if ( status != PTK716X_STATUS_OK )
+    {
+        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+        RKLog ( "%s DAC [%d] interrupt enabling error", dacChan, MOD->name );
+        return exitHandler ( MOD );
+    }
+    P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
+
+#endif
+
+    P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
+
+    // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
+    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, &dacDmaIntHandler );
+    if ( status != PTK716X_STATUS_OK )
+    {
+        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+        RKLog ( "%s DAC [%d] interrupt enabling error.", MOD->name, dacChan );
+        return exitHandler ( MOD );
+    }
+
+    P716xDacFifoFlush ( &MOD->p716xRegs, dacChan );
+
+    // Release Output DMA
+    P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RUN );
+
+    // Start the very first DAC DMAs
+    P716xDacDmaStart ( &MOD->p716xRegs, dacChan );
+    
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        // Flush the CPU caches, ADC input FIFOs
+        P716xAdcFifoFlush ( &MOD->p716xRegs, P716x_ADC1 + i );
+
+        // Put Input DMA FIFO in reset
+        P716xSetAdcDmaCtrlDmaInFifoResetState ( MOD->p716xRegs.adcRegs [ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RESET );
+
+        time_t seconds = time ( NULL);
+        P716xTimestampStart ( &MOD->p716xRegs, ( unsigned int )seconds );
+
+        // Return the trigger clear bit to 0, release trigger linked list state machine from reset
+        P716xSetAdcGateTrigCtrlPpsLatchState (     MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_PPS_LATCH_ENABLE );
+        P716xSetAdcGateTrigCtrlTrigLinkListState ( MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RUN );
+        P716xSetAdcGateTrigCtrlTriggerClearState ( MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RUN );
+
+        // Reset the DMA linked list engine and FIFO
+        P716xAdcDmaReset ( &MOD->p716xRegs, P716x_ADC1 + i );
+
+        // Enable the DMA interrupt
+        status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID ) MOD, &adcDmaIntHandler );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+            RKLog ( "%s Error. Unable to enable RX interrupt for ADC [%d.", MOD->name, i );
+            return exitHandler ( MOD );
+        }
+        else if ( MOD->verb > 1 )
+        {
+            RKLog ( ">%s ADC [%d] interrupt enabled.", MOD->name, i );
+        }
+
+        // Clear all interrupt flags
+        P716xClearAdcInterruptFlag ( MOD->p716xRegs.adcRegs [ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
+
+        // Release Input DMA FIFO Reset
+        P716xSetAdcDmaCtrlDmaInFifoResetState ( MOD->p716xRegs.adcRegs [ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
+    }
+
+    // Start the very first ADC DMAs
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        P716xAdcDmaStart ( &MOD->p716xRegs, P716x_ADC1 + i );
     }
     return 0;
 }
@@ -1289,40 +1378,6 @@ int rxInit ( MODULE_RESRC *MOD )
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor ( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
         }
-        
-        // Flush the CPU caches, ADC input FIFOs
-        P716xAdcFifoFlush ( &MOD->p716xRegs, P716x_ADC1 + i );
-        
-        // Put Input DMA FIFO in reset
-        P716xSetAdcDmaCtrlDmaInFifoResetState ( MOD->p716xRegs.adcRegs [ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RESET );
-        
-        time_t seconds = time ( NULL);
-        P716xTimestampStart ( &MOD->p716xRegs, ( unsigned int )seconds );
-        
-        // Enable the DMA interrupt
-        status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_ADC_ACQ_MOD1 << i, P716x_ADC_INTR_LINK_END, ( PVOID ) MOD, &adcDmaIntHandler );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-            RKLog ( "%s Error. Unable to enable RX interrupt for ADC [%d.", MOD->name, i );
-            return exitHandler ( MOD );
-        }
-        else if ( MOD->verb > 1 )
-        {
-            RKLog ( ">%s ADC [%d] interrupt enabled.", MOD->name, i );
-        }
-
-        // Clear all interrupt flags
-        P716xClearAdcInterruptFlag ( MOD->p716xRegs.adcRegs [ i ].interruptFlag, P716x_ADC_INTR_REG_MASK );
-        
-        // Release Input DMA FIFO Reset
-        P716xSetAdcDmaCtrlDmaInFifoResetState ( MOD->p716xRegs.adcRegs [ i ].dmaControl, P716x_ADC_DMA_CTRL_DMA_INPUT_FIFO_RUN );
-    }
-
-    // Start the very first DMA of each RX channela
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        P716xAdcDmaStart ( &MOD->p716xRegs, P716x_ADC1 + i );
     }
 
     MOD->state |= ModuleStateReceiverInitialized;
@@ -1641,46 +1696,12 @@ int txInit ( MODULE_RESRC *MOD )
         P716xSetDacRamCtrlDDRDataDirection ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
     }
 
-#ifdef WANT_FIFO_EMPTY_INT
-
-    P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, 716x_DAC_INTR_DMA_OUT_FIFO_EMPTY);
-    RKLog ( "%s Trigger Complete Interrupt is enabled", MOD->name );
-
-    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY, MOD, &dacFiFoEmptyHandler );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog ( "%s DAC [%d] interrupt enabling error", dacChan, MOD->name );
-        return exitHandler ( MOD );
-    }
-    P716xSetDacInterruptEnable ( MOD->p716xRegs.dacRegs [ dacChan ].interruptEnable, P716x_DAC_INTR_DMA_OUT_FIFO_EMPTY );
-
-#endif
-
-    // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
-    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, &dacDmaIntHandler );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog ( "%s DAC [%d] interrupt enabling error.", MOD->name, dacChan );
-        return exitHandler ( MOD );
-    }
-
-    P716xDacFifoFlush ( &MOD->p716xRegs, dacChan );
-
-    // Reset & Release Capture Memory
-    P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
-    P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RUN );
-
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
 
     // Set the User LED to something we connected in user-app-container
     P716xSetLedCtrlUserLedSource ( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
-
-    // Start the very first DAC DMAs
-    P716xDacDmaStart ( &MOD->p716xRegs, dacChan );
 
     MOD->state |= ModuleStateTransmitterInitialized;
 
@@ -1689,6 +1710,8 @@ int txInit ( MODULE_RESRC *MOD )
 
 void startModule ( MODULE_RESRC *MOD )
 {
+    startDMAs ( MOD );
+
     sem_t *sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
     if ( sem == SEM_FAILED )
     {

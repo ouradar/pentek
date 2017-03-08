@@ -26,6 +26,8 @@ typedef struct system_preference {
     char           pedestalMode[256];
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
+    float          calibrationZ[2];
+    float          noise[2];
 } SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
@@ -213,6 +215,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
+                    RKAddConfig(radar, RKConfigKeyPRF, fval1);
                 }
             }
             break;
@@ -303,13 +306,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     break;
 
                 case 'y':
-                    trigModuleStart(MOD->trig);
-                    sprintf(response, "ACK. Trigger started." RKEOL);
+                    startModule(MOD);
+                    sprintf(response, "ACK. Transceiver started." RKEOL);
                     break;
 
                 case 'z':
-                    trigModuleStop(MOD->trig);
-                    sprintf(response, "ACK. Trigger stopped." RKEOL);
+                    //trigModuleStop(MOD->trig);
+                    stopModule(MOD);
+                    sprintf(response, "ACK. Transceiver stopped." RKEOL);
                     break;
 
                 default:
@@ -354,20 +358,48 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'y':
-            sprintf(response, "ACK. Starting transceiver module." RKEOL);
+            k = 0;
             //startModule(MOD);
             printf("pedestalMode = '%s'\n", pref->pedestalMode);
             radar->pedestalExec(radar->pedestal, pref->pedestalMode, response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
             radar->healthRelayExec(radar->healthRelay, "hv on", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
             radar->healthRelayExec(radar->healthRelay, "led 2", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
+            if (k == 3) {
+                sprintf(response, "ACK. Everything starts." RKEOL);
+            } else {
+                sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+            }
             break;
 
         case 'z':
-            sprintf(response, "ACK. Stopping transceiver module." RKEOL);
+            k = 0;
             //stopModule(MOD);
             radar->pedestalExec(radar->pedestal, "stop", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
             radar->healthRelayExec(radar->healthRelay, "hv off", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
             radar->healthRelayExec(radar->healthRelay, "led 3", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
+            if (k == 3) {
+                sprintf(response, "ACK. Everything stops." RKEOL);
+            } else {
+                sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+            }
             break;
 
         default:

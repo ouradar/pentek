@@ -245,6 +245,10 @@ int main(int argc, const char **argv) {
     systemPreference->prf = 5000;
     systemPreference->coresForPulseCompression = 6;
     systemPreference->coresForProductGenerator = 4;
+    systemPreference->noise[0] = 0.0f;
+    systemPreference->noise[1] = 0.0f;
+    systemPreference->calibrationZ[0] = -40.0f;
+    systemPreference->calibrationZ[1] = -40.0f;
 
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
@@ -294,6 +298,18 @@ int main(int argc, const char **argv) {
         systemPreference->pedestalMode[j] = '\0';
     }
     RKLog("PedestalMode %s\n", systemPreference->pedestalMode);
+    sprintf(keyword, "Noise");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->noise[0] = object->parameters[0];
+        systemPreference->noise[1] = object->parameters[1];
+        RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->noise[0], systemPreference->noise[1]);
+    }
+    sprintf(keyword, "CalibrationZ");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->calibrationZ[0] = object->parameters[0];
+        systemPreference->calibrationZ[1] = object->parameters[1];
+        RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->calibrationZ[0], systemPreference->calibrationZ[1]);
+    }
 
     // Override with command line input arguments
     processInput(systemPreference, argc, argv);
@@ -322,6 +338,12 @@ int main(int argc, const char **argv) {
         RKLog("Error. Could not allocate radar.\n");
         exit(EXIT_FAILURE);
     }
+
+    RKAddConfig(myRadar,
+                RKConfigKeyPRF, 5000,
+                RKConfigKeyZCal, systemPreference->calibrationZ[0], systemPreference->calibrationZ[1],
+                RKConfigKeyNoise, systemPreference->noise[0], systemPreference->noise[1],
+                RKConfigKeyNull);
 
     RKSetVerbose(myRadar, systemPreference->verbose);
 
@@ -374,6 +396,11 @@ int main(int argc, const char **argv) {
     RKGoLive(myRadar);
 
     // Wait until all connections are established
+    while (myRadar->healthRelay == NULL) {
+        RKLog("Waiting for tweeta ...\n");
+        usleep(10000);
+    }
+    
     pthread_t tid;
     pthread_create(&tid, NULL, &monitorTWT, NULL);
 
