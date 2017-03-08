@@ -200,15 +200,17 @@ void *monitorTWT(void *in) {
 
     // Turn on TWT
     char response[256];
-    myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "led 5", response);
-    
+    myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
+
     while (true) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "warmed up");
         if (s0 != s1) {
-            RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
+            if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
+                RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
+            }
             if (s0 == 0) {
                 myRadar->healthRelayExec(myRadar->healthRelay, "led 3", NULL);
             } else {
