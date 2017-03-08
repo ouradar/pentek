@@ -40,15 +40,14 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     SystemPreference *desc = (SystemPreference *)input;
 
-//    // Default parameters
-//    //double prt = 1.0 / 4000.0;
+    // Default parameters
     double prt = 0.001;
-    float fs = 50.0e6;
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
 
     // Parse out input parameters
     if (desc->prf) {
+        prt = 1.0 / desc->prf;
         if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
             RKLog(">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString((long)(1.0f / prt)));
         }
@@ -89,6 +88,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 //        printf("trig[%d] -> %d / %d\n", j, desc->triggerDelay[j], desc->triggerPadding[j]);
 //    }
 
+    MOD->userResource = desc;
+    
     // Initialize the board module
     if (moduleInit(MOD)) {
         RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
@@ -109,7 +110,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     return (RKTransceiver *)MOD;
 }
 
-int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *response) {
+int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *feedback) {
     if (transceiver == NULL) {
         RKLog("Transceiver has not been initialized.\n");
         return -1;
@@ -125,12 +126,18 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
     char str[64], s1[64], s2[64];
     double fval1, fval2;
 
-    sprintf(response, "NAK. Not ready yet." RKEOL);
-
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
+        if (feedback != NULL) {
+            sprintf(feedback, "NAK. Not ready yet." RKEOL);
+        }
         return -1;
     }
+
+    RKRadar *radar = MOD->radar;
+    SystemPreference *pref = (SystemPreference *)MOD->userResource;
+
+    char *response = MOD->response;
 
     switch (input[0]) {
         case 'd':
@@ -142,6 +149,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
             break;
 
         case 'h':
+            if (feedback == NULL) {
+                return -1;
+            }
             k = sprintf(response,
                         UNDERLINE("o") " - sets the DDC offset.\n"
                         UNDERLINE("r") " - gets receive counters.\n"
@@ -180,7 +190,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
 
         case 'r':
             // Registers
-            sprintf(response, "ACK. rxLost = %lu %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1], MOD->rxLost[2]);
+            sprintf(response, "ACK. rxLost = %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1]);
             break;
 
         case 'p':
@@ -222,7 +232,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         case 'T':
             MOD->triggerCounter--;
             MOD->sampleCounter--;
-            sprintf(response, "tirgCounter -> %llu" RKEOL, MOD->triggerCounter);
+            sprintf(response, "tirgCounter -> %lu" RKEOL, MOD->triggerCounter);
             break;
 
         case 't':
@@ -346,19 +356,27 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *re
         case 'y':
             sprintf(response, "ACK. Starting transceiver module." RKEOL);
             //startModule(MOD);
-
-
+            printf("pedestalMode = '%s'\n", pref->pedestalMode);
+            radar->pedestalExec(radar->pedestal, pref->pedestalMode, response);
+            radar->healthRelayExec(radar->healthRelay, "hv on", response);
+            radar->healthRelayExec(radar->healthRelay, "led 2", response);
             break;
 
         case 'z':
             sprintf(response, "ACK. Stopping transceiver module." RKEOL);
-            stopModule(MOD);
+            //stopModule(MOD);
+            radar->pedestalExec(radar->pedestal, "stop", response);
+            radar->healthRelayExec(radar->healthRelay, "hv off", response);
+            radar->healthRelayExec(radar->healthRelay, "led 3", response);
             break;
 
         default:
             break;
     }
 
+    if (feedback != NULL) {
+        strcpy(feedback, response);
+    }
     return 0;
 }
 
@@ -367,4 +385,3 @@ int pentekTransceiverFree(RKTransceiver transceiver) {
     return exitHandler(MOD);
 }
 
-/**************************************************************************/

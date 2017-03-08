@@ -125,7 +125,8 @@ typedef struct MODULE_RESRC
     int                    exitCode;
     sem_t                  semHead;
     sem_t                  *semRx;
-    unsigned int           triggerPadding[TRIG_COUNT];
+    unsigned int           triggerPadding[ TRIG_COUNT ];
+    char                   response[ RKMaximumStringLength ];
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
     unsigned long          triggerCounterOffset;

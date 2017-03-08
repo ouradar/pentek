@@ -19,7 +19,9 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
-    //myRadar->healthRelayExec(myRadar->healthRelay, "twt off", NULL);
+    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
+    myRadar->healthRelayExec(myRadar->healthRelay, "led 0", NULL);
+    myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
     pthread_create(&t, NULL, exitAfterAWhile, NULL);
@@ -192,6 +194,36 @@ void processInput(SystemPreference *user, int argc, const char **argv) {
     return;
 }
 
+void *monitorTWT(void *in) {
+//    int k = 0;
+    int s0 = 0, s1 = -1;
+
+    // Turn on TWT
+    char response[256];
+    myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
+    myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
+    myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
+    myRadar->healthRelayExec(myRadar->healthRelay, "led 5", response);
+    
+    while (true) {
+        s0 = RKGetEnumFromLatestHealth(myRadar, "warmed up");
+        if (s0 != s1) {
+            RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
+            if (s0 == 0) {
+                myRadar->healthRelayExec(myRadar->healthRelay, "led 3", NULL);
+            } else {
+                myRadar->healthRelayExec(myRadar->healthRelay, "led 1", NULL);
+            }
+        }
+        s1 = s0;
+//        if (++k % 2) {
+//            myRadar->healthRelayExec(myRadar->healthRelay, "led 5", NULL);
+//        } else {
+//            myRadar->healthRelayExec(myRadar->healthRelay, "led 1", NULL);
+//        }
+        usleep(500000);
+    }
+}
 
 //
 //  M A I N
@@ -303,6 +335,7 @@ int main(int argc, const char **argv) {
     // Set any parameters here:
     RKSetProcessingCoreCounts(myRadar, systemPreference->coresForPulseCompression, systemPreference->coresForProductGenerator);
     RKSetDoNotWrite(myRadar, systemPreference->doNotWrite);
+    RKFileEngineSetDoNotWrite(myRadar->fileEngine, true);
 
     RKLog("Radar started.\n");
 
@@ -339,10 +372,8 @@ int main(int argc, const char **argv) {
     RKGoLive(myRadar);
 
     // Wait until all connections are established
-
-    // Turn on TWT
-    char response[256];
-    myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
+    pthread_t tid;
+    pthread_create(&tid, NULL, &monitorTWT, NULL);
 
     RKWaitWhileActive(myRadar);
 
