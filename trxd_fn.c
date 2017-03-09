@@ -464,7 +464,7 @@ void *boardMonitor ( void *input )
             usleep ( 100000 );
         }
 
-        if ( MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 ) {
+        if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 ) {
             RKLog( "%s Lost power to %.2f dBm   count = %d  (stat n = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, n );
 //            if ( lowPowerCount++ > 3 )
 //            {
@@ -670,14 +670,14 @@ int exitHandler ( MODULE_RESRC *MOD )
         RKLog ( "%s Closing device ...", MOD->name );
     }
 
-    // Library was initialized, uninit now
-    PTK716X_LibUninit();
-    
     // Release all OS-dependent resources
     PTKIFC_UnInit ( MOD->ifcArgs );
-    
+
     // Free all the malloc() correspondence
     free ( MOD->ifcArgs );
+
+    // Library was initialized, uninit now
+    PTK716X_LibUninit();
     
     // Release my creations
     pthread_mutex_destroy( &MOD->mutex );
@@ -686,7 +686,7 @@ int exitHandler ( MODULE_RESRC *MOD )
         RKLog ( "%s All done.", MOD->name );
         if ( MOD->verb > 1 )
         {
-            RKLog("%p / %p\n", MOD, MOD->nextDev);
+            RKLog("%p / %p\n", MOD, MOD->nextDev );
         }
     }
 
@@ -752,7 +752,7 @@ int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
         }
     }
     
-    BaseboardDelayuS ( 500 );
+    BaseboardDelayuS ( 100 );
     
     return 0;
 }
@@ -775,15 +775,16 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     // Initialize OS-dependent Resources: a mutex and 10 semaphores.
     // There is no need to use PTKIFC_SemaphoreCreate() anymore.
-    ifcArgs = ( IFC_ARGS * )malloc ( sizeof ( IFC_ARGS ) );
-    if (PTKIFC_Init ( ifcArgs ) != 0) {
-        RKLog("Error in PTKIFC_Init()\n");
+    ifcArgs = ( IFC_ARGS * ) malloc ( sizeof ( IFC_ARGS ) );
+    if ( PTKIFC_Init ( ifcArgs ) != 0 )
+    {
+        RKLog( "Error in PTKIFC_Init()\n" );
     }
 
     //RKLog ( "%s ifcArg @ %p  %p\n", name, ifcArgs, ifcArgs->mutex );
     
     // Initialize the PTK716X library
-    status = PTK716X_LibInit();
+    status = PTK716X_LibInit ();
     if ( status != PTK716X_STATUS_OK )
     {
         RKLog ( "%s Error initializing the library.", name );
@@ -822,7 +823,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     strncpy ( MOD->name, name, 63);
     MOD->verb = verb;
     MOD->useLoopback = false;
-    MOD->useInternalClock = true;
+    MOD->useInternalClock = false;
     MOD->showSemaphoreTic = false;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
@@ -970,6 +971,9 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Trigger module
     MOD->trig = trigModuleAlloc ( MOD->BAR2Base );
     MOD->state |= ModuleStateTriggerInitialized;
+
+    // Set the User LED to something we connected in user-app-container
+    P716xSetLedCtrlUserLedSource ( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
 
     // Assign the output pointer for return
     *modRes = MOD;
@@ -1267,9 +1271,9 @@ int rxInit ( MODULE_RESRC *MOD )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
             RKLog ( "%s Error setting stage 1 DDC filter.", MOD->name );
-            return exitHandler ( MOD );
+            return 1;
         }
-        if ( MOD->verb > 1 )
+        else if ( MOD->verb > 1 )
         {
             RKLog ( ">%s Stage 1 DDC [%d] filter set.", MOD->name, i );
         }
@@ -1281,9 +1285,9 @@ int rxInit ( MODULE_RESRC *MOD )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
                 RKLog ( "Error setting stage 2 DDC filter." );
-                return exitHandler ( MOD );
+                return 2;
             }
-            if ( MOD->verb > 1 )
+            else if ( MOD->verb > 1 )
             {
                 RKLog ( ">%s Stage 2 DDC [%d] filter set.", MOD->name, i );
             }
@@ -1699,9 +1703,6 @@ int txInit ( MODULE_RESRC *MOD )
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
-
-    // Set the User LED to something we connected in user-app-container
-    P716xSetLedCtrlUserLedSource ( MOD->p716xRegs.LEDControl, P716x_LED_CTRL_USER_LED_SRC_USER_DRIVE );
 
     MOD->state |= ModuleStateTransmitterInitialized;
 

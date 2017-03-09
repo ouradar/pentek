@@ -13,6 +13,9 @@
 
 // User parameters in a struct
 typedef struct system_preference {
+    char           name[RKNameLength];
+    char           filePrefix[RKNameLength];
+    float          wavelength;
     int            coresForPulseCompression;
     int            coresForProductGenerator;
     int            prf;
@@ -28,6 +31,8 @@ typedef struct system_preference {
     unsigned int   triggerPadding[TRIG_COUNT];
     float          calibrationZ[2];
     float          noise[2];
+    double         latitude;
+    double         longitude;
 } SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
@@ -105,7 +110,11 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     txInit(MOD);
 
-    rxInit(MOD);
+    if (rxInit(MOD) == 1) {
+        RKLog("%s Retrying ...\n", MOD->name);
+        sleep(1);
+        rxInit(MOD);
+    }
 
     startModule(MOD);
 
