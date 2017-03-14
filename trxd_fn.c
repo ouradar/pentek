@@ -199,15 +199,21 @@ void *dataCollector ( void *input )
             if ( diff == 256 || diff == -65280 )
             {
                 MOD->rxUnderrunCounts++;
-                RKLog( "%s Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
-                        MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
+                if ( MOD->verb > 1 )
+                {
+                    RKLog( "%s Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
+                          MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
+                }
                 i = 0;
                 while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
-                    RKLog ( "%s        +---- %2d ---: %d - %d = %d  MOD->state = %d\n",
-                            MOD->name, i, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->state );
+                    if ( MOD->verb > 1 )
+                    {
+                        RKLog ( "%s        +---- %2d ---: %d - %d = %d  MOD->state = %d\n",
+                               MOD->name, i, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->state );
+                    }
                     i++;
                 }
             }
@@ -1768,7 +1774,7 @@ void startModule ( MODULE_RESRC *MOD )
             PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ i ] );
         }
     }
-    BaseboardDelayuS( 100 );
+    BaseboardDelayuS( 500 );
 
     startPulsing ( MOD );
 }
@@ -1887,6 +1893,8 @@ void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT
 
 void setPRT ( MODULE_RESRC *MOD, const double period )
 {
+    // Update RadarKit
+    RKAddConfig( MOD->radar, RKConfigKeyPRF, 1.0 / period );
     return setDualPRT ( MOD, period, period );
 }
 
@@ -1979,7 +1987,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 // This function should follow by setPRT(), txInit() and rxInit()
 int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count )
 {
-    const int pwn = pulsewidth * MOD->fs_dac / 1000000;
+    const int pwn = pulsewidth * MOD->fs_dac;
 
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
 

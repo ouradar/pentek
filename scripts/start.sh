@@ -1,10 +1,9 @@
 #!/bin/bash
 
 # Check to make sure WinDriver is loaded, expect dmesg to have 3 lines: loaded, unloaded, loaded again
-count=0
+count=$(dmesg | grep "WinDriver" | wc -l)
 while [ ${count} -lt 3 ]; do
 	count=$(dmesg | grep "WinDriver" | wc -l)
-	echo "count = ${count}"
 	sleep 1
 done
 
@@ -25,5 +24,5 @@ export LD_LIBRARY_PATH=${READYFLOW_71620_LINUX}/x86_64/lib:${WD_BASEDIR}/lib:${W
 # Go to the folder where the program is located
 cd /root/trx
 echo "========================= Rebooted =========================" >> messages.log
-./trxd
+./trxd &
 

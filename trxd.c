@@ -104,16 +104,12 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     setPRT(MOD, prt);
-
-    makeHops(MOD, 0.0, 1.0, 1);
-
+    makeHops(MOD, 0.0, 1.0e-6, 1);
     txInit(MOD);
-
     rxInit(MOD);
-
     startModule(MOD);
 
-    usleep(500);
+    BaseboardDelayuS(500);
 
     stopModule(MOD);
 
@@ -122,9 +118,14 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
         RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
     } else {
-        RKLog("%s rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
+        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
     }
 
+    BaseboardDelayuS(100);
+
+    makeHops(MOD, 40.0e6, 0.5e-6, 11);
+    txInit(MOD);
+    rxInit(MOD);
     startModule(MOD);
 
     return (RKTransceiver *)MOD;
@@ -233,7 +234,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
-                    RKAddConfig(radar, RKConfigKeyPRF, fval1);
                 }
             }
             break;
@@ -346,7 +346,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             strncpy(str, input + (input[1] == ' ' ? 2 : 1), 63);
             if (str[0] == 'h') {
 
-                // Hope type
+                // Hop type
                 strncpy(s1, str + 1, 2); // [BB]
                 strncpy(s2, str + 3, 2); // [HH]
                 key = atoi(s1);          // bandwidth
@@ -358,26 +358,38 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 }
                 RKLog("%s Command %s --> '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, input, str, key, value, fval1);
                 stopModule(MOD);
-                makeHops(MOD, 1.0e6 * (double)key, fval1, value);
+                makeHops(MOD, 1.0e6 * (double)key, 1.0e-6 * fval1, value);
                 txInit(MOD);
                 rxInit(MOD);
                 startModule(MOD);
-                sprintf(response, "ACK. Waveform change to '%s' --> %d MHz in %d hops %.1f us." RKEOL, str, key, value, fval1 );
+                sprintf(response, "ACK. Waveform '%s' --> %d MHz / %d hops %.1f us." RKEOL, str, key, value, fval1 );
 
             } else if (str[0] == 'w') {
 
                 // Windowed LFM
 
-            } else if (str[0] == 'r') {
+            } else if (str[0] == 's') {
 
-                // Rectangular LFM
+                // Rectangular Single Tone
+                strncpy(s1, str + 1, 3); // [WWW]
+                if (strlen(s1) == 2) {
+                    fval1 = atof(s1);
+                } else {
+                    fval1 = atof(s1) * 0.1;
+                }
+                stopModule(MOD);
+                makeHops(MOD, 0.0f, 1.0e-6 * fval1, 1);
+                txInit(MOD);
+                rxInit(MOD);
+                startModule(MOD);
+                RKLog("%s Command %s --> '%s' --> %.1f us\n", MOD->name, input, str, fval1);
+                sprintf(response, "ACK. Waveform '%s' --> %.1f us." RKEOL, str, fval1 );
 
             }
             break;
 
         case 'y':
             k = 0;
-            //startModule(MOD);
             printf("pedestalMode = '%s'\n", pref->pedestalMode);
             radar->pedestalExec(radar->pedestal, pref->pedestalMode, response);
             if (!strncmp(response, "ACK", 3)) {
@@ -400,7 +412,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'z':
             k = 0;
-            //stopModule(MOD);
             radar->pedestalExec(radar->pedestal, "stop", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
@@ -421,6 +432,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         default:
+            sprintf(response, "NAK. Not understood." RKEOL);
             break;
     }
 

@@ -11,5 +11,5 @@ echo "" | textout "Log" green
 tput sgr0
 
 LOG="/root/trx/messages.log"
-tail -n 20 $LOG
+tail -n 40 $LOG
 
