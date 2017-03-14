@@ -105,15 +105,24 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     setPRT(MOD, prt);
 
-    makeHops(MOD, 40.0e6, 0.5, 11);
-    //makeHops(MOD, 0.0, 1.0, 1);
+    makeHops(MOD, 0.0, 1.0, 1);
 
     txInit(MOD);
 
-    if (rxInit(MOD) == 1) {
-        RKLog("%s Retrying ...\n", MOD->name);
-        sleep(1);
-        rxInit(MOD);
+    rxInit(MOD);
+
+    startModule(MOD);
+
+    usleep(500);
+
+    stopModule(MOD);
+
+    // Evaluate if the transceiver can work properply
+    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
+    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
+        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
+    } else {
+        RKLog("%s rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
     }
 
     startModule(MOD);

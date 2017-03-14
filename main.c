@@ -298,7 +298,7 @@ void *monitorTWT(void *in) {
     char response[256];
     myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
-    myRadar->healthRelayExec(myRadar->healthRelay, "led 5", response);
+    myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
 
     while (true) {
@@ -313,17 +313,12 @@ void *monitorTWT(void *in) {
                 RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
             }
             if (s0 == 0) {
-                myRadar->healthRelayExec(myRadar->healthRelay, "led 3", NULL);
+                myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
             } else {
-                myRadar->healthRelayExec(myRadar->healthRelay, "led 1", NULL);
+                myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
             }
         }
         s1 = s0;
-//        if (++k % 2) {
-//            myRadar->healthRelayExec(myRadar->healthRelay, "led 5", NULL);
-//        } else {
-//            myRadar->healthRelayExec(myRadar->healthRelay, "led 1", NULL);
-//        }
         usleep(500000);
     }
 }
