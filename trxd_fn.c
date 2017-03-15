@@ -199,7 +199,7 @@ void *dataCollector ( void *input )
             if ( diff == 256 || diff == -65280 )
             {
                 MOD->rxUnderrunCounts++;
-                if ( MOD->verb > 1 )
+                if ( MOD->verb )
                 {
                     RKLog( "%s Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
@@ -209,7 +209,7 @@ void *dataCollector ( void *input )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
-                    if ( MOD->verb > 1 )
+                    if ( MOD->verb )
                     {
                         RKLog ( "%s        +---- %2d ---: %d - %d = %d  MOD->state = %d\n",
                                MOD->name, i, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->state );
@@ -300,7 +300,7 @@ void *dataCollector ( void *input )
 
 void *boardMonitor ( void *input )
 {
-    int i, j, k, p, N;
+    int i, j, k, k0, n, p, p0, N;
     int status;
 
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
@@ -326,12 +326,28 @@ void *boardMonitor ( void *input )
 
     int lowPowerCount = 0;
 
-    int n = 0;
     int lag [ 3 ];
     unsigned long rxTic = 0;
+    unsigned long probeCount = 0;
 
     RKPulse *pulse;
-    RKComplex *x;
+    RKInt16C *u;
+    RKComplex *w;
+    RKComplex x, c;
+
+    RKFloat rho;
+    RKFloat norm_w;
+    RKFloat norm_x;
+    RKFloat rho_max = 0.0f;
+    int rho_idx = -1;
+
+    float pow;
+    float pow_max [ 2 ] = { 0.0f, 0.0f };
+    float pow_min [ 2 ] = { LONG_MAX, LONG_MAX };
+    float pow_mean [ 2 ] = { 0.0f, 0.0f };
+    int idx_max [ 2 ] = {0, 0};
+
+//    struct timeval t0, t1, t;
 
     const float pow_cor = 108.5;
 
@@ -374,28 +390,95 @@ void *boardMonitor ( void *input )
 
         P716xReadSysMonValues ( &MOD->sysMonValues, &MOD->p716xRegs );
 
+
+        // Derive cross-correlation to the waveform
+        // Assume 0 mean here
+        // The pulse index to inspect
+        // k = the pulse index to inspect
+        // p = the waveform index to evaluate against
+        //
+        k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseCompressionEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
+        pulse = RKGetPulse( radar->pulses, k0 );                                      // The first pulse to inspect
+        p0 = pulse->header.i % radar->pulseCompressionEngine->filterGroupCount;       // Current designated filter to use
+
+        rho_max = 0.0f;
+        rho_idx = -1;
+        
+        for ( n = 0; n < radar->pulseCompressionEngine->filterGroupCount; n++ )
+        {
+            k = k0;                                                                          // Always restore to pulse index to inspect
+            p = p0;                                                                          // Filter index to use
+            c.i = 0.0f;
+            c.q = 0.0f;
+            norm_x = 0.0f;
+            norm_w = 0.0f;
+            int m = 0;
+            for ( j = 0; j < radar->pulseCompressionEngine->filterGroupCount; j++ )
+            {
+                pulse = RKGetPulse( radar->pulses, k );                                      // The pulse to inspect
+                u = RKGetInt16CDataFromPulse( pulse, 0 );                                    // Only look at H channel, V is the same.
+                w = radar->pulseCompressionEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
+                for ( i = 0; i < radar->pulseCompressionEngine->filterAnchors [ p ] [ 0 ].length; i++ )
+                {
+                    x.i = ( RKFloat ) u->i;
+                    x.q = ( RKFloat ) u->q;
+//                    w = &x;
+                    // Normal mulitplication
+//                    c.i += ( x.i * w->i - x.q * w->q );
+//                    c.q += ( x.q * w->i + x.i * w->q );
+                    // Conjugate the waveform filter w
+                    c.i += ( x.i * w->i + x.q * w->q );
+                    c.q += ( x.q * w->i - x.i * w->q );
+                    norm_x += ( x.i * x.i + x.q * x.q );
+                    norm_w += ( w->i * w->i + w->q * w->q );
+//                    if (j < 2) {
+//                        printf("%2d %2d %2d / %2d %2d  x = %d %d -> %.2f %.2fi  w = %.2f %.2fi  c = %.2f  %d\n",
+//                               n, j, i, k, p,
+//                               u->i, u->q,
+//                               x.i, x.q, w->i, w->q, sqrtf(c.i*c.i + c.q*c.q) / (RKFloat)(m + 1), m);
+//                    }
+                    m++;
+                    u++;
+                    w++;
+                }
+                k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
+                p = RKNextModuloS ( p, radar->pulseCompressionEngine->filterGroupCount );
+            }
+            rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( norm_w * norm_x ) );
+            if ( rho_max < rho )
+            {
+                rho_max = rho;
+                rho_idx = n;
+            }
+            //printf( " %.2f [%d/%d]\n", rho, k0, p0 );
+            printf( " %.2f", rho );
+            p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
+        }
+
+        printf( " -> %.3f (%d)\n", rho_max, rho_idx );
+//        if ( rho_max > 0.8f && rho_idx > 0 ) {
+//            MOD->triggerCounterOffset += rho_idx;
+//            MOD->sampleCounter += rho_idx;
+//            RKLog("%s Missed trigger detected.\n", MOD->name);
+//        }
+
+
         // The pulse index to inspect
         k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
 
-        float pow;
-        float pow_max [ 2 ] = { 0.0f, 0.0f };
-        float pow_min [ 2 ] = { LONG_MAX, LONG_MAX };
-        float pow_mean [ 2 ] = { 0.0f, 0.0f };
-        int idx_max [ 2 ] = {0, 0};
-
         N = 0;
-        for ( j = 0; j < MOD->txDmaCount; j++ )                // Go through all waveforms
+        for ( j = 0; j < MOD->txDmaCount; j++ )                // Go through all waveforms: txDmaCount = waveform count
         {
             pulse = RKGetPulse ( radar->pulses, k );
             for ( p = 0; p < 2; p++ )                          // H & V polarizations
             {
-                x = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
-                x += MOD->rxTxGateCount;                       // Jump to N gates to be at the middle of a pulse
+                w = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
+                w += MOD->rxTxGateCount;                       // Jump to N gates to be at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 7; i++ )
                 {
-                    pow = x->i * x->i + x->q * x->q;
+                    pow = w->i * w->i + w->q * w->q;
 //                    if (p == 1)
 //                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor, 10.0 * log10f(pow_min[p]) - pow_cor );
                     if ( pow_max [ p ] < pow )
@@ -409,7 +492,7 @@ void *boardMonitor ( void *input )
 
                     }
                     pow_mean [ p ] += pow;
-                    x++;
+                    w++;
                     N++;
                 }
 //                if (p == 1)
@@ -461,25 +544,38 @@ void *boardMonitor ( void *input )
                  pow_mean [ 1 ], healthToEnum ( pow_mean [ 1 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
-                 n++ );
+                 probeCount++ );
         RKSetHealthReady ( radar, health );
 
+
+        if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 )
+        {
+            RKLog( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, probeCount );
+            //            if ( lowPowerCount++ > 3 )
+            //            {
+            //                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
+            //                RKStop ( radar );
+            //            }
+        }
+        else
+        {
+            lowPowerCount = 0;
+        }
+
         // Sleep for a second, do it this way allows a responsive exit
-        for (j = 0; j < 10 && MOD->state & ModuleStateActive; j++)
+        for ( j = 0; j < 10 && MOD->state & ModuleStateActive; j++ )
         {
             usleep ( 100000 );
         }
 
-        if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 ) {
-            RKLog( "%s Lost power to %.2f dBm   count = %d  (stat n = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, n );
-//            if ( lowPowerCount++ > 3 )
-//            {
-//                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
-//                RKStop ( radar );
-//            }
-        } else {
-            lowPowerCount = 0;
-        }
+//        gettimeofday( &t0, NULL );
+//        t = t0;
+//        while ( RKTimevalDiff( t0, t ) < 1.0 && MOD->state & ModuleStateActive )
+//        {
+//            usleep ( 100000 );
+//            gettimeofday( &t, NULL );
+//        }
+
     }
 
     // Unset the flag
@@ -1686,6 +1782,8 @@ int txInit ( MODULE_RESRC *MOD )
         RKLog ( ">%s DAC buffering: %.3f ms\n", MOD->name, timeval_delta ( t0, t1) * 1000.0 );
     }
 
+    P716xDacDmaAbort( &MOD->p716xRegs, dacChan );
+
     // Derived expected returns for sanity checks
     MOD->expectedTxCaptureCount = TRXD_MAX_TX_SAMPLES * MOD->txDmaCount;
 
@@ -1873,7 +1971,8 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     {
         fprintf ( stderr, "Wait until safe to transfer.  adcChan = %lu   k = %d\n", adcChan, k );
         BaseboardDelayuS ( 1000 );
-        if (wait++ > 10) {
+        if ( wait++ > 10 )
+        {
             RKStop ( MOD->radar );
         }
     }
@@ -1894,7 +1993,7 @@ void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT
 void setPRT ( MODULE_RESRC *MOD, const double period )
 {
     // Update RadarKit
-    RKAddConfig( MOD->radar, RKConfigKeyPRF, 1.0 / period );
+    RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period ), RKConfigKeyNull );
     return setDualPRT ( MOD, period, period );
 }
 

@@ -104,24 +104,25 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
 
     setPRT(MOD, prt);
-    makeHops(MOD, 0.0, 1.0e-6, 1);
-    txInit(MOD);
-    rxInit(MOD);
-    startModule(MOD);
 
-    BaseboardDelayuS(500);
-
-    stopModule(MOD);
-
-    // Evaluate if the transceiver can work properply
-    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
-    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
-        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
-    } else {
-        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
-    }
-
-    BaseboardDelayuS(100);
+//    makeHops(MOD, 0.0, 1.0e-6, 1);
+//    txInit(MOD);
+//    rxInit(MOD);
+//    startModule(MOD);
+//
+//    BaseboardDelayuS(500);
+//
+//    stopModule(MOD);
+//
+//    // Evaluate if the transceiver can work properply
+//    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
+//    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
+//        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
+//    } else {
+//        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
+//    }
+//
+//    BaseboardDelayuS(100);
 
     makeHops(MOD, 40.0e6, 0.5e-6, 11);
     txInit(MOD);
@@ -241,10 +242,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 's':
             // Status string
             k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-            sprintf(response, "rxTic = %s / %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+            sprintf(response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
                     RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                     RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
-                    RKIntegerToCommaStyleString(MOD->rxTic[2][k]),
                     RKIntegerToCommaStyleString(MOD->triggerCounter),
                     RKIntegerToCommaStyleString(MOD->sampleCounter),
                     MOD->state);

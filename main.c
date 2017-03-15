@@ -19,8 +19,8 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
-    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
-    myRadar->healthRelayExec(myRadar->healthRelay, "led 0", NULL);
+//    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
+//    myRadar->healthRelayExec(myRadar->healthRelay, "led ff4400 1", NULL);
     myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
