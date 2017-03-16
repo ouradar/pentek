@@ -44,6 +44,10 @@ int healthToEnum ( double x, double lowLevel, double dangerousLevel)
     {
         return StatusEnumHigh;
     }
+    else if (isfinite(x))
+    {
+        return StatusEnumTooHigh;
+    }
     return StatusEnumInvalid;
 }
 
@@ -352,7 +356,7 @@ void *boardMonitor ( void *input )
 
 //    struct timeval t0, t1, t;
 
-    const float pow_cor = 108.5;
+    const float pow_cor = -74.0f;
 
     while ( MOD->state & ModuleStateActive )
     {
@@ -468,13 +472,15 @@ void *boardMonitor ( void *input )
             pulse = RKGetPulse ( radar->pulses, k );
             for ( p = 0; p < 2; p++ )                          // H & V polarizations
             {
-                w = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
-                w += (MOD->rxTxGateCount - 1);                 // Jump to N gates to be at the middle of a pulse
+                //w = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
+                u = RKGetInt16CDataFromPulse( pulse, p );
+                u += (MOD->rxTxGateCount - 1);                 // Jump to N gates to be at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 3; i++ )
                 {
-                    pow = w->i * w->i + w->q * w->q;
+                    //pow = w->i * w->i + w->q * w->q;
+                    pow = u->i * u->i + u->q * u->q;
 //                    if (p == 1)
 //                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor, 10.0 * log10f(pow_min[p]) - pow_cor );
                     if ( pow_max [ p ] < pow )
@@ -488,7 +494,7 @@ void *boardMonitor ( void *input )
 
                     }
                     pow_mean [ p ] += pow;
-                    w++;
+                    u++;
                     N++;
                 }
 //                if (p == 1)
@@ -498,9 +504,9 @@ void *boardMonitor ( void *input )
         }
 
         for ( p = 0; p < 2; p++ ) {
-            pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) - pow_cor;
-            pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) - pow_cor;
-            pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 2 ) ) - pow_cor;
+            pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor;
+            pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor;
+            pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 2 ) ) + pow_cor;
         }
 
         // PRF from received pulses from channel 0
@@ -1003,7 +1009,6 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ ) {
         status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], TRUE );
-        //status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize / NUM_TX_DMA_BUFS, &MOD->txDmaBuf [ k ], TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -1843,19 +1848,38 @@ void startModule ( MODULE_RESRC *MOD )
     MOD->semRx = sem;
     MOD->state |= ModuleStateActive;
 
-    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
-    {
-        RKLog ( "%s Error. Failed setting up sync boardMonitor().\n", MOD->name );
-    }
-
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {
-        RKLog ( "%s Error. Failed setting up dataCollector().\n", MOD->name );
+        RKLog ( "%s Error. Failed setting up <DataCollector>.\n", MOD->name );
     }
 
-    while ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
+    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
+    {
+        RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
+    }
+
+    int wait = 0;
+    while ( wait++ < 100 && ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 ) )
     {
         usleep ( 100000 );
+    }
+
+    if ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
+    {
+        RKLog( "%s Launching <DataCollector> again ...\n" );
+        if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
+        {
+            RKLog ( "%s Error. Failed setting up sync boardMonitor().\n", MOD->name );
+        }
+    }
+
+    if ( ! ( MOD->state & ModuleStateBoardMonitorReady ) )
+    {
+        RKLog( "%s Launching <BoardMonitor> again ...\n" );
+        if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
+        {
+            RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
+        }
     }
 
     if ( MOD->verb )
