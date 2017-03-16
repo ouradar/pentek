@@ -515,19 +515,19 @@ void *boardMonitor ( void *input )
         health = RKGetVacantHealth ( radar, RKHealthNodeTransceiver );
         sprintf ( health->string,
                  "{"
-                 "\"10-MHz. Clock\":{\"Value\":%s, \"Enum\":%d}, "
-                 "\"DAC PLL\":{\"Value\":%s, \"Enum\":%d}, "
-                 "\"FPGA Temp\":{\"Value\":\"%.1fdegC\", \"Enum\":%d}, "
-                 "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\":%d}, "
-                 "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
-                 "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
-                 "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
-                 "\"PRF\":{\"Value\":\"%s Hz\", \"Enum\":%d, \"Target\":\"%s Hz\"}, "
-                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\":%d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
-                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\":%d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
-                 "\"DAC QI\":{\"Value\":\"%.3f\", \"Enum\":%d}, "
-                 "\"UnderOver\": [%s, %s], "
-                 "\"Lags\":[%d, %d, %d], "
+                 "\"10-MHz Clock\":{\"Value\":%s,\"Enum\":%d}, "
+                 "\"DAC PLL\":{\"Value\":%s,\"Enum\":%d}, "
+                 "\"FPGA Temp\":{\"Value\":\"%.1fdegC\",\"Enum\":%d}, "
+                 "\"Core Volt\":{\"Value\":\"%.2f V\",\"Enum\":%d}, "
+                 "\"Aux. Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
+                 "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
+                 "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
+                 "\"PRF\":{\"Value\":\"%s Hz\",\"Enum\":%d,\"Target\":\"%s Hz\"}, "
+                 "\"SSPA H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"Max\":\"%.3f dBm\",\"MaxIndex\":%d,\"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"Max\":\"%.3f dBm\",\"MaxIndex\":%d,\"Min\":\"%.3f dBm\"}, "
+                 "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
+                 "\"UnderOver\":[%s,%s], "
+                 "\"Lags\":[%d,%d,%d], "
                  "\"NULL\":[%d]}",
                  refClock ? "true" : "false", refClock ? StatusEnumNormal : StatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? StatusEnumNormal : StatusEnumFault,
@@ -1899,11 +1899,25 @@ void stopModule ( MODULE_RESRC *MOD )
         // Post semaphore for dataCollector() to get out of sem_wait()
         sem_post( MOD->semRx );
 
-        pthread_join ( MOD->tidDataCollector, NULL );
-        RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
+        if ( pthread_join ( MOD->tidDataCollector, NULL ) )
+        {
+            RKLog( "%s Error. pthread_join() <DataCollector> error.  errno = %d.\n", MOD->name, errno );
+        }
+        else
+        {
+            memset( &MOD->tidDataCollector, 0, sizeof( pthread_t ) );
+            RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
+        }
 
-        pthread_join ( MOD->tidBoardMonitor, NULL );
-        RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+        if ( pthread_join ( MOD->tidBoardMonitor, NULL ) )
+        {
+            RKLog( "%s Error. pthread_join() <BoardMonitor> error.  errno = %d.\n", MOD->name, errno );
+        }
+        else
+        {
+            memset( &MOD->tidBoardMonitor, 0, sizeof( pthread_t ) );
+            RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+        }
 
         if ( sem_unlink( SEMAPHORE_NAME ) )
         {

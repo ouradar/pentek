@@ -380,7 +380,7 @@ int main(int argc, const char **argv) {
     desc.initFlags = RKInitFlagAllocEverything;
     desc.pulseCapacity = (uint32_t)ceilf((float)systemPreference->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
     if (systemPreference->gateCount >= 4000) {
-        desc.pulseToRayRatio = ceilf((float)systemPreference->gateCount / 2000);
+        desc.pulseToRayRatio = ceilf((float)systemPreference->gateCount / 1600);
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;

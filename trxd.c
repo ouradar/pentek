@@ -112,7 +112,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     rxInit(MOD);
     startModule(MOD);
 
-    usleep(10000);
+    usleep(5000);
 
     stopModule(MOD);
 

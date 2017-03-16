@@ -2,11 +2,15 @@
 .DS_Store
 *.xcuserstate
 */*.xcuserstate
+*.o
 project.xcworkspace/
 xcuserdata/
-data/
-moment/
-*.o
+
+data
+moment
+stop.sh
+start.sh
+s
 
 trxd
 messages.log
