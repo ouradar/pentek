@@ -48,7 +48,7 @@ void trigModuleStop(TRIG_REG_ADDR trig) {
 
 void trigModuleUpdate(TRIG_REG_ADDR trig) {
     trig->control |= TRIG_CONTROL_UPDATE;
-    BaseboardDelayuS(1);
+    BaseboardDelayuS(10);
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 

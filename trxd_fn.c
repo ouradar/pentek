@@ -168,7 +168,7 @@ void *dataCollector ( void *input )
             PTK716X_DMASyncIo ( &MOD->rxDmaBuf[ k ] [ dmaIndex ] );
             PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ dmaIndex ] );
         }
-        BaseboardDelayuS ( 10 );
+        BaseboardDelayuS ( 50 );
 
         // Grab the meta data
         metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
@@ -292,7 +292,7 @@ void *dataCollector ( void *input )
 
     // Unset the flag
     pthread_mutex_lock ( &MOD->mutex );
-    MOD->state ^= ModuleStateDataCollectorReady;
+    MOD->state &= ~ModuleStateDataCollectorReady;
     pthread_mutex_unlock ( &MOD->mutex );
 
     if ( MOD->verb > 1 )
@@ -356,7 +356,7 @@ void *boardMonitor ( void *input )
 
 //    struct timeval t0, t1, t;
 
-    const float pow_cor = -74.0f;
+    const float pow_cor = -81.0f;
 
     while ( MOD->state & ModuleStateActive )
     {
@@ -459,7 +459,7 @@ void *boardMonitor ( void *input )
         if ( rho_max > 0.7f && rho_idx > 0 ) {
             MOD->triggerCounterOffset += rho_idx;
             MOD->sampleCounter += rho_idx;
-            RKLog("%s Missed trigger detected.\n", MOD->name);
+            RKLog("%s Leap pulse detected.\n", MOD->name);
         }
 
 
@@ -467,14 +467,13 @@ void *boardMonitor ( void *input )
         k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
 
         N = 0;
-        for ( j = 0; j < MOD->txDmaCount; j++ )                // Go through all waveforms: txDmaCount = waveform count
+        for ( j = 0; j < MOD->txDmaCount; j++ )                  // Go through all waveforms: txDmaCount = waveform count
         {
-            pulse = RKGetPulse ( radar->pulses, k );
-            for ( p = 0; p < 2; p++ )                          // H & V polarizations
+            pulse = RKGetPulse ( radar->pulses, k );             // Current pulse of interest at index k
+            for ( p = 0; p < 2; p++ )                            // H & V polarizations
             {
-                //w = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
-                u = RKGetInt16CDataFromPulse( pulse, p );
-                u += (MOD->rxTxGateCount - 1);                 // Jump to N gates to be at the middle of a pulse
+                u = RKGetInt16CDataFromPulse( pulse, p );        // Current polarization of interest at index p
+                u += (MOD->rxTxGateCount / 2 - 1);               // Jump to N gates to be at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 3; i++ )
@@ -584,7 +583,7 @@ void *boardMonitor ( void *input )
 
     // Unset the flag
     pthread_mutex_lock ( &MOD->mutex );
-    MOD->state ^= ModuleStateBoardMonitorReady;
+    MOD->state &= ~ModuleStateBoardMonitorReady;
     pthread_mutex_unlock ( &MOD->mutex );
 
     return ( void * ) NULL;
@@ -609,7 +608,7 @@ int abortDMAs ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s DAC interrupt aborted.", MOD->name );
     }
-    P716xClearAdcInterruptFlag ( MOD->p716xRegs.dacRegs [ 0 ].interruptFlag, P716x_DAC_INTR_REG_MASK );
+    P716xClearAdcInterruptFlag ( MOD->p716xRegs.dacRegs [ P716x_DAC1 ].interruptFlag, P716x_DAC_INTR_REG_MASK );
 
     P716xDacDmaAbort ( &MOD->p716xRegs, P716x_DAC1 );
 
@@ -979,13 +978,6 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
               MOD->name, MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     }
 
-    // Abort all TX and RX DMAs
-    P716xDacDmaAbort ( &MOD->p716xRegs, P716x_DAC1 );
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        P716xAdcDmaAbort ( &MOD->p716xRegs, P716x_ADC1 + i );
-    }
-
     if ( MOD->verb )
     {
         RKLog ( ">%s Allocating DMA data buffers ...", MOD->name );
@@ -1056,7 +1048,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
             {
                 RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
             }
-            memset ( MOD->rxDmaBuf [ i ][ k ].usrBuf, 0x18, MOD->rxBufSize );
+            memset ( MOD->rxDmaBuf [ i ][ k ].usrBuf, 0x0F, MOD->rxBufSize );
             
             // Metadata for input [ i ]
             status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf [ i ][ k ], TRUE );
@@ -1863,6 +1855,10 @@ void startModule ( MODULE_RESRC *MOD )
     {
         usleep ( 100000 );
     }
+    if ( wait >= 100 )
+    {
+        RKLog( "%s Timeout during startup.\n", MOD->name );
+    }
 
     if ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
     {
@@ -1873,7 +1869,7 @@ void startModule ( MODULE_RESRC *MOD )
         }
     }
 
-    if ( ! ( MOD->state & ModuleStateBoardMonitorReady ) )
+    if ( ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
     {
         RKLog( "%s Launching <BoardMonitor> again ...\n" );
         if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
@@ -2010,8 +2006,9 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     {
         fprintf ( stderr, "Wait until safe to transfer.  adcChan = %lu   k = %d\n", adcChan, k );
         BaseboardDelayuS ( 1000 );
-        if ( wait++ > 10 )
+        if ( wait++ > 3 )
         {
+            RKLog( "%s Error. This should not happen. Shutdown may be required now.\n", MOD->name );
             RKStop ( MOD->radar );
         }
     }

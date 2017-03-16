@@ -93,10 +93,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
     MOD->triggerPadding[TRIG_PORT_RX] = 0;
 
-//    for (j = 0; j < TRIG_COUNT; j++) {
-//        printf("trig[%d] -> %d / %d\n", j, desc->triggerDelay[j], desc->triggerPadding[j]);
-//    }
-
     MOD->userResource = desc;
     
     // Initialize the board module
@@ -227,19 +223,25 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
                 if (k == 2) {
                     RKLog("%s Changing PRT to %.4f + %.4f ms ...\n", MOD->name, fval1, fval2);
+                    setDualPRT(MOD, fval1, fval2);
+                    sprintf(response, "ACK. PRT = %s / %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1), RKFloatToCommaStyleString(1.0e3 * fval2));
                 } else {
                     RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
+                    setPRT(MOD , fval1);
+                    sprintf(response, "ACK. PRT = %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1));
                 }
             } else if (!strncmp(input, "prf", 3)) {
                 k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
-                fval1 = roundf(fval1);
+                fval1 = round(fval1);
                 if (k == 2) {
                     fval2 = roundf(fval2);
                     RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                     setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
+                    sprintf(response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
+                    sprintf(response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
                 }
             }
             break;
@@ -410,6 +412,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             if (k == 3) {
+                RKLog("%s Everything goes.\n", MOD->name);
                 sprintf(response, "ACK. Everything starts." RKEOL);
             } else {
                 sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
@@ -426,11 +429,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led ff4400 2", response);
+            radar->healthRelayExec(radar->healthRelay, "led ff8800 2", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
             if (k == 3) {
+                RKLog("%s Everything stops.\n", MOD->name);
                 sprintf(response, "ACK. Everything stops." RKEOL);
             } else {
                 sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);

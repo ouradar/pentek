@@ -19,8 +19,8 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
-//    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
-//    myRadar->healthRelayExec(myRadar->healthRelay, "led ff4400 1", NULL);
+    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
+    myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
     myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
@@ -329,7 +329,7 @@ void *monitorTWT(void *in) {
             if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
                 RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
             }
-            if (s0 == 0) {
+            if (s0 == StatusEnumNormal) {
                 myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
             } else {
                 myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
@@ -358,7 +358,7 @@ int main(int argc, const char **argv) {
     systemPreference->fs = 50000000;
     systemPreference->prf = 5000;
     systemPreference->coresForPulseCompression = 6;
-    systemPreference->coresForProductGenerator = 4;
+    systemPreference->coresForProductGenerator = 6;
     systemPreference->noise[0][0] = 1.0f;
     systemPreference->noise[1][0] = 1.0f;
     systemPreference->calibrationZ[0][0] = -80.0f;
@@ -459,8 +459,8 @@ int main(int argc, const char **argv) {
     RKGoLive(myRadar);
 
     // Wait until all connections are established
-    while (myRadar->healthRelay == NULL) {
-        RKLog("Waiting for tweeta ...\n");
+    while (myRadar->healthRelay == NULL || myRadar->pedestal == NULL) {
+        RKLog("Waiting for tweeta and pedzy ...\n");
         usleep(10000);
     }
     

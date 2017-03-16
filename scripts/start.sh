@@ -7,13 +7,23 @@ while [ ${count} -lt 3 ]; do
 	sleep 1
 done
 
-## Check to make sure "Reached target Login Prompts" happens after that.
-#count=0
-#while [ ${count} -lt 1 ]; do
-#	count=$(tail -n 80 /var/log/messages | grep "Reached target Login Prompts" | wc -l)
-#	echo "count = ${count}"
-#	sleep 1
+#count=$(dmesg | grep "pci .* for MSI/MSI-X" | wc -l)
+#while [ ${count} -lt 2 ]; do
+#    count=$(dmesg | grep "pci .* for MSI/MSI-X" | wc -l)
+#    sleep 1
 #done
+
+## Check to make sure "Reached target Login Prompts" happens after that.
+upmin=$(uptime --pretty | awk {'print $2'})
+if [ ${upmin} -lt 1 ]; then
+    sleep 3
+    count=0
+    while [ ${count} -lt 1 ]; do
+        count=$(tail -n 80 /var/log/messages | grep "Reached target Login Prompts" | wc -l)
+        #echo "count = ${count}"
+        sleep 1
+    done
+fi
 
 # Pentek related environment variables
 export XILINXD_LICENSE_FILE=@arrc.ou.edu
