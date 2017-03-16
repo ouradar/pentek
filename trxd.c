@@ -29,8 +29,10 @@ typedef struct system_preference {
     char           pedestalMode[256];
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
-    float          calibrationZ[2];
-    float          noise[2];
+    float          calibrationZ[2][RKMaxFilterCount];
+    float          calibrationD[RKMaxFilterCount];
+    float          calibrationP[RKMaxFilterCount];
+    float          noise[2][RKMaxFilterCount];
     double         latitude;
     double         longitude;
 } SystemPreference;
@@ -105,24 +107,25 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     setPRT(MOD, prt);
 
-//    makeHops(MOD, 0.0, 1.0e-6, 1);
-//    txInit(MOD);
-//    rxInit(MOD);
-//    startModule(MOD);
-//
-//    BaseboardDelayuS(500);
-//
-//    stopModule(MOD);
-//
-//    // Evaluate if the transceiver can work properply
-//    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
-//    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
-//        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
-//    } else {
-//        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
-//    }
-//
-//    BaseboardDelayuS(100);
+    makeHops(MOD, 0.0, 1.0e-6, 1);
+    txInit(MOD);
+    rxInit(MOD);
+    startModule(MOD);
+
+    BaseboardDelayuS(500);
+
+    stopModule(MOD);
+
+    // Evaluate if the transceiver can work properply
+    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
+    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
+        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
+        // Option 1: Send a message to client for shutdown or something
+        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
+        
+    } else {
+        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
+    }
 
     makeHops(MOD, 40.0e6, 0.5e-6, 11);
     txInit(MOD);
@@ -390,7 +393,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'y':
             k = 0;
-            printf("pedestalMode = '%s'\n", pref->pedestalMode);
+            //printf("pedestalMode = '%s'\n", pref->pedestalMode);
             radar->pedestalExec(radar->pedestal, pref->pedestalMode, response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
@@ -399,7 +402,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led 2", response);
+            radar->healthRelayExec(radar->healthRelay, "led 00ff00 0", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
@@ -420,7 +423,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led 3", response);
+            radar->healthRelayExec(radar->healthRelay, "led ff4400 2", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }

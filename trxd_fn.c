@@ -422,10 +422,6 @@ void *boardMonitor ( void *input )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
-//                    w = &x;
-                    // Normal mulitplication
-//                    c.i += ( x.i * w->i - x.q * w->q );
-//                    c.q += ( x.q * w->i + x.i * w->q );
                     // Conjugate the waveform filter w
                     c.i += ( x.i * w->i + x.q * w->q );
                     c.q += ( x.q * w->i - x.i * w->q );
@@ -450,17 +446,14 @@ void *boardMonitor ( void *input )
                 rho_max = rho;
                 rho_idx = n;
             }
-            //printf( " %.2f [%d/%d]\n", rho, k0, p0 );
-            printf( " %.2f", rho );
             p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
         }
 
-        printf( " -> %.3f (%d)\n", rho_max, rho_idx );
-//        if ( rho_max > 0.8f && rho_idx > 0 ) {
-//            MOD->triggerCounterOffset += rho_idx;
-//            MOD->sampleCounter += rho_idx;
-//            RKLog("%s Missed trigger detected.\n", MOD->name);
-//        }
+        if ( rho_max > 0.7f && rho_idx > 0 ) {
+            MOD->triggerCounterOffset += rho_idx;
+            MOD->sampleCounter += rho_idx;
+            RKLog("%s Missed trigger detected.\n", MOD->name);
+        }
 
 
         // The pulse index to inspect
@@ -473,10 +466,10 @@ void *boardMonitor ( void *input )
             for ( p = 0; p < 2; p++ )                          // H & V polarizations
             {
                 w = RKGetComplexDataFromPulse ( pulse, p );    // Current polarization
-                w += MOD->rxTxGateCount;                       // Jump to N gates to be at the middle of a pulse
+                w += (MOD->rxTxGateCount - 1);                 // Jump to N gates to be at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
-                for ( i = 0; i < 7; i++ )
+                for ( i = 0; i < 3; i++ )
                 {
                     pow = w->i * w->i + w->q * w->q;
 //                    if (p == 1)
@@ -521,14 +514,15 @@ void *boardMonitor ( void *input )
                  "{"
                  "\"10-MHz. Clock\":{\"Value\":%s, \"Enum\":%d}, "
                  "\"DAC PLL\":{\"Value\":%s, \"Enum\":%d}, "
-                 "\"FPGA Temp\":{\"Value\":\"%.1fdegC\", \"Enum\": %d}, "
-                 "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\": %d}, "
-                 "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
-                 "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
-                 "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\": %d}, "
+                 "\"FPGA Temp\":{\"Value\":\"%.1fdegC\", \"Enum\":%d}, "
+                 "\"Core Volt\":{\"Value\":\"%.2f V\", \"Enum\":%d}, "
+                 "\"Aux. Volt\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
+                 "\"XMC Volt\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
+                 "\"XMC 3p3\":{\"Value\":\"%.3f V\", \"Enum\":%d}, "
                  "\"PRF\":{\"Value\":\"%s Hz\", \"Enum\":%d, \"Target\":\"%s Hz\"}, "
-                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
-                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\": %d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA H\":{\"Value\":\"%.3f dBm\", \"Enum\":%d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA V\":{\"Value\":\"%.3f dBm\", \"Enum\":%d, \"Max\":\"%.3f dBm\", \"MaxIndex\":%d, \"Min\":\"%.3f dBm\"}, "
+                 "\"DAC QI\":{\"Value\":\"%.3f\", \"Enum\":%d}, "
                  "\"UnderOver\": [%s, %s], "
                  "\"Lags\":[%d, %d, %d], "
                  "\"NULL\":[%d]}",
@@ -542,6 +536,7 @@ void *boardMonitor ( void *input )
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  pow_mean [ 0 ], healthToEnum ( pow_mean [ 0 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
                  pow_mean [ 1 ], healthToEnum ( pow_mean [ 1 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 rho_max, rho_max > 0.8f ? 0 : 1,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
@@ -1486,6 +1481,8 @@ int rxInit ( MODULE_RESRC *MOD )
         }
     }
 
+    BaseboardDelayuS ( 100 );
+
     MOD->state |= ModuleStateReceiverInitialized;
 
     return 0;
@@ -1621,6 +1618,7 @@ int txInit ( MODULE_RESRC *MOD )
         PTK716X_DMASyncIo ( &MOD->txDmaBuf [ k ] );
         PTK716X_DMASyncCpu ( &MOD->txDmaBuf [ k ] );
     }
+    BaseboardDelayuS ( 100 );
 
     // Wait until the PLL is locked if it is used
     if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
@@ -1992,13 +1990,13 @@ void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT
 
 void setPRT ( MODULE_RESRC *MOD, const double period )
 {
-    // Update RadarKit
-    RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period ), RKConfigKeyNull );
     return setDualPRT ( MOD, period, period );
 }
 
 void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
+    // Update RadarKit (Will come back to this next time)
+    RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
     // Keep a local copy
     MOD->prt_1 = period1;
     MOD->prt_2 = period2;

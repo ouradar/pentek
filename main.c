@@ -113,18 +113,32 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     }
     sprintf(keyword, "Noise");
     if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-        systemPreference->noise[0] = object->parameters[0];
-        systemPreference->noise[1] = object->parameters[1];
+        systemPreference->noise[0][0] = object->parameters[0];
+        systemPreference->noise[1][0] = object->parameters[1];
         if (verb) {
             RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->noise[0], systemPreference->noise[1]);
         }
     }
     sprintf(keyword, "CalibrationZ");
     if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-        systemPreference->calibrationZ[0] = object->parameters[0];
-        systemPreference->calibrationZ[1] = object->parameters[1];
+        systemPreference->calibrationZ[0][0] = object->parameters[0];
+        systemPreference->calibrationZ[1][0] = object->parameters[1];
         if (verb) {
-            RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->calibrationZ[0], systemPreference->calibrationZ[1]);
+            RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->calibrationZ[0][0], systemPreference->calibrationZ[1][0]);
+        }
+    }
+    sprintf(keyword, "CalibrationD");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->calibrationD[0] = object->parameters[0];
+        if (verb) {
+            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationD[0]);
+        }
+    }
+    sprintf(keyword, "CalibrationP");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->calibrationP[0] = object->parameters[0];
+        if (verb) {
+            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationP[0]);
         }
     }
 
@@ -291,8 +305,8 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
 }
 
 void *monitorTWT(void *in) {
-//    int k = 0;
     int s0 = 0, s1 = -1;
+    int openCount = 0;
 
     // Turn on TWT
     char response[256];
@@ -304,9 +318,12 @@ void *monitorTWT(void *in) {
     while (true) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Interlock");
         if (s0 == 1) {
-            RKLog("Closing interlock ...");
-            myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
+            if (openCount++ > 1) {
+                RKLog("Closing interlock ...");
+                myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
+            }
         }
+        openCount = 0;
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
         if (s0 != s1) {
             if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
@@ -342,10 +359,12 @@ int main(int argc, const char **argv) {
     systemPreference->prf = 5000;
     systemPreference->coresForPulseCompression = 6;
     systemPreference->coresForProductGenerator = 4;
-    systemPreference->noise[0] = 0.0f;
-    systemPreference->noise[1] = 0.0f;
-    systemPreference->calibrationZ[0] = -40.0f;
-    systemPreference->calibrationZ[1] = -40.0f;
+    systemPreference->noise[0][0] = 1.0f;
+    systemPreference->noise[1][0] = 1.0f;
+    systemPreference->calibrationZ[0][0] = -80.0f;
+    systemPreference->calibrationZ[1][0] = -80.0f;
+    systemPreference->calibrationD[0] = 0.0f;
+    systemPreference->calibrationP[0] = 0.0f;
     systemPreference->latitude = 35.181251;
     systemPreference->longitude = -97.436752;
 
@@ -382,9 +401,11 @@ int main(int argc, const char **argv) {
     }
 
     RKAddConfig(myRadar,
-                RKConfigKeyPRF, 5000,
-                RKConfigKeyZCal, systemPreference->calibrationZ[0], systemPreference->calibrationZ[1],
-                RKConfigKeyNoise, systemPreference->noise[0], systemPreference->noise[1],
+                RKConfigKeyPRF, systemPreference->prf,
+                RKConfigKeyNoise, systemPreference->noise[0][0], systemPreference->noise[1][0],
+                RKConfigKeyZCal, systemPreference->calibrationZ[0][0], systemPreference->calibrationZ[1][0],
+                RKConfigKeyDCal, systemPreference->calibrationD[0],
+                RKConfigKeyPCal, systemPreference->calibrationP[0],
                 RKConfigKeyNull);
 
     RKSetVerbose(myRadar, systemPreference->verbose);

@@ -6,10 +6,10 @@ if [ -z ${pid} ]; then
 	exit 0;
 else
 	kill -SIGINT ${pid}
-	
+	sleep 1
 	while [ ! -z $(pgrep ${proc}) ]; do
-		sleep 1
 		echo "Waiting for process to end ..."
+		sleep 1
 	done
 fi
 
