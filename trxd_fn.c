@@ -356,7 +356,7 @@ void *boardMonitor ( void *input )
 
 //    struct timeval t0, t1, t;
 
-    const float pow_cor = -81.0f;
+    const float pow_cor [ 2 ] = { -80.9f, -80.3f };
 
     while ( MOD->state & ModuleStateActive )
     {
@@ -481,7 +481,7 @@ void *boardMonitor ( void *input )
                     //pow = w->i * w->i + w->q * w->q;
                     pow = u->i * u->i + u->q * u->q;
 //                    if (p == 1)
-//                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor, 10.0 * log10f(pow_min[p]) - pow_cor );
+//                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor [ p ], 10.0 * log10f ( pow_min [ p ] ) - pow_cor );
                     if ( pow_max [ p ] < pow )
                     {
                         pow_max [ p ] = pow;
@@ -503,9 +503,9 @@ void *boardMonitor ( void *input )
         }
 
         for ( p = 0; p < 2; p++ ) {
-            pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor;
-            pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor;
-            pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 2 ) ) + pow_cor;
+            pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor [ p ];
+            pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor [ p ];
+            pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 2 ) ) + pow_cor [ p ];
         }
 
         // PRF from received pulses from channel 0
@@ -1559,8 +1559,8 @@ int txInit ( MODULE_RESRC *MOD )
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                    // Enable the PLL
-    MOD->dac5688Params.dacACoarseGain  = 0x0F << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
-    MOD->dac5688Params.dacBCoarseGain  = 0x0F      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
+    MOD->dac5688Params.dacACoarseGain  = 0x0D << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
+    MOD->dac5688Params.dacBCoarseGain  = 0x0D      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                 // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)

@@ -108,7 +108,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     rxInit(MOD);
     startModule(MOD);
 
-    usleep(5000);
+    usleep(100000);
 
     stopModule(MOD);
 
@@ -123,7 +123,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[0][j]), j);
     }
 
-    usleep(5000);
+    usleep(50000);
 
     makeHops(MOD, 40.0e6, 0.5e-6, 11);
     txInit(MOD);
@@ -365,7 +365,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 }
                 RKLog("%s Command %s --> '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, input, str, key, value, fval1);
                 stopModule(MOD);
-                usleep(5000);
+                usleep(50000);
                 makeHops(MOD, 1.0e6 * (double)key, 1.0e-6 * fval1, value);
                 txInit(MOD);
                 rxInit(MOD);
