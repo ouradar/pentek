@@ -220,8 +220,11 @@ void *dataCollector ( void *input )
             else
             {
                 MOD->rxOverrunCounts += diff;
-                RKLog ( "%s Exception.   Trig %04Xh - %04Xh = %d -> %d [D%02X]   wr = %d\n",
-                         MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCounts, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
+                if ( MOD->verb )
+                {
+                    RKLog ( "%s Exception.   Trig %04Xh - %04Xh = %d -> %d [D%02X]   wr = %d\n",
+                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCounts, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
+                }
                 expectedTriggerNumber = metaData->triggerNumber;
                 //MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
                 //MOD->triggerCounter = MOD->triggerCounterOffset + RKPreviousModuloS( metaData->triggerNumber, 65536 );
@@ -534,8 +537,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_mean [ 0 ], healthToEnum ( pow_mean [ 0 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_mean [ 1 ], healthToEnum ( pow_mean [ 1 ], -3.0, 1.0 ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_mean [ 0 ], healthToEnum ( -pow_mean [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_mean [ 1 ], healthToEnum ( -pow_mean [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],

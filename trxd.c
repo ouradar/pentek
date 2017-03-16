@@ -112,19 +112,19 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     rxInit(MOD);
     startModule(MOD);
 
-    BaseboardDelayuS(500);
+    usleep(10000);
 
     stopModule(MOD);
 
     // Evaluate if the transceiver can work properply
-    j = MAX(MOD->dmaIndices [0], MOD->dmaIndices[1]);
-    if (MOD->rxTic[j] == 0 || MOD->rxTic[j] == 0) {
+    j = RKPreviousModuloS(MIN(MOD->dmaIndices [0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
+    if (MOD->rxTic[0][j] == 0 || MOD->rxTic[0][j] == 0) {
         RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
         // Option 1: Send a message to client for shutdown or something
         // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
-        
+        RKLog("%s rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[0][j]), j);
     } else {
-        RKLog("%s Checked. rxTic = %s %s (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[j]), RKIntegerToCommaStyleString(MOD->rxTic[j]), j);
+        RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[0][j]), j);
     }
 
     makeHops(MOD, 40.0e6, 0.5e-6, 11);
