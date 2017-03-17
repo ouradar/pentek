@@ -422,7 +422,7 @@ int main(int argc, const char **argv) {
                 RKConfigKeyNoise, systemPreference->noise[0][0], systemPreference->noise[1][0],
                 RKConfigKeyZCal, systemPreference->calibrationZ[0][0], systemPreference->calibrationZ[1][0],
                 RKConfigKeyDCal, systemPreference->calibrationD[0],
-                RKConfigKeyPCal, systemPreference->calibrationP[0],
+                RKConfigKeyPCal, systemPreference->calibrationP[0] * M_PI / 180.0f,
                 RKConfigKeyNull);
 
     RKSetVerbose(myRadar, systemPreference->verbose);
