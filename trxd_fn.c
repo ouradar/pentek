@@ -23,6 +23,7 @@ enum StatusEnum {
     StatusEnumTooLow  = -1,
     StatusEnumNormal  =  0,
     StatusEnumHigh    =  1,
+    StatusEnumOff     =  1,
     StatusEnumTooHigh =  2,
     StatusEnumFault   =  2
 };
@@ -1623,12 +1624,21 @@ int txInit ( MODULE_RESRC *MOD )
     // Wait until the PLL is locked if it is used
     if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
     {
-        unsigned char pllLock;
+        k = 0;
         do
         {
-            pllLock = DAC5688_REG_READ ( ( unsigned int * )MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, 0 ) & 0x80;
-            BaseboardDelayuS ( 100 );
-        } while ( ! pllLock );
+            ret = DAC5688_REG_READ ( ( unsigned int * )MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, 0 ) & 0x80;
+            BaseboardDelayuS ( 1000 );
+            if ( k++ % 10000 == 0 )
+            {
+                RKLog( "%s Still waiting for PLL to lock.\n", MOD->name );
+            }
+            if ( k > 100000 )
+            {
+                RKLog( "%s Give up waiting\n", MOD->name );
+                break;
+            }
+        } while ( ! ret );
         if ( MOD->verb )
         {
             RKLog ( "%s PLL locked.", MOD->name );
@@ -1652,7 +1662,7 @@ int txInit ( MODULE_RESRC *MOD )
     P716x_DAC_DMA_LLIST_DESCRIPTOR       txDmaDesc;
 
     // Set up DMA descriptor
-    for ( k = 0; k < MOD->txDmaCount; k++)
+    for ( k = 0; k < MOD->txDmaCount; k++ )
     {
         txLListDef.delay = 1;
         txLListDef.repeat = 1;
@@ -1729,7 +1739,7 @@ int txInit ( MODULE_RESRC *MOD )
         // works fine with QDR memory.  But for DDR memory, this value
         // needs to be higher
         //
-        const unsigned int gate_delay = 0x7F;
+        const unsigned int gate_delay = 0xFF;
         P716xSetDacOutGateDelayValue ( MOD->p716xRegs.dacRegs [ dacChan ].outGateDelay, gate_delay );
     }
 
@@ -1757,20 +1767,32 @@ int txInit ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s Waiting for Chain-End flag %d", MOD->name, status );
     }
+    k = 0;
     do
     {
         status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_CHAIN_END );
         BaseboardDelayuS ( 100 );
+        if ( k++ > 1000 )
+        {
+            RKLog( "%s I was stuck in infinite loop #1.  %08x\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag );
+            break;
+        }
     } while ( status != P716x_DAC_INTR_CHAIN_END );
 
     if ( MOD->verb > 1 )
     {
         RKLog ( "%s Waiting for data transfer ...", MOD->name );
     }
+    k = 0;
     do
     {
         status = P716xGetDacDmaStatus ( MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus, P716x_DAC_DMA_STAT_ALL_DATA_RCV );
         BaseboardDelayuS ( 100 );
+        if ( k++ > 1000 )
+        {
+            RKLog( "%s I was stuck in infinite loop #2  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
+            break;
+        }
     } while ( status != P716x_DAC_DMA_STAT_ALL_DATA_RCV );
 
     gettimeofday ( &t1, NULL );
@@ -1840,6 +1862,8 @@ void startModule ( MODULE_RESRC *MOD )
     MOD->semRx = sem;
     MOD->state |= ModuleStateActive;
 
+    RKLog("%s MOD->state = %x\n", MOD->name, MOD->state);
+    
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {
         RKLog ( "%s Error. Failed setting up <DataCollector>.\n", MOD->name );

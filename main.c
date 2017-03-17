@@ -305,14 +305,16 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
 }
 
 void *monitorTWT(void *in) {
-    int s0 = 0, s1 = -1;
+    int s0 = 0;
     int openCount = 0;
 
+    int hv0, hv1 = StatusEnumInvalid;
+    int wu0, wu1 = StatusEnumInvalid;
+    
     // Turn on TWT
     char response[256];
     myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
-    myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
 
     while (true) {
@@ -324,18 +326,33 @@ void *monitorTWT(void *in) {
             }
         }
         openCount = 0;
-        s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
-        if (s0 != s1) {
-            if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
-                RKLog("TWT warmed up state change.  %d -> %d\n", s1, s0);
+        
+        hv0 = RKGetEnumFromLatestHealth(myRadar, "TWT High Voltage");
+        if (hv0 == StatusEnumOff) {
+            wu0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
+            if (wu1 != wu0) {
+                wu1 = wu0;
+                if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
+                    RKLog("TWT Warmed Up state change.  %d -> %d\n", wu1, wu0);
+                }
+                if (hv0 == StatusEnumOff) {
+                    if (wu0 == StatusEnumNormal) {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
+                    } else {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
+                    }
+                }
             }
-            if (s0 == StatusEnumNormal) {
-                myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
-            } else {
-                myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
+        } else {
+            if (hv1 != hv0) {
+                hv1 = hv0;
+                if (hv0 == StatusEnumOff) {
+                } else {
+                    RKLog("TWT High Voltage state change.  %d -> %d\n", wu1, wu0);
+                    myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
+                }
             }
         }
-        s1 = s0;
         usleep(500000);
     }
 }

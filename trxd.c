@@ -411,7 +411,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            if (k == 3) {
+            radar->transceiverExec(radar->transceiver, "w h4011", response);
+            if (!strncmp(response, "ACK", 3)) {
+                k++;
+            }
+            if (k == 4) {
                 RKLog("%s Everything goes.\n", MOD->name);
                 sprintf(response, "ACK. Everything starts." RKEOL);
             } else {

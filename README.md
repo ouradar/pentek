@@ -25,7 +25,7 @@ Programming Space
 
 - trxd - main program
 - trxd_fn - interaction between Pentek API and main.
-
+- trxd_trig - trigger module of the transceiver.
 
 Dependencies
 ============
