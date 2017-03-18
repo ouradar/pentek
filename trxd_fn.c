@@ -1790,7 +1790,7 @@ int txInit ( MODULE_RESRC *MOD )
         BaseboardDelayuS ( 100 );
         if ( k++ > 1000 )
         {
-            RKLog( "%s I was stuck in infinite loop #2  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
+            RKLog( "%s I was stuck in infinite loop #2.  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
             break;
         }
     } while ( status != P716x_DAC_DMA_STAT_ALL_DATA_RCV );
