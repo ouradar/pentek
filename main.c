@@ -20,7 +20,7 @@ static void handleSignals(int signal) {
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
     myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
-    myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
+    myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
     myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
@@ -331,26 +331,28 @@ void *monitorTWT(void *in) {
         if (hv0 == StatusEnumOff) {
             wu0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
             if (wu1 != wu0) {
-                wu1 = wu0;
-                if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
+                if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                     RKLog("TWT Warmed Up state change.  %d -> %d\n", wu1, wu0);
                 }
                 if (hv0 == StatusEnumOff) {
                     if (wu0 == StatusEnumNormal) {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led ff9900 2", NULL);
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
                     } else {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
                     }
                 }
+                wu1 = wu0;
             }
         } else {
             if (hv1 != hv0) {
-                hv1 = hv0;
+                if (myRadar->desc.initFlags & RKInitFlagVerbose) {
+                    RKLog("TWT High Voltage state change.  %d -> %d\n", hv1, hv0);
+                }
                 if (hv0 == StatusEnumOff) {
                 } else {
-                    RKLog("TWT High Voltage state change.  %d -> %d\n", wu1, wu0);
-                    myRadar->healthRelayExec(myRadar->healthRelay, "led ff0000 2", NULL);
+                    myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
                 }
+                hv1 = hv0;
             }
         }
         usleep(500000);
@@ -375,7 +377,7 @@ int main(int argc, const char **argv) {
     systemPreference->fs = 50000000;
     systemPreference->prf = 5000;
     systemPreference->coresForPulseCompression = 6;
-    systemPreference->coresForProductGenerator = 6;
+    systemPreference->coresForProductGenerator = 4;
     systemPreference->noise[0][0] = 1.0f;
     systemPreference->noise[1][0] = 1.0f;
     systemPreference->calibrationZ[0][0] = -80.0f;
@@ -403,7 +405,7 @@ int main(int argc, const char **argv) {
         desc.pulseToRayRatio = 1;
         desc.pulseBufferDepth = 10000;
     }
-    desc.rayBufferDepth = 1440;
+    desc.rayBufferDepth = 3600;
     desc.latitude = systemPreference->latitude;
     desc.longitude = systemPreference->longitude;
     desc.radarHeight = 2.5f;

@@ -11,6 +11,9 @@
 #include "trxd_fn.c"
 #include "trxd_trig.c"
 
+#define ORANGE  "ff9900"
+#define GREEN   "00ff00"
+
 // User parameters in a struct
 typedef struct system_preference {
     char           name[RKNameLength];
@@ -224,10 +227,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 if (k == 2) {
                     RKLog("%s Changing PRT to %.4f + %.4f ms ...\n", MOD->name, fval1, fval2);
                     setDualPRT(MOD, fval1, fval2);
+                    stopModule(MOD);
+                    startModule(MOD);
                     sprintf(response, "ACK. PRT = %s / %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1), RKFloatToCommaStyleString(1.0e3 * fval2));
                 } else {
                     RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
                     setPRT(MOD , fval1);
+                    stopModule(MOD);
+                    startModule(MOD);
                     sprintf(response, "ACK. PRT = %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1));
                 }
             } else if (!strncmp(input, "prf", 3)) {
@@ -237,10 +244,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     fval2 = roundf(fval2);
                     RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                     setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
+                    stopModule(MOD);
+                    startModule(MOD);
                     sprintf(response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
+                    stopModule(MOD);
+                    startModule(MOD);
                     sprintf(response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
                 }
             }
@@ -407,7 +418,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led 00ff00 0", response);
+            radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
@@ -433,7 +444,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led ff8800 2", response);
+            radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", response);
             if (!strncmp(response, "ACK", 3)) {
                 k++;
             }
