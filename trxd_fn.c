@@ -791,7 +791,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 {
     int                  i, k;
     DWORD                status;
-    IFC_ARGS            *ifcArgs;
+    //IFC_ARGS            *ifcArgs;
     
     int                 *IDTable = ( int * )&P716xValidIdTable;
     
@@ -803,11 +803,11 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     // Initialize OS-dependent Resources: a mutex and 10 semaphores.
     // There is no need to use PTKIFC_SemaphoreCreate() anymore.
-    ifcArgs = ( IFC_ARGS * ) malloc ( sizeof ( IFC_ARGS ) );
-    if ( PTKIFC_Init ( ifcArgs ) != 0 )
-    {
-        RKLog( "Error in PTKIFC_Init()\n" );
-    }
+    //ifcArgs = ( IFC_ARGS * ) malloc ( sizeof ( IFC_ARGS ) );
+    //if ( PTKIFC_Init ( ifcArgs ) != 0 )
+    //{
+    //    RKLog( "Error in PTKIFC_Init()\n" );
+    //}
 
     //RKLog ( "%s ifcArg @ %p  %p\n", name, ifcArgs, ifcArgs->mutex );
     
@@ -845,7 +845,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     // Copy over the ifc, etc.
     MOD->exitCode = TRXD_EXIT_CODE_NO_ERROR;
-    MOD->ifcArgs = ifcArgs;
+    //MOD->ifcArgs = ifcArgs;
 
     // Other parameters that I added, we can use MOD->name from now on
     strncpy ( MOD->name, name, 63);
@@ -907,9 +907,8 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     }
     
     // Open a DMA channel for output
-    unsigned int dmaChannel = 0;
     
-    status = PTK716X_DMAOpen ( MOD->hDev, dmaChannel, &MOD->txDmaHandle );
+    status = PTK716X_DMAOpen ( MOD->hDev, 4, &MOD->txDmaHandle );
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
@@ -943,9 +942,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Use a different channel than the previous
-        dmaChannel++;
-        
-        status = PTK716X_DMAOpen ( MOD->hDev, dmaChannel, &MOD->rxDmaHandle [ i ] );
+        status = PTK716X_DMAOpen ( MOD->hDev, i, &MOD->rxDmaHandle [ i ] );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
@@ -1059,18 +1056,6 @@ int moduleFree ( MODULE_RESRC *MOD )
         RKLog ( "%s Closing device ...", MOD->name );
     }
     
-    // Close the devices
-    PTKHLL_DeviceClose ( MOD );
-    
-    // Library was initialized, uninit now
-    PTK716X_LibUninit();
-    
-    // Release all OS-dependent resources
-    PTKIFC_UnInit ( MOD->ifcArgs );
-    
-    // Free all the malloc() correspondence
-    free ( MOD->ifcArgs );
-    
     // Release my creations
     pthread_mutex_destroy( &MOD->mutex );
     if ( MOD->verb )
@@ -1081,6 +1066,17 @@ int moduleFree ( MODULE_RESRC *MOD )
             RKLog("%p / %p\n", MOD, MOD->nextDev );
         }
     }
+     // Close the devices
+    PTKHLL_DeviceClose ( MOD );
+    
+    // Library was initialized, uninit now
+    PTK716X_LibUninit();
+    
+    // Release all OS-dependent resources
+    //PTKIFC_UnInit ( MOD->ifcArgs );
+    
+    // Free all the malloc() correspondence
+    //free ( MOD->ifcArgs );
     
     return TRXD_EXIT_CODE_NO_ERROR;
 }
@@ -1969,9 +1965,12 @@ void stopModule ( MODULE_RESRC *MOD )
         {
             RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
         }
+        abortDMAs( MOD );
     }
-
-    abortDMAs( MOD );
+    else if ( MOD->verb )
+    {
+        RKLog( "%s Module already stopped.\n", MOD->name );
+    }
 
     // Flush the data in the FIFOs between PCI and memory
     for ( k = 0; k < NUM_RX; k++ )

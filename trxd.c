@@ -469,6 +469,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
-    return exitHandler(MOD);
+    stopModule(MOD);
+    return moduleFree(MOD);
 }
 
