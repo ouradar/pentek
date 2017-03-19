@@ -178,11 +178,11 @@ void *dataCollector( void *input );
 void *boardBusMonitor( void *input );
 
 // Transceiver module
-int exitHandler( MODULE_RESRC *moduleResrc );
 int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
 int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
 int moduleAlloc( MODULE_RESRC **MOD );
 int moduleInit( MODULE_RESRC *MOD );
+int moduleFree( MODULE_RESRC *moduleResrc );
 
 int rxInit( MODULE_RESRC *MOD );
 int txInit( MODULE_RESRC *MOD );
