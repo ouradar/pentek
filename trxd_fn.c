@@ -2034,14 +2034,19 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     // Update DMA index for next iteration
     k = RKNextModuloS ( k, NUM_RX_DMA_BUFS );
 
-    static int wait = 0;
+    int wait = 0;
     while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
     {
         fprintf ( stderr, "Wait until safe to transfer.  adcChan = %lu   k = %d\n", adcChan, k );
-        BaseboardDelayuS ( 1000 );
-        if ( wait++ > 3 )
+        usleep( 1000 );
+        if ( wait++ == 3 )
         {
-            RKLog( "%s Error. This should not happen. Shutdown may be required now.\n", MOD->name );
+            RKLog( "%s Error. This should not happen.\n", MOD->name );
+        }
+        else if ( wait++ > 32 )
+        {
+            RKLog( "%s Error. This should not happen.  Try to restart the software.\n", MOD->name );
+            RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
             RKStop ( MOD->radar );
         }
     }
