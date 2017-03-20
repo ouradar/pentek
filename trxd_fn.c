@@ -2037,13 +2037,12 @@ void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X_INT_RE
     int wait = 0;
     while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
     {
-        fprintf ( stderr, "Wait until safe to transfer.  adcChan = %lu   k = %d\n", adcChan, k );
         usleep( 1000 );
         if ( wait++ == 3 )
         {
             RKLog( "%s Error. This should not happen.\n", MOD->name );
         }
-        else if ( wait++ > 32 )
+        else if ( wait++ > NUM_RX_DMA_BUFS / 2 )
         {
             RKLog( "%s Error. This should not happen.  Try to restart the software.\n", MOD->name );
             RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
@@ -2128,11 +2127,12 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
     MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
+    double pulseWidthInSeconds = ( double ) MOD->txGateCount / MOD->p716xGlobalParams.clockBFreq;
+    double pulseWidthInKilometers = ( double ) MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq;
+    double dutyCycle = pulseWidthInSeconds / MIN(MOD->prt_1, MOD->prt_2 );
     if ( MOD->verb ) {
         RKLog ( "%s Expected pulsewidth = " UNDERLINE ( "%.2f us" ) " / " UNDERLINE ( "%.2f km" ) "\n",
-              MOD->name,
-              ( float )MOD->txGateCount * 1.0e6f / MOD->p716xGlobalParams.clockBFreq,
-              ( float )MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq );
+              MOD->name, 1.0e6 * pulseWidthInSeconds, pulseWidthInKilometers );
         RKLog ( ">%s Buffer usage = " UNDERLINE ( "%.2f %" ) " (pwn = %s / %s)\n",
               MOD->name, ( float ) MOD->txGateCount / TRXD_MAX_TX_SAMPLES * 100.0f, RKIntegerToCommaStyleString ( MOD->txGateCount ), RKIntegerToCommaStyleString ( TRXD_MAX_TX_SAMPLES ) );
         RKLog ( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxTxGateCount ) );
@@ -2146,13 +2146,22 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     }
     MOD->txDmaCount = waveform->count;
 
+
     // Set the external triggers to match the pulse width
     for ( j = 0; j < 8; j++ )
     {
         MOD->trig->port [ j ].width = MOD->txGateCount + MOD->triggerPadding [ j ];
     }
 
-    trigModuleUpdate ( MOD->trig );
+    if ( dutyCycle > MOD->maximumDutyCycle  ) {
+        double newPRT = pulseWidthInSeconds / MOD->maximumDutyCycle;
+        RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round( 1.0 / newPRT ) ) );
+        setPRT( MOD, newPRT );
+    }
+    else
+    {
+        trigModuleUpdate ( MOD->trig );
+    }
 
     return 0;
 }
@@ -2188,41 +2197,41 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 //
 int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 {
-    char bb[3], hh[3];
+    char bb [ 3 ], hh [ 3 ];
     int hops;
     double bandwidth, pulsewidth;
 
-    stopModule(MOD);
-    usleep(10000);
+    stopModule ( MOD );
+    usleep ( 10000 );
 
-    if (name[0] == 'h') {
+    if (name [ 0 ] == 'h') {
 
         // Hop type
-        strncpy(bb, name + 1, 2);        // [BB]
-        strncpy(hh, name + 3, 2);        // [HH]
-        bandwidth = atof(bb);            // bandwidth
-        hops = atoi(hh);                 // number of hops
-        if (name[5] != '\0') {
-            pulsewidth = atof(name + 5);  // pulsewidth
+        strncpy( bb, name + 1, 2 );          // [BB]
+        strncpy( hh, name + 3, 2 );          // [HH]
+        bandwidth = atof ( bb );             // bandwidth
+        hops = atoi ( hh );                  // number of hops
+        if ( name [ 5 ] != '\0' ) {
+            pulsewidth = atof ( name + 5 );  // pulsewidth
         } else {
             pulsewidth = 0.5;
         }
-        makeHops(MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops);
-        RKLog("%s Waveform '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth);
-        sprintf(MOD->response, "ACK. Waveform '%s' --> %d MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth);
+        makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
+        RKLog ( "%s Waveform '%s' --> %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
+        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
 
-    } else if (name[0] == 'w') {
+    } else if ( name [ 0 ] == 'w' ) {
 
         // Windowed LFM
 
-    } else if (name[0] == 's') {
+    } else if ( name [ 0 ] == 's' ) {
 
         // Rectangular Single Tone
-        strncpy(bb, name + 1, 3); // [WWW]
-        pulsewidth = atof(bb);
-        makeHops(MOD, 0.0f, 1.0e-6 * pulsewidth, 1);
-        RKLog("%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth);
-        sprintf(MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth);
+        strncpy ( bb, name + 1, 3 );            // [WWW]
+        pulsewidth = atof ( bb );
+        makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
+        RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
+        sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
 
     }
     txInit(MOD);

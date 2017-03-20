@@ -40,6 +40,7 @@ typedef struct system_preference {
     double         latitude;
     double         longitude;
     double         IFtoRFPowerOffsetdB;
+    double         maximumDutyCycle;
     RKControl      controls[64];
 } SystemPreference;
 
@@ -53,7 +54,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    SystemPreference *desc = (SystemPreference *)input;
+    SystemPreference *systemPreferences = (SystemPreference *)input;
 
     // Default parameters
     double prt = 0.001;
@@ -61,22 +62,22 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     int gateCount = capacity;
 
     // Parse out input parameters
-    if (desc->prf) {
-        prt = 1.0 / desc->prf;
+    if (systemPreferences->prf) {
+        prt = 1.0 / systemPreferences->prf;
         if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
             RKLog(">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString((long)(1.0f / prt)));
         }
     }
-    if (desc->useLoopback) {
+    if (systemPreferences->useLoopback) {
         MOD->useLoopback = true;
         RKLog(">loopback = true\n");
         if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
             RKLog(">loopback = true\n");
         }
     }
-    MOD->verb = desc->verbose;
-    if (desc->gateCount) {
-        gateCount = desc->gateCount;
+    MOD->verb = systemPreferences->verbose;
+    if (systemPreferences->gateCount) {
+        gateCount = systemPreferences->gateCount;
         if (gateCount > capacity) {
             RKLog("Warning. gateCount %s is clamped to the capacity %s",
                   RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
@@ -91,18 +92,19 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
-        MOD->trig->port[j].delay = desc->triggerDelay[j];   // This is actual registers on the Gate array
-        MOD->triggerPadding[j] = desc->triggerPadding[j];   // This is for later adjustments of the width
+        MOD->trig->port[j].delay = systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
+        MOD->triggerPadding[j] = systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
     }
     // Overide others that I don't want users to change at all
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
     MOD->triggerPadding[TRIG_PORT_RX] = 0;
 
-    MOD->powerOffset = desc->IFtoRFPowerOffsetdB;
+    MOD->powerOffset = systemPreferences->IFtoRFPowerOffsetdB;
+    MOD->maximumDutyCycle = systemPreferences->maximumDutyCycle;
 
-    MOD->userResource = desc;
-    
+    MOD->userResource = systemPreferences;
+
     // Initialize the board module
     if (moduleInit(MOD)) {
         RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
@@ -131,7 +133,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
     }
 
-    transmitWaveform(MOD, desc->defaultWaveform);
+    transmitWaveform(MOD, systemPreferences->defaultWaveform);
 
     return (RKTransceiver *)MOD;
 }

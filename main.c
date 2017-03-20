@@ -153,6 +153,13 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
             RKLog("Preference.%s: %.4f\n", keyword, systemPreference->IFtoRFPowerOffsetdB);
         }
     }
+    sprintf(keyword, "MaximumDutyCycle");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->maximumDutyCycle = object->parameters[0];
+        if (verb) {
+            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->maximumDutyCycle);
+        }
+    }
     k = 0;
     sprintf(keyword, "Shortcut");
     while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
