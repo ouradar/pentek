@@ -141,6 +141,13 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
             RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationP[0]);
         }
     }
+    sprintf(keyword, "IFtoRFPowerOffsetdB");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->IFtoRFPowerOffsetdB = object->parameters[0];
+        if (verb) {
+            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->IFtoRFPowerOffsetdB);
+        }
+    }
 
     RKPreferenceFree(userPreference);
 

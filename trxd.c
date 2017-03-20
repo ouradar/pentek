@@ -38,6 +38,9 @@ typedef struct system_preference {
     float          noise[2][RKMaxFilterCount];
     double         latitude;
     double         longitude;
+    double         IFtoRFPowerOffsetdB;
+    char           shortcutNames[16][RKNameLength];
+    char           shortcutCommand[16][RKMaximumStringLength];
 } SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
@@ -96,6 +99,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
     MOD->triggerPadding[TRIG_PORT_RX] = 0;
 
+    MOD->powerOffset = desc->IFtoRFPowerOffsetdB;
+
     MOD->userResource = desc;
     
     // Initialize the board module
@@ -121,7 +126,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
         // Option 1: Send a message to client for shutdown or something
         // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
-        RKLog("%s rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[0][j]), j);
+        RKLog("%s rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
     } else {
         RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
     }

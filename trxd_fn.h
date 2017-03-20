@@ -106,15 +106,13 @@ typedef struct MODULE_RESRC
     // Board Parameters: Health
     P716x_SYS_MON_VALUES   sysMonValues;
     
-    // Other Pentek Supplied Convenient Parameters
-    IFC_ARGS              *ifcArgs;
-
     // User Space
     int                    verb;
     double                 fs_adc;
     double                 fs_dac;
     double                 prt_1;
     double                 prt_2;
+    double                 powerOffset;
     unsigned int           txGateCount;       // Transmit sample count in DAC clock
     unsigned int           rxTxGateCount;     // Transmit sample count after DDC (include decimation)
     unsigned int           rxGateCount;       // Receive sample count of each pulse

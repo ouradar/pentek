@@ -111,6 +111,7 @@ void *dataCollector ( void *input )
     MOD->rxOverrunCounts = 0;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
+    MOD->sampleCounter = 0;
 
     // Initialize the conditions of triggerNumber. See below about triggerNumber.
     for ( k = 0; k < NUM_RX; k++ )
@@ -352,7 +353,7 @@ void *boardMonitor ( void *input )
     float pow;
     float pow_max [ 2 ] = { 0.0f, 0.0f };
     float pow_min [ 2 ] = { LONG_MAX, LONG_MAX };
-    float pow_mean [ 2 ] = { 0.0f, 0.0f };
+    float pow_avg [ 2 ] = { 0.0f, 0.0f };
     int idx_max [ 2 ] = {0, 0};
 
 //    struct timeval t0, t1, t;
@@ -468,6 +469,13 @@ void *boardMonitor ( void *input )
         k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
 
         N = 0;
+        for ( p = 0; p < 2; p++ )
+        {
+            pow_max [ p ] = 0.0f;
+            pow_min [ p ] = LONG_MAX;
+            pow_avg [ p ] = 0.0f;
+            idx_max [ p ] = -1;
+        }
         for ( j = 0; j < MOD->txDmaCount; j++ )                  // Go through all waveforms: txDmaCount = waveform count
         {
             pulse = RKGetPulse ( radar->pulses, k );             // Current pulse of interest at index k
@@ -493,7 +501,7 @@ void *boardMonitor ( void *input )
                         pow_min [ p ] = pow;
 
                     }
-                    pow_mean [ p ] += pow;
+                    pow_avg [ p ] += pow;
                     u++;
                     N++;
                 }
@@ -506,7 +514,7 @@ void *boardMonitor ( void *input )
         for ( p = 0; p < 2; p++ ) {
             pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor [ p ];
             pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor [ p ];
-            pow_mean [ p ] = 10.0f * log10f ( pow_mean [ p ] / ( N / 2 ) ) + pow_cor [ p ];
+            pow_avg [ p ] = 10.0f * log10f ( pow_avg [ p ] / ( N / 2 ) ) + pow_cor [ p ];
         }
 
         // PRF from received pulses from channel 0
@@ -529,12 +537,12 @@ void *boardMonitor ( void *input )
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"PRF\":{\"Value\":\"%s Hz\",\"Enum\":%d,\"Target\":\"%s Hz\"}, "
-                 "\"SSPA H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"Max\":\"%.3f dBm\",\"MaxIndex\":%d,\"Min\":\"%.3f dBm\"}, "
-                 "\"SSPA V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"Max\":\"%.3f dBm\",\"MaxIndex\":%d,\"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"SSPA V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"UnderOver\":[%s,%s], "
                  "\"Lags\":[%d,%d,%d], "
-                 "\"NULL\":[%d]}",
+                 "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? StatusEnumNormal : StatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? StatusEnumNormal : StatusEnumFault,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
@@ -543,8 +551,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_mean [ 0 ], healthToEnum ( -pow_mean [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_mean [ 1 ], healthToEnum ( -pow_mean [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_avg [ 0 ] < -70.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -70.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
