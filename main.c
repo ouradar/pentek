@@ -98,18 +98,23 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     //for (k = 0; k < TRIG_COUNT; k++) {
     //    printf("trigger[%d]   delay = %d   padding = %d\n", k, systemPreference->triggerDelay[k], systemPreference->triggerPadding[k]);
     //}
-    if ((object = RKPreferenceFindKeyword(userPreference, "PedestalMode")) != NULL) {
-        strcpy(systemPreference->pedestalMode, object->valueString);
+    if ((object = RKPreferenceFindKeyword(userPreference, "DefaultWaveform")) != NULL) {
+        strcpy(systemPreference->defaultWaveform, object->valueString);
     } else {
-        j = sprintf(systemPreference->pedestalMode, "vol");
+        sprintf(systemPreference->defaultWaveform, "h0001");
+    }
+    if ((object = RKPreferenceFindKeyword(userPreference, "DefaultPedestalMode")) != NULL) {
+        strcpy(systemPreference->defaultPedestalMode, object->valueString);
+    } else {
+        j = sprintf(systemPreference->defaultPedestalMode, "vol");
         for (k = 0; k < 11; k++) {
-            j += sprintf(systemPreference->pedestalMode + j, "p %d 20 180/", k * 2);
+            j += sprintf(systemPreference->defaultPedestalMode + j, "p %d 20 180/", k * 2);
         }
         // Erase the last '/'
-        systemPreference->pedestalMode[j] = '\0';
+        systemPreference->defaultPedestalMode[j] = '\0';
     }
     if (verb) {
-        RKLog("PedestalMode %s\n", systemPreference->pedestalMode);
+        RKLog("PedestalMode %s\n", systemPreference->defaultPedestalMode);
     }
     sprintf(keyword, "Noise");
     if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
@@ -147,6 +152,12 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         if (verb) {
             RKLog("Preference.%s: %.4f\n", keyword, systemPreference->IFtoRFPowerOffsetdB);
         }
+    }
+    k = 0;
+    sprintf(keyword, "Shortcut");
+    while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        RKParseQuotedStrings(object->valueString, systemPreference->controls[k].label, systemPreference->controls[k].command, NULL);
+        k++;
     }
 
     RKPreferenceFree(userPreference);
@@ -371,54 +382,54 @@ void *monitorTWT(void *in) {
 //
 int main(int argc, const char **argv) {
 
-    int j, k;
+    int k;
 
     // Allocate a system preference struct
-    SystemPreference *systemPreference = (SystemPreference *)malloc(sizeof(SystemPreference));
-    memset(systemPreference, 0, sizeof(SystemPreference));
+    SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
+    memset(systemPreferences, 0, sizeof(SystemPreference));
     // External IO pins to have default delay
     for (k = 0; k < 8; k++) {
-        systemPreference->triggerDelay[k] = TRIG_DEFAULT_DELAY;
-        systemPreference->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
+        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
     }
-    systemPreference->fs = 50000000;
-    systemPreference->prf = 5000;
-    systemPreference->coresForPulseCompression = 6;
-    systemPreference->coresForProductGenerator = 4;
-    systemPreference->noise[0][0] = 1.0f;
-    systemPreference->noise[1][0] = 1.0f;
-    systemPreference->calibrationZ[0][0] = -80.0f;
-    systemPreference->calibrationZ[1][0] = -80.0f;
-    systemPreference->calibrationD[0] = 0.0f;
-    systemPreference->calibrationP[0] = 0.0f;
-    systemPreference->latitude = 35.181251;
-    systemPreference->longitude = -97.436752;
+    systemPreferences->fs = 50000000;
+    systemPreferences->prf = 5000;
+    systemPreferences->coresForPulseCompression = 6;
+    systemPreferences->coresForProductGenerator = 4;
+    systemPreferences->noise[0][0] = 1.0f;
+    systemPreferences->noise[1][0] = 1.0f;
+    systemPreferences->calibrationZ[0][0] = -80.0f;
+    systemPreferences->calibrationZ[1][0] = -80.0f;
+    systemPreferences->calibrationD[0] = 0.0f;
+    systemPreferences->calibrationP[0] = 0.0f;
+    systemPreferences->latitude = 35.181251;
+    systemPreferences->longitude = -97.436752;
 
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
 
     // Override with command line input arguments
-    processInput(systemPreference, argc, argv);
+    processInput(systemPreferences, argc, argv);
 
     // Build an initialization description
     RKRadarDesc desc;
     memset(&desc, 0, sizeof(RKRadarDesc));
     desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreference->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
-    if (systemPreference->gateCount >= 4000) {
-        desc.pulseToRayRatio = ceilf((float)systemPreference->gateCount / 1600);
+    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
+    if (systemPreferences->gateCount >= 4000) {
+        desc.pulseToRayRatio = ceilf((float)systemPreferences->gateCount / 1600);
         desc.pulseBufferDepth = RKBuffer0SlotCount;
     } else {
         desc.pulseToRayRatio = 1;
         desc.pulseBufferDepth = 10000;
     }
     desc.rayBufferDepth = 3600;
-    desc.latitude = systemPreference->latitude;
-    desc.longitude = systemPreference->longitude;
+    desc.latitude = systemPreferences->latitude;
+    desc.longitude = systemPreferences->longitude;
     desc.radarHeight = 2.5f;
-    desc.wavelength = systemPreference->wavelength;
-    strcpy(desc.name, systemPreference->name);
-    strcpy(desc.filePrefix, systemPreference->filePrefix);
+    desc.wavelength = systemPreferences->wavelength;
+    strcpy(desc.name, systemPreferences->name);
+    strcpy(desc.filePrefix, systemPreferences->filePrefix);
     myRadar = RKInitWithDesc(desc);
 
     if (myRadar == NULL) {
@@ -427,17 +438,22 @@ int main(int argc, const char **argv) {
     }
 
     RKAddConfig(myRadar,
-                RKConfigKeyPRF, systemPreference->prf,
-                RKConfigKeyNoise, systemPreference->noise[0][0], systemPreference->noise[1][0],
-                RKConfigKeyZCal, systemPreference->calibrationZ[0][0], systemPreference->calibrationZ[1][0],
-                RKConfigKeyDCal, systemPreference->calibrationD[0],
-                RKConfigKeyPCal, systemPreference->calibrationP[0] * M_PI / 180.0f,
+                RKConfigKeyPRF, systemPreferences->prf,
+                RKConfigKeyNoise, systemPreferences->noise[0][0], systemPreferences->noise[1][0],
+                RKConfigKeyZCal, systemPreferences->calibrationZ[0][0], systemPreferences->calibrationZ[1][0],
+                RKConfigKeyDCal, systemPreferences->calibrationD[0],
+                RKConfigKeyPCal, systemPreferences->calibrationP[0] * M_PI / 180.0f,
                 RKConfigKeyNull);
 
-    RKSetVerbose(myRadar, systemPreference->verbose);
+    RKSetVerbose(myRadar, systemPreferences->verbose);
+    k = 0;
+    while (systemPreferences->controls[k].label[0] != 0) {
+        RKAddControl(myRadar, systemPreferences->controls[k].label, systemPreferences->controls[k].command);
+        k++;
+    }
 
     RKCommandCenter *center = RKCommandCenterInit();
-    RKCommandCenterSetVerbose(center, systemPreference->verbose);
+    RKCommandCenterSetVerbose(center, systemPreferences->verbose);
     RKCommandCenterAddRadar(center, myRadar);
     RKCommandCenterStart(center);
 
@@ -446,8 +462,8 @@ int main(int argc, const char **argv) {
     signal(SIGQUIT, handleSignals);
 
     // Set any parameters here:
-    RKSetProcessingCoreCounts(myRadar, systemPreference->coresForPulseCompression, systemPreference->coresForProductGenerator);
-    RKSetDoNotWrite(myRadar, systemPreference->doNotWrite);
+    RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
+    RKSetDoNotWrite(myRadar, systemPreferences->doNotWrite);
     RKFileEngineSetDoNotWrite(myRadar->fileEngine, true);
 
     RKLog("Radar started.\n");
@@ -456,28 +472,28 @@ int main(int argc, const char **argv) {
 
     // Copy over some relevant parameters
     RKSetTransceiver(myRadar,
-                     (void *)systemPreference,
+                     (void *)systemPreferences,
                      pentekTransceiverInit,
                      pentekTransceiverExec,
                      pentekTransceiverFree);
 
     // Build a series of options for pedestal, only pass down the relevant parameters
-    if (!strlen(systemPreference->pedzyHost)) {
-        strcpy(systemPreference->pedzyHost, "localhost");
+    if (!strlen(systemPreferences->pedzyHost)) {
+        strcpy(systemPreferences->pedzyHost, "localhost");
     }
-    RKLog("Pedestal input = '%s'", systemPreference->pedzyHost);
+    RKLog("Pedestal input = '%s'", systemPreferences->pedzyHost);
     RKSetPedestal(myRadar,
-                  (void *)systemPreference->pedzyHost,
+                  (void *)systemPreferences->pedzyHost,
                   RKPedestalPedzyInit,
                   RKPedestalPedzyExec,
                   RKPedestalPedzyFree);
 
-    if (!strlen(systemPreference->tweetaHost)) {
-        strcpy(systemPreference->tweetaHost, "localhost");
+    if (!strlen(systemPreferences->tweetaHost)) {
+        strcpy(systemPreferences->tweetaHost, "localhost");
     }
-    RKLog("Health relay input = '%s'", systemPreference->tweetaHost);
+    RKLog("Health relay input = '%s'", systemPreferences->tweetaHost);
     RKSetHealthRelay(myRadar,
-                     (void *)systemPreference->tweetaHost,
+                     (void *)systemPreferences->tweetaHost,
                      RKHealthRelayTweetaInit,
                      RKHealthRelayTweetaExec,
                      RKHealthRelayTweetaFree);
@@ -501,7 +517,7 @@ int main(int argc, const char **argv) {
 
     RKFree(myRadar);
 
-    free(systemPreference);
+    free(systemPreferences);
 
     // done
     return EXIT_SUCCESS;

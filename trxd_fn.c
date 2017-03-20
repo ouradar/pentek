@@ -551,8 +551,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_avg [ 0 ] < -70.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -70.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
@@ -2174,4 +2174,58 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
     free ( waveform );
     return 0;
+}
+
+//
+// Set the transceiver to transmit waveforms using a naming conventions of:
+// TBBHHWWW, where T = type, BB = bandwidth, HH = hop count, WWW = pulsewidth
+//
+// Type:
+// H - hops
+// R - rectangular
+// e.g.,
+//       h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses
+//
+int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
+{
+    char bb[3], hh[3];
+    int hops;
+    double bandwidth, pulsewidth;
+
+    stopModule(MOD);
+    usleep(10000);
+
+    if (name[0] == 'h') {
+
+        // Hop type
+        strncpy(bb, name + 1, 2);        // [BB]
+        strncpy(hh, name + 3, 2);        // [HH]
+        bandwidth = atof(bb);            // bandwidth
+        hops = atoi(hh);                 // number of hops
+        if (name[5] != '\0') {
+            pulsewidth = atof(name + 5);  // pulsewidth
+        } else {
+            pulsewidth = 0.5;
+        }
+        makeHops(MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops);
+        RKLog("%s Waveform '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth);
+        sprintf(MOD->response, "ACK. Waveform '%s' --> %d MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth);
+
+    } else if (name[0] == 'w') {
+
+        // Windowed LFM
+
+    } else if (name[0] == 's') {
+
+        // Rectangular Single Tone
+        strncpy(bb, name + 1, 3); // [WWW]
+        pulsewidth = atof(bb);
+        makeHops(MOD, 0.0f, 1.0e-6 * pulsewidth, 1);
+        RKLog("%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth);
+        sprintf(MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth);
+
+    }
+    txInit(MOD);
+    rxInit(MOD);
+    startModule(MOD);
 }

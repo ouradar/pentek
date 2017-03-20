@@ -29,7 +29,8 @@ typedef struct system_preference {
     bool           useLoopback;
     char           pedzyHost[256];
     char           tweetaHost[256];
-    char           pedestalMode[256];
+    char           defaultPedestalMode[256];
+    char           defaultWaveform[RKNameLength];
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
     float          calibrationZ[2][RKMaxFilterCount];
@@ -39,8 +40,7 @@ typedef struct system_preference {
     double         latitude;
     double         longitude;
     double         IFtoRFPowerOffsetdB;
-    char           shortcutNames[16][RKNameLength];
-    char           shortcutCommand[16][RKMaximumStringLength];
+    RKControl      controls[64];
 } SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
@@ -131,12 +131,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
     }
 
-    usleep(50000);
-
-    makeHops(MOD, 40.0e6, 0.5e-6, 11);
-    txInit(MOD);
-    rxInit(MOD);
-    startModule(MOD);
+    transmitWaveform(MOD, desc->defaultWaveform);
 
     return (RKTransceiver *)MOD;
 }
@@ -168,8 +163,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     RKRadar *radar = MOD->radar;
     SystemPreference *pref = (SystemPreference *)MOD->userResource;
 
-    char *response = MOD->response;
-
     switch (input[0]) {
         case 'd':
             // Required to process "disconnect"
@@ -183,7 +176,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (feedback == NULL) {
                 return -1;
             }
-            k = sprintf(response,
+            k = sprintf(MOD->response,
                         UNDERLINE("o") " - sets the DDC offset.\n"
                         UNDERLINE("r") " - gets receive counters.\n"
                         UNDERLINE("prt") " [VALUE] - sets PRT to VALUE in seconds.\n"
@@ -208,20 +201,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Offset
             k = sscanf(input + 1, "%d %d", &key, &value);
             if (k == 2 && key < 3) {
-                sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
+                sprintf(MOD->response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
                 MOD->p716xDdcParams[ key ].iDataPreOffset = value;
                 MOD->p716xDdcParams[ key ].qDataPreOffset = value;
                 P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
             } else if (k == 1 && key < 3) {
-                sprintf(response, "ACK. Offset[%d] -> %d" RKEOL, key, MOD->p716xDdcParams[ key ].iDataPreOffset);
+                sprintf(MOD->response, "ACK. Offset[%d] -> %d" RKEOL, key, MOD->p716xDdcParams[ key ].iDataPreOffset);
             } else {
-                sprintf(response, "NAK. Unable to process." RKEOL);
+                sprintf(MOD->response, "NAK. Unable to process." RKEOL);
             }
             break;
 
         case 'r':
             // Registers
-            sprintf(response, "ACK. rxLost = %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1]);
+            sprintf(MOD->response, "ACK. rxLost = %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1]);
             break;
 
         case 'p':
@@ -234,13 +227,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     setDualPRT(MOD, fval1, fval2);
                     stopModule(MOD);
                     startModule(MOD);
-                    sprintf(response, "ACK. PRT = %s / %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1), RKFloatToCommaStyleString(1.0e3 * fval2));
+                    sprintf(MOD->response, "ACK. PRT = %s / %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1), RKFloatToCommaStyleString(1.0e3 * fval2));
                 } else {
                     RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
                     setPRT(MOD , fval1);
                     stopModule(MOD);
                     startModule(MOD);
-                    sprintf(response, "ACK. PRT = %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1));
+                    sprintf(MOD->response, "ACK. PRT = %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1));
                 }
             } else if (!strncmp(input, "prf", 3)) {
                 k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
@@ -251,13 +244,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
                     stopModule(MOD);
                     startModule(MOD);
-                    sprintf(response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                    sprintf(MOD->response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
                     stopModule(MOD);
                     startModule(MOD);
-                    sprintf(response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
+                    sprintf(MOD->response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
                 }
             }
             break;
@@ -265,7 +258,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 's':
             // Status string
             k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-            sprintf(response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+            sprintf(MOD->response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
                     RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                     RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
                     RKIntegerToCommaStyleString(MOD->triggerCounter),
@@ -276,7 +269,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'T':
             MOD->triggerCounter--;
             MOD->sampleCounter--;
-            sprintf(response, "tirgCounter -> %lu" RKEOL, MOD->triggerCounter);
+            sprintf(MOD->response, "tirgCounter -> %lu" RKEOL, MOD->triggerCounter);
             break;
 
         case 't':
@@ -286,11 +279,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     // RX port
                     k = sscanf(input + 2, "%d", &u32);
                     if (k == 1) {
-                        sprintf(response, "ACK. RX delay -> %d" RKEOL, u32);
+                        sprintf(MOD->response, "ACK. RX delay -> %d" RKEOL, u32);
                         MOD->trig->port[TRIG_PORT_RX].delay = u32;
                         trigModuleUpdate(MOD->trig);
                     } else {
-                        sprintf(response, "ACK. RX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_RX].delay);
+                        sprintf(MOD->response, "ACK. RX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_RX].delay);
                     }
                     break;
 
@@ -298,11 +291,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     // TX port
                     k = sscanf(input + 2, "%d", &u32);
                     if (k == 1) {
-                        sprintf(response, "ACK. TX delay -> %d" RKEOL, u32);
+                        sprintf(MOD->response, "ACK. TX delay -> %d" RKEOL, u32);
                         MOD->trig->port[TRIG_PORT_TX].delay = u32;
                         trigModuleUpdate(MOD->trig);
                     } else {
-                        sprintf(response, "ACK. TX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_TX].delay);
+                        sprintf(MOD->response, "ACK. TX delay = %d" RKEOL, MOD->trig->port[TRIG_PORT_TX].delay);
                     }
                     break;
 
@@ -310,12 +303,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     // Delay of specific port
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
-                        sprintf(response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, response);
+                        sprintf(MOD->response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
+                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->trig->port[key].delay = value;
                         trigModuleUpdate(MOD->trig);
                     } else if (k == 1) {
-                        sprintf(response, "ACK. Trig[%d] delay = %d" RKEOL, key, MOD->trig->port[key].delay);
+                        sprintf(MOD->response, "ACK. Trig[%d] delay = %d" RKEOL, key, MOD->trig->port[key].delay);
                     }
                     break;
 
@@ -323,13 +316,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     // Padding of specific port
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
-                        sprintf(response, "ACK. Trig[%d] padding -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, response);
+                        sprintf(MOD->response, "ACK. Trig[%d] padding -> %d" RKEOL, key, value);
+                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->triggerPadding[key] = value;
                         MOD->trig->port[key].width = MOD->txGateCount + MOD->triggerPadding[key];
                         trigModuleUpdate(MOD->trig);
                     } else if (k == 1) {
-                        sprintf(response, "ACK. Trig[%d] padding = %d" RKEOL, key, MOD->triggerPadding[key]);
+                        sprintf(MOD->response, "ACK. Trig[%d] padding = %d" RKEOL, key, MOD->triggerPadding[key]);
                     }
                     break;
 
@@ -337,137 +330,94 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     // Width of specific port
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
-                        sprintf(response, "ACK. Trig[%d] width -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, response);
+                        sprintf(MOD->response, "ACK. Trig[%d] width -> %d" RKEOL, key, value);
+                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->trig->port[key].width = value;
                         trigModuleUpdate(MOD->trig);
                     } else if (k == 1) {
-                        sprintf(response, "ACK. Trig[%d] width = %d" RKEOL, key, MOD->trig->port[key].width);
+                        sprintf(MOD->response, "ACK. Trig[%d] width = %d" RKEOL, key, MOD->trig->port[key].width);
                     }
                     break;
 
                 case 'y':
                     startModule(MOD);
-                    sprintf(response, "ACK. Transceiver started." RKEOL);
+                    sprintf(MOD->response, "ACK. Transceiver started." RKEOL);
                     break;
 
                 case 'z':
                     //trigModuleStop(MOD->trig);
                     stopModule(MOD);
-                    sprintf(response, "ACK. Transceiver stopped." RKEOL);
+                    sprintf(MOD->response, "ACK. Transceiver stopped." RKEOL);
                     break;
 
                 default:
-                    sprintf(response, "NAK. Unsupported command." RKEOL);
+                    sprintf(MOD->response, "NAK. Unsupported command." RKEOL);
                     break;
             }
-            RKLog("%s %s", MOD->name, response);
+            RKLog("%s %s", MOD->name, MOD->response);
             break;
 
         case 'w':
             // Waveform
-            strncpy(str, input + (input[1] == ' ' ? 2 : 1), 63);
-            if (str[0] == 'h') {
-
-                // Hop type
-                strncpy(s1, str + 1, 2); // [BB]
-                strncpy(s2, str + 3, 2); // [HH]
-                key = atoi(s1);          // bandwidth
-                value = atoi(s2);        // number of hops
-                if (str[5] != '\0') {
-                    fval1 = atof(str + 5);   // pulsewidth
-                } else {
-                    fval1 = 0.5;
-                }
-                RKLog("%s Command %s --> '%s' --> %d MHz in %d hops %.1f us\n", MOD->name, input, str, key, value, fval1);
-                stopModule(MOD);
-                usleep(50000);
-                makeHops(MOD, 1.0e6 * (double)key, 1.0e-6 * fval1, value);
-                txInit(MOD);
-                rxInit(MOD);
-                startModule(MOD);
-                sprintf(response, "ACK. Waveform '%s' --> %d MHz / %d hops %.1f us." RKEOL, str, key, value, fval1 );
-
-            } else if (str[0] == 'w') {
-
-                // Windowed LFM
-
-            } else if (str[0] == 's') {
-
-                // Rectangular Single Tone
-                strncpy(s1, str + 1, 3); // [WWW]
-                if (strlen(s1) == 2) {
-                    fval1 = atof(s1);
-                } else {
-                    fval1 = atof(s1) * 0.1;
-                }
-                stopModule(MOD);
-                makeHops(MOD, 0.0f, 1.0e-6 * fval1, 1);
-                txInit(MOD);
-                rxInit(MOD);
-                startModule(MOD);
-                RKLog("%s Command %s --> '%s' --> %.1f us\n", MOD->name, input, str, fval1);
-                sprintf(response, "ACK. Waveform '%s' --> %.1f us." RKEOL, str, fval1 );
-
-            }
+            transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
             break;
 
         case 'y':
             k = 0;
             //printf("pedestalMode = '%s'\n", pref->pedestalMode);
-            radar->pedestalExec(radar->pedestal, pref->pedestalMode, response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->pedestalExec(radar->pedestal, pref->defaultPedestalMode, MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "hv on", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->transceiverExec(radar->transceiver, "w h4011", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->transceiverExec(radar->transceiver, "w h4011", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
             if (k == 4) {
                 RKLog("%s Everything goes.\n", MOD->name);
-                sprintf(response, "ACK. Everything starts." RKEOL);
+                sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
-                sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
             }
             break;
 
         case 'z':
             k = 0;
-            radar->pedestalExec(radar->pedestal, "stop", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->pedestalExec(radar->pedestal, "stop", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "hv off", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", response);
-            if (!strncmp(response, "ACK", 3)) {
+            radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
             if (k == 3) {
                 RKLog("%s Everything stops.\n", MOD->name);
-                sprintf(response, "ACK. Everything stops." RKEOL);
+                sprintf(MOD->response, "ACK. Everything stops." RKEOL);
             } else {
-                sprintf(response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
             }
             break;
 
         default:
-            sprintf(response, "NAK. Not understood." RKEOL);
+            sprintf(MOD->response, "NAK. Not understood." RKEOL);
             break;
     }
 
     if (feedback != NULL) {
-        strcpy(feedback, response);
+        strcpy(feedback, MOD->response);
     }
     return 0;
 }

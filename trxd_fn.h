@@ -205,5 +205,6 @@ void stopPulsing( MODULE_RESRC *MOD );
 // Waveforms
 int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );
 int makeHops( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count );
+int transmitWaveform ( MODULE_RESRC *MOD, const char *name );
 
 #endif // trxd_fn_h
