@@ -15,7 +15,7 @@
 #define TRXD_MAX_RX_SAMPLES      80000             // 100k samples = 1000 us (100 Msps)
 
 #define NUM_RX                       2
-#define NUM_RX_DMA_BUFS             64             // Maximum of 256 (256 data + 256 metadata)
+#define NUM_RX_DMA_BUFS             32             // Maximum of 256 (256 data + 256 metadata)
 #define NUM_TX_DMA_BUFS             32             // Maximum of 512
 
 #endif
