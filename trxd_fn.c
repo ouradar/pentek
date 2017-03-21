@@ -537,8 +537,8 @@ void *boardMonitor ( void *input )
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"PRF\":{\"Value\":\"%s Hz\",\"Enum\":%d,\"Target\":\"%s Hz\"}, "
-                 "\"SSPA H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
-                 "\"SSPA V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"Transmit H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"UnderOver\":[%s,%s], "
                  "\"Lags\":[%d,%d,%d], "
@@ -551,8 +551,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( prf ), fabs ( prf - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_avg [ 0 ] < -63.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -63.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
