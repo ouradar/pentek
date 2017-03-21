@@ -472,9 +472,10 @@ int main(int argc, const char **argv) {
     RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
     RKSetDoNotWrite(myRadar, systemPreferences->doNotWrite);
     RKFileEngineSetDoNotWrite(myRadar->fileEngine, true);
+    RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh");
 
     RKLog("Radar started.\n");
-
+    
     // -------------------------------------------- other threads ------------------------------------------------
 
     // Copy over some relevant parameters
