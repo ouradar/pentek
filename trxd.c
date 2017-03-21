@@ -166,6 +166,19 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     SystemPreference *pref = (SystemPreference *)MOD->userResource;
 
     switch (input[0]) {
+        case 'b':
+            // Button event
+            radar->healthRelayExec(radar->healthRelay, "state", MOD->response);
+            value = atoi(MOD->response);
+            radar->pedestalExec(radar->pedestal, "state", MOD->response);
+            value += atoi(MOD->response);
+            if (value) {
+                radar->masterControllerExec(radar->masterController, "z", MOD->response);
+            } else {
+                radar->masterControllerExec(radar->masterController, "y", MOD->response);
+            }
+            break;
+            
         case 'd':
             // Required to process "disconnect"
             if (!strcmp(input, "disconnect")) {
@@ -258,14 +271,19 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 's':
-            // Status string
-            k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-            sprintf(MOD->response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
-                    RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
-                    RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
-                    RKIntegerToCommaStyleString(MOD->triggerCounter),
-                    RKIntegerToCommaStyleString(MOD->sampleCounter),
-                    MOD->state);
+            if (!strcmp(input, "state")) {
+                // Always declare operate
+                sprintf(MOD->response, "1" RKEOL);
+            } else {
+                // Status string
+                k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
+                sprintf(MOD->response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+                        RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
+                        RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
+                        RKIntegerToCommaStyleString(MOD->triggerCounter),
+                        RKIntegerToCommaStyleString(MOD->sampleCounter),
+                        MOD->state);
+            }
             break;
 
         case 'T':

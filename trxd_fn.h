@@ -114,6 +114,7 @@ typedef struct MODULE_RESRC
     double                 prt_2;
     double                 powerOffset;
     double                 maximumDutyCycle;
+    int                    operate;
     unsigned int           txGateCount;       // Transmit sample count in DAC clock
     unsigned int           rxTxGateCount;     // Transmit sample count after DDC (include decimation)
     unsigned int           rxGateCount;       // Receive sample count of each pulse
