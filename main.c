@@ -417,12 +417,12 @@ int main(int argc, const char **argv) {
     systemPreferences->latitude = 35.181251;
     systemPreferences->longitude = -97.436752;
 
+    // Override with command line input arguments
+    processInput(systemPreferences, argc, argv);
+
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
     RKLog("Version %s\n", TRXD_VERSION);
-
-    // Override with command line input arguments
-    processInput(systemPreferences, argc, argv);
 
     // Build an initialization description
     RKRadarDesc desc;
