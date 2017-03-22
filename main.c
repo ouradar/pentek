@@ -183,7 +183,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         {"test-processor"        , no_argument      , NULL, 'Q'},
         {"test-simd"             , optional_argument, NULL, 'S'},
         {"show-types"            , no_argument      , NULL, 'T'},
-        {"test-parse-values"     , no_argument      , NULL, 'V'},
+        {"test-parse-values"     , no_argument      , NULL, 'U'},
         {"azimuth"               , required_argument, NULL, 'a'}, // ASCII 97 - 122 : a - z
         {"bandwidth"             , required_argument, NULL, 'b'},
         {"core"                  , required_argument, NULL, 'c'},
@@ -197,6 +197,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         {"sim"                   , no_argument      , NULL, 's'},
         {"tweeta-host"           , required_argument, NULL, 't'},
         {"verbose"               , no_argument      , NULL, 'v'},
+        {"version"               , no_argument      , NULL, 'V'},
         {"do-not-write"          , no_argument      , NULL, 'w'},
         {"y"                     , no_argument      , NULL, 'y'},
         {0, 0, 0, 0}
@@ -273,8 +274,12 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 RKShowTypeSizes();
                 exit(EXIT_FAILURE);
                 break;
-            case 'V':
+            case 'U':
                 RKTestParseCommaDelimitedValues();
+                exit(EXIT_SUCCESS);
+                break;
+            case 'V':
+                printf("%s\n", TRXD_VERSION);
                 exit(EXIT_SUCCESS);
                 break;
             case 'c':

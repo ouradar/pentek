@@ -112,6 +112,7 @@ void *dataCollector ( void *input )
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
     MOD->sampleCounter = 0;
+    MOD->tic = 0;
 
     // Initialize the conditions of triggerNumber. See below about triggerNumber.
     for ( k = 0; k < NUM_RX; k++ )

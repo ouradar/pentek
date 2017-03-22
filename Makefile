@@ -41,3 +41,5 @@ clean:
 	rm -f $(MYLIB) $(PROGS)
 	rm -rf *.dSYM
 
+install:
+	sh install.sh
