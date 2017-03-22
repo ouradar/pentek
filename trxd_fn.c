@@ -113,9 +113,9 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
         {
             RKLog( "%s Error. This should not happen.\n", MOD->name );
         }
-        else if ( wait++ > NUM_RX_DMA_BUFS / 2 )
+        else if ( wait++ > NUM_RX_DMA_BUFS )
         {
-            RKLog( "%s Error. This should not happen.  Try to restart the software.\n", MOD->name );
+            RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
             RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
             RKStop ( MOD->radar );
         }
