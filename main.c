@@ -419,6 +419,7 @@ int main(int argc, const char **argv) {
 
     RKSetProgramName("iRadar");
     RKSetWantScreenOutput(true);
+    RKLog("Version %s\n", TRXD_VERSION);
 
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);

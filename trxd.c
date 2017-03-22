@@ -45,7 +45,7 @@ typedef struct system_preference {
 } SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
-    int j;
+    int j, k;
     MODULE_RESRC *MOD = NULL;
 
     // Allocate and initialize the transceiver board
@@ -118,19 +118,24 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     rxInit(MOD);
     startModule(MOD);
 
-    usleep(100000);
+    k = 0;
+    j = 0;
+    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
+        j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
+        usleep(100000);
+    }
 
     stopModule(MOD);
 
     // Evaluate if the transceiver can work properply
-    j = RKPreviousModuloS(MIN(MOD->dmaIndices [0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
+    j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
     if (MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) {
+        RKLog("%s rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
         RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
         // Option 1: Send a message to client for shutdown or something
         // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
-        RKLog("%s rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
     } else {
-        RKLog("%s Checked. rxTic = {%s, %s} (j = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j);
+        RKLog("%s Checked. rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
     }
 
     transmitWaveform(MOD, systemPreferences->defaultWaveform);
@@ -166,6 +171,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     SystemPreference *pref = (SystemPreference *)MOD->userResource;
 
     switch (input[0]) {
+        case 'a':
+            // Fire a DMAStart
+            P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 );
+            P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC2 );
+            break;
+
         case 'b':
             // Button event
             radar->healthRelayExec(radar->healthRelay, "state", MOD->response);
@@ -178,7 +189,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 radar->masterControllerExec(radar->masterController, "y", MOD->response);
             }
             break;
-            
+
         case 'd':
             // Required to process "disconnect"
             if (!strcmp(input, "disconnect")) {

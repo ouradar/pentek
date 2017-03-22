@@ -42,13 +42,14 @@ typedef uint32_t ModuleState;
 enum ModuleState {
     ModuleStateNull,
     ModuleStateRefClockLocked          = 1,
-    ModuleStateTriggerInitialized      = 1 << 1,
-    ModuleStateReceiverInitialized     = 1 << 2,
-    ModuleStateTransmitterInitialized  = 1 << 3,
-    ModuleStateTransceiverReady        = 0xF,
-    ModuleStateDataCollectorReady      = 1 << 4,
-    ModuleStateBoardMonitorReady       = 1 << 5,
-    ModuleStateActive                  = 1 << 8
+    ModuleStatePhaseLockLoopLocked     = (1 << 1),
+    ModuleStateTriggerInitialized      = (1 << 2),
+    ModuleStateReceiverInitialized     = (1 << 3),
+    ModuleStateTransmitterInitialized  = (1 << 4),
+    ModuleStateTransceiverReady        = 0x1F,
+    ModuleStateDataCollectorReady      = (1 << 8),
+    ModuleStateBoardMonitorReady       = (1 << 9),
+    ModuleStateActive                  = (1 << 10)
 };
 
 
@@ -191,11 +192,6 @@ int upload( MODULE_RESRC *MOD );
 void startModule( MODULE_RESRC *MOD );
 void stopModule( MODULE_RESRC *MOD );
 void waitUntilModuleEnded( MODULE_RESRC *MOD );
-
-// Delegate functions for interrupt handling
-void dacDmaIntHandler( PVOID hDev, LONG intSource, PVOID userData, PTK716X_INT_RESULT *intResult );
-void adcDmaIntHandler( PVOID hDev, LONG dmaChannel, PVOID userData, PTK716X_INT_RESULT *intResult );
-void dacFiFoEmptyHandler( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult );
 
 // Trigger module
 void setPRT( MODULE_RESRC *MOD, const double period );
