@@ -178,7 +178,6 @@ void *dataCollector ( void *input )
     MOD->rxOverrunCounts = 0;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
-    //MOD->sampleCounter = 0;
     MOD->tic = 0;
 
     RKClockReset(radar->pulseClock);
@@ -281,7 +280,7 @@ void *dataCollector ( void *input )
                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 }
                 i = 0;
-                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive )
+                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive && i < 10 )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
@@ -397,11 +396,16 @@ void *boardMonitor ( void *input )
     MOD->state |= ModuleStateBoardMonitorReady;
     pthread_mutex_unlock ( &MOD->mutex );
 
-    RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
-
-    while ( MOD->sampleCounter < 1000 &&  MOD->state & ModuleStateActive ) {
+    i = 0;
+    while ( ++i < 100 && MOD->tic < 1000000 && MOD->state & ModuleStateActive ) {
         usleep ( 10000 );
     }
+    if ( i >= 100 )
+    {
+        RKLog( "%s <BoardMonitor> Gave up waiting for sampleCounter.\n", MOD->name );
+    }
+
+    RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
 
     int lowPowerCount = 0;
 
@@ -1247,10 +1251,18 @@ int moduleInit ( MODULE_RESRC *MOD )
             {
                 RKLog ( ">%s sleep %.2f  clock status = 0x%x", MOD->name, k * 0.01f, status );
             }
-        } while ( ( MOD->state & ModuleStateActive ) &&
+        } while ( k < 10000 && ( MOD->state & ModuleStateActive ) &&
                  ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-        RKLog ( "%s Clocks locked.  status = %x", MOD->name, status );
+        if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) && ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) )
+        {
+            RKLog ( "%s Clocks locked.  status = %x", MOD->name, status );
+        }
+        else
+        {
+            RKLog ( "%s Error. Clocks not locked after 100s.  status = %x", MOD->name, status );
+            RKStop( MOD->radar );
+        }
     }
 
     MOD->fs_dac = MOD->p716xGlobalParams.clockBFreq;
@@ -1296,8 +1308,9 @@ int moduleInit ( MODULE_RESRC *MOD )
             RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
             break;
         }
-    } while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-    if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT ) {
+    } while ( MOD->state & ModuleStateActive && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    if ( status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
+    {
         RKLog( "%s Error. FPGA Clock B not detected.\n", MOD->name );
     }
     else if ( MOD->verb )
@@ -2128,10 +2141,12 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
 void startPulsing ( MODULE_RESRC *MOD )
 {
     trigModuleStart ( MOD->trig );
+    MOD->expectPulses = true;
 }
 
 void stopPulsing ( MODULE_RESRC *MOD )
 {
+    MOD->expectPulses = false;
     trigModuleStop ( MOD->trig );
 }
 

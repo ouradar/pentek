@@ -123,6 +123,7 @@ typedef struct MODULE_RESRC
     bool                   useLoopback;
     bool                   useInternalClock;
     bool                   showSemaphoreTic;
+    bool                   expectPulses;
     int                    exitCode;
     sem_t                  semHead;
     sem_t                  *semRx;
