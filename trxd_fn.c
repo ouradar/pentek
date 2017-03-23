@@ -978,43 +978,11 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         RKLog ( ">%s Allocating DMA data buffers ...", MOD->name );
     }
     
-    // Open a DMA channel for output
-    
-    status = PTK716X_DMAOpen ( MOD->hDev, 4, &MOD->txDmaHandle );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
-        RKLog ( "%s Error opening TX DMA.", MOD->name );
-        return moduleFree ( MOD );
-    }
-    if ( MOD->verb )
-    {
-        RKLog ( ">%s TX DMA opened.", MOD->name );
-    }
-    
-    // Allocate the DMA data buffer
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
-    {
-        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], TRUE );
-        if ( status != PTK716X_STATUS_OK )
-        {
-            MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
-            RKLog ( "Error allocating TX DMA buf [%d].", k );
-            return moduleFree ( MOD );
-        }
-        if ( MOD->verb > 1 )
-        {
-            RKLog ( ">%s - buf [%d] @ %p", MOD->name, k, &MOD->txDmaBuf [ k ] );
-        }
-    }
-    // Set the tx counter to 0
-    MOD->txTic = 0;
-    
     // Open a DMA channel for each input
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Use a different channel than the previous
-        status = PTK716X_DMAOpen ( MOD->hDev, i, &MOD->rxDmaHandle [ i ] );
+        status = PTK716X_DMAOpen ( MOD->hDev, P716x_ADC1 + i, &MOD->rxDmaHandle [ i ] );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
@@ -1030,7 +998,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
             // DDC data for input [ i ]
-            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], MOD->rxBufSize, &MOD->rxDmaBuf [ i ][ k ], TRUE );
+            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], MOD->rxBufSize, &MOD->rxDmaBuf [ i ][ k ], P716x_FALSE );
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_ADC0_DMA_ALLOCATION + i;
@@ -1044,7 +1012,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
             memset ( MOD->rxDmaBuf [ i ][ k ].usrBuf, 0x0F, MOD->rxBufSize );
             
             // Metadata for input [ i ]
-            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf [ i ][ k ], TRUE );
+            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf [ i ][ k ], P716x_FALSE );
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_ADC0_META_DATA_ALLOCATION + i;
@@ -1055,6 +1023,36 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
             {
                 RKLog ( ">%s -  md [%d] @ %p", MOD->name, i, &MOD->mdDmaBuf [ i ] );
             }
+        }
+    }
+
+    // Open a DMA channel for output
+
+    status = PTK716X_DMAOpen ( MOD->hDev, 4, &MOD->txDmaHandle );
+    if ( status != PTK716X_STATUS_OK )
+    {
+        MOD->exitCode = TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL;
+        RKLog ( "%s Error opening TX DMA.", MOD->name );
+        return moduleFree ( MOD );
+    }
+    if ( MOD->verb )
+    {
+        RKLog ( ">%s TX DMA opened.", MOD->name );
+    }
+
+    // Allocate the DMA data buffer
+    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    {
+        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], TRUE );
+        if ( status != PTK716X_STATUS_OK )
+        {
+            MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
+            RKLog ( "Error allocating TX DMA buf [%d].", k );
+            return moduleFree ( MOD );
+        }
+        if ( MOD->verb > 1 )
+        {
+            RKLog ( ">%s - buf [%d] @ %p", MOD->name, k, &MOD->txDmaBuf [ k ] );
         }
     }
 
@@ -1143,12 +1141,6 @@ int moduleFree ( MODULE_RESRC *MOD )
     
     // Library was initialized, uninit now
     PTK716X_LibUninit();
-    
-    // Release all OS-dependent resources
-    //PTKIFC_UnInit ( MOD->ifcArgs );
-    
-    // Free all the malloc() correspondence
-    //free ( MOD->ifcArgs );
     
     return TRXD_EXIT_CODE_NO_ERROR;
 }
@@ -1246,14 +1238,14 @@ int moduleInit ( MODULE_RESRC *MOD )
     if ( ! MOD->useInternalClock )
     {
         RKLog ( "%s Waiting for REF clock to lock ...", MOD->name );
-        int s = 0;
+        k = 0;
         do
         {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
             usleep ( 10000 );
-            if (++s % 100 == 0 && MOD->verb)
+            if (++k % 100 == 0 && MOD->verb)
             {
-                RKLog ( ">%s sleep %.2f  clock status = 0x%x", MOD->name, s * 0.01f, status );
+                RKLog ( ">%s sleep %.2f  clock status = 0x%x", MOD->name, k * 0.01f, status );
             }
         } while ( ( MOD->state & ModuleStateActive ) &&
                  ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
@@ -1290,12 +1282,25 @@ int moduleInit ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s Verifying DAC CLK from FPGA is present ...", MOD->name );
     }
+    k = 0;
     do
     {
         status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-        BaseboardDelayuS ( 100 );
-    } while (status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT);
-    if ( MOD->verb )
+        usleep ( 10000 );
+        if ( ++k % 100 == 0 )
+        {
+            RKLog( "%s Still waiting for DAC CLK from FPGA.\n", MOD->name );
+        }
+        if ( k > 10000 )
+        {
+            RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
+            break;
+        }
+    } while ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT ) {
+        RKLog( "%s Error. FPGA Clock B not detected.\n", MOD->name );
+    }
+    else if ( MOD->verb )
     {
         RKLog ( "%s FPGA clock detected.", MOD->name );
     }
@@ -1581,11 +1586,8 @@ int rxInit ( MODULE_RESRC *MOD )
     // Flushes the data in FIFO buffers between PCI and RAM
     for ( i = 0; i < NUM_RX; i++ )
     {
-        MOD->dmaIndices [ i ] = 0;
-        MOD->rxLost [ i ] = 0;
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
-            MOD->rxTic [ i ][ k ] = 0;
             PTK716X_DMASyncIo ( &MOD->rxDmaBuf [ i ][ k ] );
             PTK716X_DMASyncIo ( &MOD->mdDmaBuf [ i ][ k ] );
             BaseboardDelayuS ( 100 );
@@ -1687,6 +1689,17 @@ int rxInit ( MODULE_RESRC *MOD )
             }
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor ( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
+        }
+    }
+
+    // Reset the indices
+    for ( i = 0; i < NUM_RX; i++ )
+    {
+        MOD->dmaIndices [ i ] = 0;
+        MOD->rxLost [ i ] = 0;
+        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        {
+            MOD->rxTic [ i ][ k ] = 0;
         }
     }
 
@@ -1908,6 +1921,9 @@ int txInit ( MODULE_RESRC *MOD )
     {
         P716xSetDacRamCtrlDDRDataDirection ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_DDR_DATA_DIR_READ );
     }
+
+    // Set the tx counter to 0
+    MOD->txTic = 0;
 
     // -------------------------------------------------- Clear and Sync --------------------------------------------------
 

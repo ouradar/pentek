@@ -1,4 +1,4 @@
- #!/bin/bash
+#!/bin/bash
 
 function log() {
     if [ -z "$1" ]; then return; fi
@@ -35,7 +35,8 @@ done
 
 # Check to make sure message.log reach certain message
 upmin=$(uptime --pretty | awk {'print $2'})
-if [[ -z ${uptime} ||  ${upmin} -lt 1 ]]; then
+if [[ -z ${upmin} || ${upmin} -lt 1 ]]; then
+echo "3"
     echo "========================= Rebooted =========================" >> ${LOGFILE}
     #log "upmin = ${upmin}" >> ${LOGFILE}
     count=0

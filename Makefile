@@ -42,4 +42,4 @@ clean:
 	rm -rf *.dSYM
 
 install:
-	sh install.sh
+	sh scripts/install.sh
