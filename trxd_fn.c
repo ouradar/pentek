@@ -63,6 +63,14 @@ int checkGateCount ( MODULE_RESRC *MOD )
     return 0;
 }
 
+static void restartModule ( void *input )
+{
+    MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
+    usleep(100000);
+    stopModule( MOD );
+    pthread_join( MOD->tidBoardMonitor, NULL );
+    startModule( MOD );
+}
 
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Interrupt Handlers
@@ -113,7 +121,7 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
         {
             RKLog( "%s Error. This should not happen.\n", MOD->name );
         }
-        else if ( wait++ > NUM_RX_DMA_BUFS )
+        else if ( wait++ > 2 * NUM_RX_DMA_BUFS )
         {
             RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
             RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
@@ -204,11 +212,11 @@ void *dataCollector ( void *input )
     int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
     float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) *  ( float ) stride;
 
-    if ( MOD->verb )
-    {
+    //if ( MOD->verb )
+    //{
         RKLog ( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
-    }
+    //}
 
     // Getting busy
     while ( MOD->state & ModuleStateActive )
@@ -408,6 +416,7 @@ void *boardMonitor ( void *input )
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
 
     int lowPowerCount = 0;
+    int lostReceiveCount = 0;
 
     int lag [ 3 ];
     unsigned long rxTic = 0;
@@ -595,7 +604,10 @@ void *boardMonitor ( void *input )
 
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
-        measuredPRF = ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt;
+        if ( MOD->tic > 1000000 )
+        {
+            measuredPRF = 0.25 * measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt );
+        }
         rxTic = MOD->rxTic [ 0 ][ j ];
         lag[ 0 ] = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
         lag[ 1 ] = ( int ) ( MOD->rxTic [ 1 ][ j ] - MOD->sampleCounter );
@@ -616,6 +628,7 @@ void *boardMonitor ( void *input )
                  "\"Transmit H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
+                 "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
                  "\"UnderOver\":[%s,%s], "
                  "\"Lags\":[%d,%d,%d], "
                  "\"NULL\":[%lu]}",
@@ -626,10 +639,11 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 RKIntegerToCommaStyleString ( ( unsigned long ) measuredPRF ), fabs ( measuredPRF - 1.0 / MOD->prt_1 ) < 0.05 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
+                 RKIntegerToCommaStyleString ( ( unsigned long ) measuredPRF ), fabs ( measuredPRF - 1.0 / MOD->prt_1 ) < 0.1 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
                  pow_avg [ 0 ] < -63.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
                  pow_avg [ 1 ] < -63.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
+                 MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
@@ -647,6 +661,21 @@ void *boardMonitor ( void *input )
         else
         {
             lowPowerCount = 0;
+        }
+
+        if ( measuredPRF < 1.0 && MOD->expectPulses && MOD->state & ModuleStateActive )
+        {
+            RKLog("-- Lost RX interrupts %d.\n", lostReceiveCount);
+            if ( lostReceiveCount++ > 2 )
+            {
+                RKLog("Lost RX interrupts.\n");
+                pthread_t tid;
+                pthread_create( &tid, NULL, restartModule, MOD );
+            }
+        }
+        else
+        {
+            lostReceiveCount = 0;
         }
 
         // Sleep for a second, do it this way allows a responsive exit
@@ -1241,27 +1270,30 @@ int moduleInit ( MODULE_RESRC *MOD )
     // Wait for clocks to lock
     if ( ! MOD->useInternalClock )
     {
-        RKLog ( "%s Waiting for REF clock to lock ...", MOD->name );
+        RKLog ( "%s Waiting for REF clock to lock ...\n", MOD->name );
         k = 0;
         do
         {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
             usleep ( 10000 );
-            if (++k % 100 == 0 && MOD->verb)
+            if ( ++k % 100 == 0 && MOD->verb )
             {
-                RKLog ( ">%s sleep %.2f  clock status = 0x%x", MOD->name, k * 0.01f, status );
+                RKLog ( ">%s sleep %.2f  clock status = 0x%x\n", MOD->name, k * 0.01f, status );
             }
         } while ( k < 10000 && ( MOD->state & ModuleStateActive ) &&
                  ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) && ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) )
         {
-            RKLog ( "%s Clocks locked.  status = %x", MOD->name, status );
+            RKLog ( "%s Clocks locked.  status = %x\n", MOD->name, status );
         }
         else
         {
-            RKLog ( "%s Error. Clocks not locked after 100s.  status = %x", MOD->name, status );
-            RKStop( MOD->radar );
+            if ( k >= 10000 )
+            {
+                RKLog ( "%s Error. Clocks not locked after 100s.  status = %x\n", MOD->name, status );
+                RKStop( MOD->radar );
+            }
         }
     }
 
@@ -2135,6 +2167,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->rxGateCount = (MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount);
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
+    rxInit(MOD);
     trigModuleUpdate ( MOD->trig );
 }
 
@@ -2222,7 +2255,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
     RKWaveformDecimate ( waveform, MOD->ddcDecimation);
-    RKSetWaveform ( MOD->radar, waveform, 0, MOD->rxGateCount );
+    RKSetWaveform ( MOD->radar, waveform, 0, TRXD_MAX_RX_SAMPLES );
 
     free ( waveform );
     return 0;
@@ -2262,6 +2295,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
         RKLog ( "%s Waveform '%s' --> %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
+        strcpy ( MOD->waveform, name );
 
     } else if ( name [ 0 ] == 'w' ) {
 
@@ -2275,6 +2309,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
         RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
         sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        strcpy ( MOD->waveform, name );
 
     }
     txInit(MOD);

@@ -88,7 +88,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     // Change other values of MOD from default. Radar has default parameters in preference
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
-    MOD->maxRxGateCount = 20000;
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {

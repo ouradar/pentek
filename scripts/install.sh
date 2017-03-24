@@ -1,16 +1,17 @@
 #!/bin/bash
 
-if [ ! -d "/root/trx" ]; then
+target_directory="/root/trx";
+
+if [ ! -d ${target_directory} ]; then
     mkdir -p /root/trx
 fi
 version=$(trxd --version)
-if [[ -f "/root/trx/trxd" || -L "/root/trx/trxd" ]]; then
-    rm /root/trx/trxd
+if [[ -f "${target_directory}/trxd" || -L "${target_directory}/trxd" ]]; then
+    rm ${target_directory}/trxd
 fi
-cmd="cp -p ../trxd /root/trx/trxd-${version}"
+cmd="cp -p trxd ${target_directory}/trxd-${version}"
 echo $cmd
 eval $cmd
-cd /root/trx
+cd ${target_directory}
 ln -s trxd-${version} trxd
 cd -
-

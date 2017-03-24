@@ -328,7 +328,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         }
     }
     if (systemPreference->gateCount == 0 && systemPreference->fs > 0) {
-        systemPreference->gateCount = 16000;
+        systemPreference->gateCount = 60000;
     }
 
     return;
@@ -348,15 +348,17 @@ void *monitorTWT(void *in) {
     myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
     myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
 
-    while (true) {
+    while (myRadar->active) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Interlock");
         if (s0 != StatusEnumNormal) {
             if (openCount++ > 1) {
+                openCount = 0;
                 RKLog("Closing interlock ...");
                 myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
             }
+        } else {
+            openCount = 0;
         }
-        openCount = 0;
         
         wu0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
         hv0 = RKGetEnumFromLatestHealth(myRadar, "TWT High Voltage");
@@ -443,14 +445,9 @@ int main(int argc, const char **argv) {
     RKRadarDesc desc;
     memset(&desc, 0, sizeof(RKRadarDesc));
     desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) / sizeof(RKFloat) * RKSIMDAlignSize;
-    if (systemPreferences->gateCount >= 4000) {
-        desc.pulseToRayRatio = ceilf((float)systemPreferences->gateCount / 1600);
-        desc.pulseBufferDepth = RKBuffer0SlotCount;
-    } else {
-        desc.pulseToRayRatio = 1;
-        desc.pulseBufferDepth = 10000;
-    }
+    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
+    desc.pulseToRayRatio = 10;
+    desc.pulseBufferDepth = 10000;
     desc.rayBufferDepth = 3600;
     desc.latitude = systemPreferences->latitude;
     desc.longitude = systemPreferences->longitude;

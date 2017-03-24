@@ -46,7 +46,7 @@ echo "3"
         sleep 1
         k=$((k+1))
         if [  $(expr ${k} % 10) == 0 ]; then
-            log "Waited $(expr ${k} / 10) seconds for system startup to finish ..."
+            log "Waited ${k} seconds for system startup to finish ..."
         fi
     done
 fi
