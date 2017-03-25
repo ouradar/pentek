@@ -303,7 +303,7 @@ void *dataCollector ( void *input )
             else
             {
                 MOD->rxOverrunCounts += diff;
-                if ( MOD->verb )
+                if ( MOD->verb > 1 )
                 {
                     RKLog ( "%s Exception.   Trig %04Xh - %04Xh = %d -> %d [D%02X]   wr = %d\n",
                            MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCounts, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
@@ -2314,6 +2314,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 
     }
     txInit(MOD);
-    //rxInit(MOD);
+    rxInit(MOD);
     startModule(MOD);
 }
