@@ -1077,7 +1077,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
     {
-        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], TRUE );
+        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], P716x_FALSE );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -2148,7 +2148,7 @@ void regDump ( MODULE_RESRC *MOD )
     k += strftime ( filename + k, 16, "%Y%m%d-%H%M%S", gmtime ( &time ) );
     k += sprintf ( filename + k, ".txt" );
     FILE *fid = fopen ( filename, "w" );
-    P716xPcieRegDump( &MOD->p716xRegs, fid );
+    P716xRegDump( &MOD->p716xRegs, fid );
     fclose ( fid );
 }
 
