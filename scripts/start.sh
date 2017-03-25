@@ -35,7 +35,7 @@ done
 
 # Check to make sure message.log reach certain message
 upmin=$(uptime --pretty | awk {'print $2'})
-if [[ -z ${upmin} || ${upmin} -lt 1 ]]; then
+if [[ -z "${upmin}" || ${upmin} -lt 1 ]]; then
 echo "3"
     echo "========================= Rebooted =========================" >> ${LOGFILE}
     #log "upmin = ${upmin}" >> ${LOGFILE}

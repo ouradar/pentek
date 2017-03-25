@@ -663,21 +663,22 @@ void *boardMonitor ( void *input )
             lowPowerCount = 0;
         }
 
+        /*
         if ( measuredPRF < 1.0 && MOD->expectPulses && MOD->state & ModuleStateActive )
         {
-            RKLog("-- Lost RX interrupts %d.\n", lostReceiveCount);
+            RKLog("Lost RX interrupts %d.\n", lostReceiveCount);
             if ( lostReceiveCount++ > 2 )
             {
                 RKLog("Lost RX interrupts.\n");
-                pthread_t tid;
-                pthread_create( &tid, NULL, restartModule, MOD );
+                //pthread_t tid;
+                //pthread_create( &tid, NULL, restartModule, MOD );
             }
         }
         else
         {
             lostReceiveCount = 0;
         }
-
+*/
         // Sleep for a second, do it this way allows a responsive exit
         t = t0;
         while ( RKTimevalDiff( t, t0 ) < dt && MOD->state & ModuleStateActive )

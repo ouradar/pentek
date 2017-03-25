@@ -1,7 +1,7 @@
 #!/bin/bash
 proc=trxd
 pid=$(pgrep ${proc})
-if [ -z ${pid} ]; then
+if [ -z "${pid}" ]; then
 	echo "Uanble to find the process"
 	exit 0;
 else
