@@ -17,6 +17,7 @@
 
 #include <716x.h>                                  // 716x-family general header
 #include <716xddc.h>                               // DDC header file
+//#include <716xregdump.h>                           // Register dump
 
 #include <RadarKit.h>
 
@@ -195,12 +196,14 @@ void startModule( MODULE_RESRC *MOD );
 void stopModule( MODULE_RESRC *MOD );
 void waitUntilModuleEnded( MODULE_RESRC *MOD );
 
+// Debugging
+void regDump ( MODULE_RESRC *MOD );
+
 // Trigger module
 void setPRT( MODULE_RESRC *MOD, const double period );
 void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 );
 void startPulsing( MODULE_RESRC *MOD );
 void stopPulsing( MODULE_RESRC *MOD );
-
 
 // Waveforms
 int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );

@@ -172,8 +172,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     switch (input[0]) {
         case 'a':
             // Fire a DMAStart
-            P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 );
-            P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC2 );
+            //P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC1 );
+            //P716xAdcDmaStart( &MOD->p716xRegs, P716x_ADC2 );
+            regDump ( MOD );
             break;
 
         case 'b':

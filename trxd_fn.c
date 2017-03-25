@@ -2133,6 +2133,25 @@ void stopModule ( MODULE_RESRC *MOD )
     BaseboardDelayuS ( 100 );
 }
 
+#pragma mark - Debugging
+
+void regDump ( MODULE_RESRC *MOD )
+{
+    int k;
+    struct timeval currentTime;
+    time_t time;
+    char filename[256];
+    
+    gettimeofday ( &currentTime, NULL );
+    time = ( time_t ) currentTime.tv_sec;
+    k = sprintf ( filename, "reg-" );
+    k += strftime ( filename + k, 16, "%Y%m%d-%H%M%S", gmtime ( &time ) );
+    k += sprintf ( filename + k, ".txt" );
+    FILE *fid = fopen ( filename, "w" );
+    P716xPcieRegDump( &MOD->p716xRegs, fid );
+    fclose ( fid );
+}
+
 #pragma mark - Trigger Module
 
 // ----------------------------------------------------------------------------------------------------
