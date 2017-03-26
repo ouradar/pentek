@@ -287,9 +287,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 // Status string
                 k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-                sprintf(MOD->response, "rxTic = %s / %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+                sprintf(MOD->response, "rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
                         RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                         RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
+                        RKIntegerToCommaStyleString(MOD->txTic),
                         RKIntegerToCommaStyleString(MOD->triggerCounter),
                         RKIntegerToCommaStyleString(MOD->sampleCounter),
                         MOD->state);

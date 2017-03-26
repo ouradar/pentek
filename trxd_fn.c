@@ -214,7 +214,7 @@ void *dataCollector ( void *input )
 
     //if ( MOD->verb )
     //{
-        RKLog ( "%s gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
+        RKLog ( "%s <DataCollector> gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
     //}
 
@@ -364,7 +364,6 @@ void *dataCollector ( void *input )
         dmaIndex = RKNextModuloS ( dmaIndex, NUM_RX_DMA_BUFS );
         if ( expectedTriggerNumber == 0 )
         {
-            //printf("Roll over ============================== %d\n", dmaIndex);
             MOD->triggerCounterOffset += 65536;
         }
     }
@@ -405,7 +404,8 @@ void *boardMonitor ( void *input )
     pthread_mutex_unlock ( &MOD->mutex );
 
     i = 0;
-    while ( ++i < 100 && MOD->tic < 1000000 && MOD->state & ModuleStateActive ) {
+    while ( ++i < 100 && MOD->tic < 1000000 && MOD->state & ModuleStateActive )
+    {
         usleep ( 10000 );
     }
     if ( i >= 100 )
@@ -434,10 +434,10 @@ void *boardMonitor ( void *input )
     int rho_idx = -1;
 
     float pow;
-    float pow_max [ 2 ] = { 0.0f, 0.0f };
-    float pow_min [ 2 ] = { LONG_MAX, LONG_MAX };
-    float pow_avg [ 2 ] = { 0.0f, 0.0f };
-    int idx_max [ 2 ] = {0, 0};
+    float pow_max [ 2 ];
+    float pow_min [ 2 ];
+    float pow_avg [ 2 ];
+    int idx_max [ 2 ];
 
     struct timeval t0, t;
     double dt = 0.5;
@@ -465,7 +465,8 @@ void *boardMonitor ( void *input )
             RKLog ( "%s DAC clock not detected.", MOD->name );
         }
 
-        if ( MOD->p716xGlobalParams.sbusParams.clockSelect == P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF ) {
+        if ( MOD->p716xGlobalParams.sbusParams.clockSelect == P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF )
+        {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
             if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 )
             {
@@ -543,7 +544,8 @@ void *boardMonitor ( void *input )
             p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
         }
 
-        if ( rho_max > 0.7f && rho_idx > 0 ) {
+        if ( rho_max > 0.7f && rho_idx > 0 )
+        {
             MOD->triggerCounterOffset += rho_idx;
             MOD->sampleCounter += rho_idx;
             RKLog("%s Leap pulse detected.\n", MOD->name);
@@ -596,7 +598,8 @@ void *boardMonitor ( void *input )
             k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
         }
 
-        for ( p = 0; p < 2; p++ ) {
+        for ( p = 0; p < 2; p++ )
+        {
             pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor [ p ];
             pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor [ p ];
             pow_avg [ p ] = 10.0f * log10f ( pow_avg [ p ] / ( N / 2 ) ) + pow_cor [ p ];
@@ -2226,7 +2229,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     double pulseWidthInSeconds = ( double ) MOD->txGateCount / MOD->p716xGlobalParams.clockBFreq;
     double pulseWidthInKilometers = ( double ) MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq;
     double dutyCycle = pulseWidthInSeconds / MIN(MOD->prt_1, MOD->prt_2 );
-    if ( MOD->verb ) {
+    if ( MOD->verb )
+    {
         RKLog ( "%s Expected pulsewidth = " UNDERLINE ( "%.2f us" ) " / " UNDERLINE ( "%.2f km" ) "\n",
               MOD->name, 1.0e6 * pulseWidthInSeconds, pulseWidthInKilometers );
         RKLog ( ">%s Buffer usage = " UNDERLINE ( "%.2f %" ) " (pwn = %s / %s)\n",
@@ -2249,7 +2253,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
         MOD->trig->port [ j ].width = MOD->txGateCount + MOD->triggerPadding [ j ];
     }
 
-    if ( dutyCycle > MOD->maximumDutyCycle  ) {
+    if ( dutyCycle > MOD->maximumDutyCycle  )
+    {
         double newPRT = pulseWidthInSeconds / MOD->maximumDutyCycle;
         RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round( 1.0 / newPRT ) ) );
         setPRT( MOD, newPRT );
@@ -2307,9 +2312,12 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strncpy( hh, name + 3, 2 );          // [HH]
         bandwidth = atof ( bb );             // bandwidth
         hops = atoi ( hh );                  // number of hops
-        if ( name [ 5 ] != '\0' ) {
+        if ( name [ 5 ] != '\0' )
+        {
             pulsewidth = atof ( name + 5 );  // pulsewidth
-        } else {
+        }
+        else
+        {
             pulsewidth = 0.5;
         }
         makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
@@ -2317,12 +2325,14 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
         strcpy ( MOD->waveform, name );
 
-    } else if ( name [ 0 ] == 'w' ) {
-
+    }
+    else if ( name [ 0 ] == 'w' )
+    {
         // Windowed LFM
 
-    } else if ( name [ 0 ] == 's' ) {
-
+    }
+    else if ( name [ 0 ] == 's' )
+    {
         // Rectangular Single Tone
         strncpy ( bb, name + 1, 3 );            // [WWW]
         pulsewidth = atof ( bb );
