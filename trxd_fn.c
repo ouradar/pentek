@@ -636,8 +636,8 @@ void *boardMonitor ( void *input )
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? StatusEnumNormal : StatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? StatusEnumNormal : StatusEnumFault,
-                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
-                 MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, 0.9, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
+                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
+                 MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
@@ -2323,6 +2323,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
         strcpy ( MOD->waveform, name );
+        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
 
     }
     else if ( name [ 0 ] == 'w' )
@@ -2339,7 +2340,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
         sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
         strcpy ( MOD->waveform, name );
-
+        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
     txInit(MOD);
     rxInit(MOD);

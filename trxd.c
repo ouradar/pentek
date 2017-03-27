@@ -240,6 +240,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'n':
+            radar->healthRelayExec(radar->healthRelay, "hv off", NULL);
+            usleep(1000);
             RKMeasureNoise(radar);
             sprintf(MOD->response, "ACK. Noise measured.\n");
             break;

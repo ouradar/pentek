@@ -440,10 +440,8 @@ int main(int argc, const char **argv) {
     systemPreferences->coresForProductGenerator = 4;
     systemPreferences->noise[0][0] = 1.0f;
     systemPreferences->noise[1][0] = 1.0f;
-    systemPreferences->calibrationZ[0][0] = -80.0f;
-    systemPreferences->calibrationZ[1][0] = -80.0f;
-    systemPreferences->calibrationD[0] = 0.0f;
-    systemPreferences->calibrationP[0] = 0.0f;
+    systemPreferences->calibrationZ[0][0] = -50.0f;
+    systemPreferences->calibrationZ[1][0] = -50.0f;
     systemPreferences->latitude = 35.181251;
     systemPreferences->longitude = -97.436752;
 
@@ -473,6 +471,7 @@ int main(int argc, const char **argv) {
     desc.wavelength = systemPreferences->wavelength;
     strcpy(desc.name, systemPreferences->name);
     strcpy(desc.filePrefix, systemPreferences->filePrefix);
+    strcpy(desc.dataPath, systemPreferences->dataPath);
     myRadar = RKInitWithDesc(desc);
 
     if (myRadar == NULL) {
@@ -486,6 +485,7 @@ int main(int argc, const char **argv) {
                 RKConfigKeyZCal, systemPreferences->calibrationZ[0][0], systemPreferences->calibrationZ[1][0],
                 RKConfigKeyDCal, systemPreferences->calibrationD[0],
                 RKConfigKeyPCal, systemPreferences->calibrationP[0] * M_PI / 180.0f,
+                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
                 RKConfigKeyNull);
 
     RKSetVerbose(myRadar, systemPreferences->verbose);
