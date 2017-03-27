@@ -9,7 +9,6 @@ fecho
 
 echo "" | textout "Log" green
 tput sgr0
-
-LOG="/root/trx/messages.log"
+LOG=$(ls /data/logs/trxd/*.log | tail -n 1)
 tail -n 40 $LOG
 

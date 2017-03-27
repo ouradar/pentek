@@ -437,8 +437,10 @@ int main(int argc, const char **argv) {
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 
-    RKSetProgramName("iRadar");
+    RKSetProgramName("trxd");
     RKSetWantScreenOutput(true);
+    RKSetUseDailyLog(true);
+    RKSetRootFolder("/data");
     RKLog("Version %s\n", TRXD_VERSION);
 
     // Build an initialization description
