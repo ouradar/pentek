@@ -18,6 +18,7 @@
 typedef struct system_preference {
     char           name[RKNameLength];
     char           filePrefix[RKNameLength];
+    char           dataPath[RKNameLength];
     float          wavelength;
     int            coresForPulseCompression;
     int            coresForProductGenerator;
@@ -37,6 +38,7 @@ typedef struct system_preference {
     float          calibrationD[RKMaxFilterCount];
     float          calibrationP[RKMaxFilterCount];
     float          noise[2][RKMaxFilterCount];
+    float          SNRThreshold;
     double         latitude;
     double         longitude;
     double         IFtoRFPowerOffsetdB;
@@ -117,8 +119,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     rxInit(MOD);
     startModule(MOD);
 
-    k = 0;
     j = 0;
+    k = 0;
     while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
         j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
         usleep(100000);
@@ -135,9 +137,24 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
     } else {
         RKLog("%s Checked. rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
+        RKPulse *pulse = RKGetPulse(radar->pulses, 250);
+        RKFloat noise[2];
+        if (RKMeasureNoiseFromPulse(noise, pulse) == RKResultSuccess) {
+            RKLog("Noise = %.4f %.4f  (j = %d)\n", noise[0], noise[1], j);
+        }
     }
 
     transmitWaveform(MOD, systemPreferences->defaultWaveform);
+
+    j = 0;
+    k = 0;
+    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
+        j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
+        usleep(100000);
+    }
+    RKLog("%s rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
+
+    RKMeasureNoise(radar);
 
     return (RKTransceiver *)MOD;
 }
@@ -220,6 +237,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "            h40112 - 40-MHz bandwidth over 11 hops using 2-us pulses.\n"
                         "            h2005.1 - 20-MHz bandwidth over 5 hops using 0.1-us pulses.\n"
                         RKEOL);
+            break;
+
+        case 'n':
+            RKMeasureNoise(radar);
+            sprintf(MOD->response, "ACK. Noise measured.\n");
             break;
 
         case 'o':
@@ -390,7 +412,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'w':
             // Waveform
+            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
+            usleep(10000);
+            RKMeasureNoise(radar);
+            radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
             break;
 
         case 'y':

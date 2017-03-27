@@ -31,9 +31,8 @@ enum StatusEnum {
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Local Functions
 
-int healthToEnum ( double x, double lowLevel, double dangerousLevel)
+int healthToEnum ( double x, double lowLevel, double warningLevel, double criticalLevel)
 {
-    double warningLevel = 0.3 * lowLevel + 0.7 * dangerousLevel;
     if (x < lowLevel)
     {
         return StatusEnumTooLow;
@@ -42,7 +41,7 @@ int healthToEnum ( double x, double lowLevel, double dangerousLevel)
     {
         return StatusEnumNormal;
     }
-    else if (x < dangerousLevel)
+    else if (x < criticalLevel)
     {
         return StatusEnumHigh;
     }
@@ -637,14 +636,14 @@ void *boardMonitor ( void *input )
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? StatusEnumNormal : StatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? StatusEnumNormal : StatusEnumFault,
-                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
-                 MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
-                 MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
-                 MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
-                 MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
+                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0, P716x_SYS_MON_OVR_TEMP_LO_THRESHOLD, P716x_SYS_MON_OVR_TEMP_HI_THRESHOLD ),
+                 MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, 0.9, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
+                 MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
+                 MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
+                 MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( ( unsigned long ) measuredPRF ), fabs ( measuredPRF - 1.0 / MOD->prt_1 ) < 0.1 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_avg [ 0 ] < -63.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -63.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -1.67f, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 pow_avg [ 0 ] < -63.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -63.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),

@@ -42,13 +42,19 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     if ((object = RKPreferenceFindKeyword(userPreference, "Name")) != NULL) {
         strcpy(systemPreference->name, object->valueString);
         if (verb) {
-            RKLog("Preference.Name: %s\n", systemPreference->name);
+            RKLog("Preference.name: %s\n", systemPreference->name);
         }
     }
     if ((object = RKPreferenceFindKeyword(userPreference, "FilePrefix")) != NULL) {
         strcpy(systemPreference->filePrefix, object->valueString);
         if (verb) {
-            RKLog("Preference.FilePrefix: %s\n", systemPreference->filePrefix);
+            RKLog("Preference.filePrefix: %s\n", systemPreference->filePrefix);
+        }
+    }
+    if ((object = RKPreferenceFindKeyword(userPreference, "DataPath")) != NULL) {
+        strcpy(systemPreference->dataPath, object->valueString);
+        if (verb) {
+            RKLog("Preference.dataPath: %s\n", systemPreference->dataPath);
         }
     }
     if ((object = RKPreferenceFindKeyword(userPreference, "Wavelength")) != NULL) {
@@ -144,6 +150,13 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         systemPreference->calibrationP[0] = object->parameters[0];
         if (verb) {
             RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationP[0]);
+        }
+    }
+    sprintf(keyword, "SNRThreshold");
+    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+        systemPreference->SNRThreshold = object->parameters[0];
+        if (verb) {
+            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->SNRThreshold);
         }
     }
     sprintf(keyword, "IFtoRFPowerOffsetdB");
@@ -437,10 +450,13 @@ int main(int argc, const char **argv) {
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 
+    // Logging parameters
     RKSetProgramName("trxd");
     RKSetWantScreenOutput(true);
     RKSetUseDailyLog(true);
-    RKSetRootFolder("/data");
+    if (strlen(systemPreferences->dataPath)) {
+        RKSetRootFolder(systemPreferences->dataPath);
+    }
     RKLog("Version %s\n", TRXD_VERSION);
 
     // Build an initialization description
