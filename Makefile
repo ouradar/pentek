@@ -28,7 +28,6 @@ else
 	@echo Not a Transceiver ... skipping trxd
 endif
 
-
 all: $(PROGS)
 
 $(OBJS): %.o: %.c %.h

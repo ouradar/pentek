@@ -244,8 +244,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'n':
             radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
             tic = MOD->tic + 200;
-            while (MOD->tic < tic) {
-                usleep(1000);
+            u32 = 0;
+            while (MOD->tic < tic && u32++ < 1000) {
+                usleep(10000);
+            }
+            if (u32 == 1000){
+                sprintf(MOD->response, "NAK. Something wrong.\n");
+                break;
             }
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
@@ -424,11 +429,32 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'w':
             // Waveform
+            k = 0;
             radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
+                k++;
+            }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-            usleep(10000);
+            tic = MOD->tic + 200;
+            u32 = 0;
+            while (MOD->tic < tic && u32++ < 1000) {
+                usleep(10000);
+            }
+            if (u32 == 1000){
+                sprintf(MOD->response, "NAK. Something wrong.\n");
+                break;
+            }
             RKMeasureNoise(radar);
+            config = RKGetLatestConfig(radar);
             radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+            if (!strncmp(MOD->response, "ACK", 3)) {
+                k++;
+            }
+            if (k == 2) {
+                sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2\n", config->waveform, config->noise[0], config->noise[1]);
+            } else {
+                sprintf(MOD->response, "NAK. Waveform '%s' failed\n", input + (input[1] == ' ' ? 2 : 1));
+            }
             break;
 
         case 'y':

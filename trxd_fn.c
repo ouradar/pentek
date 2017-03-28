@@ -211,11 +211,11 @@ void *dataCollector ( void *input )
     int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
     float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation ) *  ( float ) stride;
 
-    //if ( MOD->verb )
-    //{
+    if ( MOD->verb )
+    {
         RKLog ( "%s <DataCollector> gateSize = %.2f m   gateCount = %s   state = 0x%02x\n",
                MOD->name, gateSize, RKIntegerToCommaStyleString ( gateCount), MOD->state );
-    //}
+    }
 
     // Getting busy
     while ( MOD->state & ModuleStateActive )
@@ -409,7 +409,7 @@ void *boardMonitor ( void *input )
     }
     if ( i >= 100 )
     {
-        RKLog( "%s <BoardMonitor> Gave up waiting for sampleCounter.\n", MOD->name );
+        RKLog( "%s <BoardMonitor> Gave up waiting for sampleCounter.   tic = %lld\n", MOD->name, MOD->tic );
     }
 
     RKLog( "%s <BoardMonitor> Started.\n", MOD->name );
@@ -2306,7 +2306,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     hh [ 2 ] = '\0';
     
     stopModule ( MOD );
-    usleep ( 10000 );
 
     if (name [ 0 ] == 'h') {
 
