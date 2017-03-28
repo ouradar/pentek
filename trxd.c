@@ -177,6 +177,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     double fval1, fval2;
     unsigned long tic;
     RKConfig *config;
+    RKHealth *health;
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -244,17 +245,19 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'n':
             radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-            tic = MOD->tic + 1000;
+            //trigModuleDisable(MOD->trig, TRIG_PORT_TX);
+            tic = MOD->tic + 2000;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
                 usleep(10000);
             }
-            if (u32 == 1000){
+            if (u32 >= 1000){
                 sprintf(MOD->response, "NAK. Something wrong.\n");
                 break;
             }
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
+            //trigModuleEnable(MOD->trig, TRIG_PORT_TX);
             sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2\n", config->noise[0], config->noise[1]);
             break;
 
@@ -444,17 +447,23 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-            tic = MOD->tic + 1000;
+            tic = MOD->tic + 500;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
                 usleep(10000);
             }
-            if (u32 == 1000){
+            if (u32 >= 1000){
                 sprintf(MOD->response, "NAK. Something wrong.\n");
                 break;
             }
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
+            u32 = 0;
+            while (u32++ < 10 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+                usleep(10000);
+                RKMeasureNoise(radar);
+                config = RKGetLatestConfig(radar);
+            }
             radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
