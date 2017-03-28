@@ -244,7 +244,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'n':
             radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-            tic = MOD->tic + 200;
+            tic = MOD->tic + 1000;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
                 usleep(10000);
@@ -444,7 +444,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-            tic = MOD->tic + 200;
+            tic = MOD->tic + 1000;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
                 usleep(10000);

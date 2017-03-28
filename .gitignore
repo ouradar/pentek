@@ -3,6 +3,7 @@
 *.xcuserstate
 */*.xcuserstate
 *.o
+*.txt
 project.xcworkspace/
 xcuserdata/
 
