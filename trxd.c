@@ -174,6 +174,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     uint32_t value;
     char str[64], s1[64], s2[64];
     double fval1, fval2;
+    unsigned long tic;
+    RKConfig *config;
 
     if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
         RKLog("%s Not ready yet.\n", MOD->name);
@@ -240,10 +242,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'n':
-            radar->healthRelayExec(radar->healthRelay, "hv off", NULL);
-            usleep(1000);
+            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+            tic = MOD->tic + 200;
+            while (MOD->tic < tic) {
+                usleep(1000);
+            }
             RKMeasureNoise(radar);
-            sprintf(MOD->response, "ACK. Noise measured.\n");
+            config = RKGetLatestConfig(radar);
+            sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2\n", config->noise[0], config->noise[1]);
             break;
 
         case 'o':
@@ -275,12 +281,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     RKLog("%s Changing PRT to %.4f + %.4f ms ...\n", MOD->name, fval1, fval2);
                     setDualPRT(MOD, fval1, fval2);
                     stopModule(MOD);
+                    rxInit(MOD);
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. PRT = %s / %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1), RKFloatToCommaStyleString(1.0e3 * fval2));
                 } else {
                     RKLog("%s %s Changing PRT to %.4f s ...\n", MOD->name, fval1);
                     setPRT(MOD , fval1);
                     stopModule(MOD);
+                    rxInit(MOD);
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. PRT = %s ms" RKEOL, RKFloatToCommaStyleString(1.0e3 * fval1));
                 }
@@ -292,12 +300,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                     setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
                     stopModule(MOD);
+                    rxInit(MOD);
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                 } else {
                     RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
                     setPRT(MOD , 1.0 / fval1);
                     stopModule(MOD);
+                    rxInit(MOD);
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
                 }

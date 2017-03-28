@@ -2083,8 +2083,6 @@ void stopModule ( MODULE_RESRC *MOD )
 
 #endif
 
-    stopPulsing ( MOD );
-
     if ( MOD->state & ModuleStateActive )
     {
         MOD->state ^= ModuleStateActive;
@@ -2133,6 +2131,8 @@ void stopModule ( MODULE_RESRC *MOD )
         }
     }
     BaseboardDelayuS ( 100 );
+
+    stopPulsing ( MOD );
 }
 
 #pragma mark - Debugging
@@ -2301,6 +2301,10 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     int hops;
     double bandwidth, pulsewidth;
 
+    // strncpy does not insert '\0'
+    bb [ 2 ] = '\0';
+    hh [ 2 ] = '\0';
+    
     stopModule ( MOD );
     usleep ( 10000 );
 
