@@ -90,6 +90,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     // Change other values of MOD from default. Radar has default parameters in preference
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
+    MOD->maxRxGateCount = capacity;
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
@@ -302,19 +303,27 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 fval1 = round(fval1);
                 if (k == 2) {
                     fval2 = roundf(fval2);
-                    RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
-                    setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
-                    stopModule(MOD);
-                    rxInit(MOD);
-                    startModule(MOD);
-                    sprintf(MOD->response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                    if (fval1 >= 100 && fval2 >= 100) {
+                        RKLog("%s Changing PRF to %s + %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                        setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
+                        stopModule(MOD);
+                        rxInit(MOD);
+                        startModule(MOD);
+                        sprintf(MOD->response, "ACK. PRF = %s / %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
+                    } else {
+                        sprintf(MOD->response, "NAK. PRF must be >= 100 Hz" RKEOL);
+                    }
                 } else {
-                    RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
-                    setPRT(MOD , 1.0 / fval1);
-                    stopModule(MOD);
-                    rxInit(MOD);
-                    startModule(MOD);
-                    sprintf(MOD->response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
+                    if (fval1 >= 100) {
+                        RKLog("%s Changing PRF to %s Hz ...\n", MOD->name, RKIntegerToCommaStyleString((long)fval1));
+                        setPRT(MOD , 1.0 / fval1);
+                        stopModule(MOD);
+                        rxInit(MOD);
+                        startModule(MOD);
+                        sprintf(MOD->response, "ACK. PRF = %s Hz" RKEOL, RKIntegerToCommaStyleString((long)fval1));
+                    } else {
+                        sprintf(MOD->response, "NAK. PRF must be >= 100 Hz" RKEOL);
+                    }
                 }
             }
             break;

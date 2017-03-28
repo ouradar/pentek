@@ -2221,7 +2221,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
-    MOD->txGateCount = min ( waveform->depth, TRXD_MAX_TX_SAMPLES );
+    MOD->txGateCount = min ( waveform->depth, MOD->maxRxGateCount );
     MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
     MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
@@ -2279,7 +2279,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
     RKWaveformDecimate ( waveform, MOD->ddcDecimation);
-    RKSetWaveform ( MOD->radar, waveform, 0, TRXD_MAX_RX_SAMPLES );
+    RKSetWaveform ( MOD->radar, waveform, 0, MOD->maxRxGateCount );
 
     free ( waveform );
     return 0;
