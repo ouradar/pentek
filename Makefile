@@ -1,7 +1,7 @@
 UNAME := $(shell uname)
 
-# CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -g -O0 -I /usr/local/include -I /usr/include
-CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -O0 -I /usr/local/include -I /usr/include
+CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -g -O0 -I /usr/local/include -I /usr/include
+#CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -O0 -I /usr/local/include -I /usr/include
 LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lRadarKit -lfftw3f -lnetcdf -lm -lpthread -lrt
 
 ifdef READYFLOW_71620_LINUX

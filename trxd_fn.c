@@ -125,6 +125,9 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
             RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
             RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
             RKStop ( MOD->radar );
+            if ( wait > 5000 ) {
+                exit(EXIT_FAILURE);
+            }
         }
     }
     MOD->wrDmaBuf [ adcChan ] [ k ] = false;

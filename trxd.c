@@ -246,19 +246,24 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'n':
             radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
             //trigModuleDisable(MOD->trig, TRIG_PORT_TX);
-            tic = MOD->tic + 2000;
+            tic = MOD->tic + 500;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
                 usleep(10000);
             }
             if (u32 >= 1000){
-                sprintf(MOD->response, "NAK. Something wrong.\n");
+                sprintf(MOD->response, "NAK. Something wrong." RKEOL);
                 break;
             }
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
-            //trigModuleEnable(MOD->trig, TRIG_PORT_TX);
-            sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2\n", config->noise[0], config->noise[1]);
+            u32 = 0;
+            while (u32++ < 10 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+                usleep(10000);
+                RKMeasureNoise(radar);
+                config = RKGetLatestConfig(radar);
+            }
+            sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2" RKEOL, config->noise[0], config->noise[1]);
             break;
 
         case 'o':
@@ -447,15 +452,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-            tic = MOD->tic + 500;
-            u32 = 0;
-            while (MOD->tic < tic && u32++ < 1000) {
-                usleep(10000);
-            }
-            if (u32 >= 1000){
-                sprintf(MOD->response, "NAK. Something wrong.\n");
-                break;
-            }
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
@@ -469,9 +465,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             if (k == 2) {
-                sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2\n", config->waveform, config->noise[0], config->noise[1]);
+                sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
             } else {
-                sprintf(MOD->response, "NAK. Waveform '%s' failed\n", input + (input[1] == ' ' ? 2 : 1));
+                sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
             }
             break;
 
