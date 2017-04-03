@@ -3,7 +3,7 @@
 . /root/boonlib-sh/boonlib.sh
 
 clear
-check_process trxd | textout "Processes" green
+check_process rktest trxd | textout "Processes" green
 
 fecho
 

@@ -19,3 +19,11 @@ cp -p scripts/stop.sh ${target_directory}/scripts
 cd ${target_directory}
 ln -s trxd-${version} trxd
 cd -
+
+cd ${HOME}/bin
+ln -s ${target_directory}/scripts/start.sh .
+ln -s ${target_directory}/scripts/stop.sh .
+ln -s ${target_directory}/scripts/summary.sh .
+ln -s summary.sh s
+cd -
+
