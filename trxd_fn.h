@@ -50,7 +50,8 @@ enum ModuleState {
     ModuleStateTransceiverReady        = 0x1F,
     ModuleStateDataCollectorReady      = (1 << 8),
     ModuleStateBoardMonitorReady       = (1 << 9),
-    ModuleStateActive                  = (1 << 10)
+    ModuleStateActive                  = (1 << 10),
+    ModuleStatePulseMonitorActive      = (1 << 11)
 };
 
 
@@ -116,6 +117,7 @@ typedef struct MODULE_RESRC
     double                 prt_2;
     double                 powerOffset;
     double                 maximumDutyCycle;
+    double                 measuredPRF;
     int                    operate;
     unsigned int           txGateCount;       // Transmit sample count in DAC clock
     unsigned int           rxTxGateCount;     // Transmit sample count after DDC (include decimation)
@@ -138,6 +140,7 @@ typedef struct MODULE_RESRC
     unsigned long          sampleCounter;
     unsigned long          tic;
 
+    pthread_t              tidPulseMonitor;
     pthread_t              tidBoardMonitor;
     pthread_t              tidDataCollector;
     pthread_mutex_t        mutex;

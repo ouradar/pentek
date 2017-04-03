@@ -157,6 +157,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     RKMeasureNoise(radar);
 
+    startPulseMonitor(MOD);
+
     return (RKTransceiver *)MOD;
 }
 
@@ -343,7 +345,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 // Status string
                 k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-                sprintf(MOD->response, "rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+                sprintf(MOD->response, "MOD->tic = %s   rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+                        RKIntegerToCommaStyleString(MOD->tic),
                         RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                         RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
                         RKIntegerToCommaStyleString(MOD->txTic),
@@ -534,6 +537,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
     stopModule(MOD);
+    stopPulseMonitor(MOD);
     return moduleFree(MOD);
 }
 

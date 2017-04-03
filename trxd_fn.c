@@ -398,7 +398,6 @@ void *boardMonitor ( void *input )
 
     bool refClock;
     unsigned int pllLock;
-    double measuredPRF;
 
     // Set ready flag so that startModule() knows it
     pthread_mutex_lock ( &MOD->mutex );
@@ -550,7 +549,7 @@ void *boardMonitor ( void *input )
         {
             MOD->triggerCounterOffset += rho_idx;
             MOD->sampleCounter += rho_idx;
-            RKLog("%s Leap pulse detected.\n", MOD->name);
+            RKLog ( "%s Leap pulse detected.\n", MOD->name );
         }
 
 
@@ -611,7 +610,11 @@ void *boardMonitor ( void *input )
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
         if ( MOD->tic > 1000000 )
         {
-            measuredPRF = 0.25 * measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt );
+            MOD->measuredPRF = 0.25 * MOD->measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt );
+        }
+        else
+        {
+            MOD->measuredPRF = 0.0;
         }
         rxTic = MOD->rxTic [ 0 ][ j ];
         lag[ 0 ] = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
@@ -644,9 +647,9 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 RKIntegerToCommaStyleString ( ( unsigned long ) measuredPRF ), fabs ( measuredPRF - 1.0 / MOD->prt_1 ) < 0.1 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
-                 pow_avg [ 0 ] < -63.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -63.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - 1.0 / MOD->prt_1 ) < 0.1 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
+                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
@@ -656,7 +659,7 @@ void *boardMonitor ( void *input )
 
         if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 )
         {
-            RKLog( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, probeCount );
+            RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, probeCount );
             //            if ( lowPowerCount++ > 3 )
             //            {
             //                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
@@ -668,22 +671,6 @@ void *boardMonitor ( void *input )
             lowPowerCount = 0;
         }
 
-        /*
-        if ( measuredPRF < 1.0 && MOD->expectPulses && MOD->state & ModuleStateActive )
-        {
-            RKLog("Lost RX interrupts %d.\n", lostReceiveCount);
-            if ( lostReceiveCount++ > 2 )
-            {
-                RKLog("Lost RX interrupts.\n");
-                //pthread_t tid;
-                //pthread_create( &tid, NULL, restartModule, MOD );
-            }
-        }
-        else
-        {
-            lostReceiveCount = 0;
-        }
-*/
         // Sleep for a second, do it this way allows a responsive exit
         t = t0;
         while ( RKTimevalDiff( t, t0 ) < dt && MOD->state & ModuleStateActive )
@@ -698,6 +685,36 @@ void *boardMonitor ( void *input )
     MOD->state &= ~ModuleStateBoardMonitorReady;
     pthread_mutex_unlock ( &MOD->mutex );
 
+    return ( void * ) NULL;
+}
+
+void *pulseMonitor ( void *input )
+{
+    MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
+
+    RKLog( "%s <PulseMonitor> Started.\n", MOD->name );
+
+    int lostReceiveCount = 0;
+
+    while ( MOD->state & ModuleStatePulseMonitorActive )
+    {
+        if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
+        {
+            RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
+            if ( lostReceiveCount++ > 2 )
+            {
+                RKLog("%s Restarting module ...\n", MOD->name );
+                stopModule ( MOD );
+                rxInit ( MOD );
+                startModule ( MOD );
+            }
+        }
+        else
+        {
+            lostReceiveCount = 0;
+        }
+        sleep ( 1 );
+    }
     return ( void * ) NULL;
 }
 
@@ -2036,24 +2053,6 @@ void startModule ( MODULE_RESRC *MOD )
         RKLog( "%s Timeout during startup.\n", MOD->name );
     }
 
-    if ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
-    {
-        RKLog( "%s Launching <DataCollector> again ...\n" );
-        if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
-        {
-            RKLog ( "%s Error. Failed setting up sync boardMonitor().\n", MOD->name );
-        }
-    }
-
-    if ( ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
-    {
-        RKLog( "%s Launching <BoardMonitor> again ...\n" );
-        if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
-        {
-            RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
-        }
-    }
-
     if ( MOD->verb )
     {
         RKLog ( "%s Start pulsing ...\n", MOD->name );
@@ -2136,6 +2135,32 @@ void stopModule ( MODULE_RESRC *MOD )
     BaseboardDelayuS ( 100 );
 
     stopPulsing ( MOD );
+}
+
+void startPulseMonitor ( MODULE_RESRC *MOD )
+{
+    if ( pthread_create ( &MOD->tidPulseMonitor, NULL, pulseMonitor, ( void * ) MOD ) > 0 )
+    {
+        RKLog ( "%s Error. Failed setting up <PulseMonitor>.\n", MOD->name );
+    }
+}
+
+void stopPulseMonitor ( MODULE_RESRC *MOD )
+{
+    if ( MOD->state & ModuleStatePulseMonitorActive )
+    {
+        MOD->state ^= ModuleStatePulseMonitorActive;
+
+        if ( pthread_join ( MOD->tidPulseMonitor, NULL ) )
+        {
+            RKLog( "%s Error. pthread_join() <PulseMonitor> error.  errno = %d.\n", MOD->name, errno );
+        }
+        else
+        {
+            memset( &MOD->tidPulseMonitor, 0, sizeof( pthread_t ) );
+            RKLog( "%s <PulseMonitor> Stopped.\n", MOD->name );
+        }
+    }
 }
 
 #pragma mark - Debugging
