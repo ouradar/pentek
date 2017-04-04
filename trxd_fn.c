@@ -28,6 +28,13 @@ enum StatusEnum {
     StatusEnumFault   =  2
 };
 
+void startModule ( MODULE_RESRC *MOD );
+void stopModule ( MODULE_RESRC *MOD );
+void startPulseMonitor ( MODULE_RESRC *MOD );
+void stopPulseMonitor ( MODULE_RESRC *MOD );
+void startBoardMonitor ( MODULE_RESRC *MOD );
+void stopBoardMonitor ( MODULE_RESRC *MOD );
+
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Local Functions
 
@@ -67,7 +74,6 @@ static void restartModule ( void *input )
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
     usleep(100000);
     stopModule( MOD );
-    pthread_join( MOD->tidBoardMonitor, NULL );
     startModule( MOD );
 }
 
@@ -405,7 +411,7 @@ void *boardMonitor ( void *input )
     pthread_mutex_unlock ( &MOD->mutex );
 
     i = 0;
-    while ( ++i < 100 && MOD->tic < 1000000 && MOD->state & ModuleStateActive )
+    while ( ++i < 100 && MOD->tic < 1000000 && MOD->state & ModuleStateBoardMonitorActive )
     {
         usleep ( 10000 );
     }
@@ -442,10 +448,12 @@ void *boardMonitor ( void *input )
 
     struct timeval t0, t;
     double dt = 0.5;
+    double expectedPRF = 0.0;
 
+    // Correction factors measured on March, 2017 to get true power measurements to the ADC.
     const float pow_cor [ 2 ] = { -80.9f, -80.3f };
 
-    while ( MOD->state & ModuleStateActive )
+    while ( MOD->state & ModuleStateBoardMonitorActive )
     {
         gettimeofday( &t0, NULL );
 
@@ -608,13 +616,15 @@ void *boardMonitor ( void *input )
 
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
-        if ( MOD->tic > 1000000 )
+        if ( MOD->expectPulses && MOD->tic > 1000000 )
         {
             MOD->measuredPRF = 0.25 * MOD->measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt );
+            expectedPRF = 1.0 / MOD->prt_1;
         }
         else
         {
             MOD->measuredPRF = 0.0;
+            expectedPRF = 0.0;
         }
         rxTic = MOD->rxTic [ 0 ][ j ];
         lag[ 0 ] = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
@@ -647,7 +657,7 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - 1.0 / MOD->prt_1 ) < 0.1 / MOD->prt_1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( 1.0 / MOD->prt_1 ),
+                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
                  pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
                  pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
@@ -673,9 +683,9 @@ void *boardMonitor ( void *input )
 
         // Sleep for a second, do it this way allows a responsive exit
         t = t0;
-        while ( RKTimevalDiff( t, t0 ) < dt && MOD->state & ModuleStateActive )
+        while ( RKTimevalDiff( t, t0 ) < dt && MOD->state & ModuleStateBoardMonitorActive )
         {
-            usleep ( 100000 );
+            usleep ( 50000 );
             gettimeofday( &t, NULL );
         }
     }
@@ -694,6 +704,7 @@ void *pulseMonitor ( void *input )
 
     RKLog( "%s <PulseMonitor> Started.\n", MOD->name );
 
+    int k = 0;
     int lostReceiveCount = 0;
 
     while ( MOD->state & ModuleStatePulseMonitorActive )
@@ -713,7 +724,10 @@ void *pulseMonitor ( void *input )
         {
             lostReceiveCount = 0;
         }
-        sleep ( 1 );
+        while (++k < 20 && MOD->state & ModuleStatePulseMonitorActive )
+        {
+            usleep ( 50000 );
+        }
     }
     return ( void * ) NULL;
 }
@@ -927,7 +941,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     char                name [64];
 
     sprintf ( name, "%s<Transceiver>%s",
-            rkGlobalParameters.showColor ? RKGetBackgroundColor() : "", rkGlobalParameters.showColor ? RKNoColor : "");
+            rkGlobalParameters.showColor ? RKGetBackgroundColorOfIndex(12) : "", rkGlobalParameters.showColor ? RKNoColor : "");
 
     // Initialize OS-dependent Resources: a mutex and 10 semaphores.
     // There is no need to use PTKIFC_SemaphoreCreate() anymore.
@@ -1635,7 +1649,7 @@ int moduleInit ( MODULE_RESRC *MOD )
             }
         }
     }
-    
+
     return 0;
 }
 
@@ -2038,13 +2052,8 @@ void startModule ( MODULE_RESRC *MOD )
         RKLog ( "%s Error. Failed setting up <DataCollector>.\n", MOD->name );
     }
 
-    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
-    {
-        RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
-    }
-
     int wait = 0;
-    while ( wait++ < 100 && ( ( MOD->state & ModuleStateDataCollectorReady ) == 0 || ( MOD->state & ModuleStateBoardMonitorReady ) == 0 ) )
+    while ( wait++ < 100 && ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
     {
         usleep ( 100000 );
     }
@@ -2102,16 +2111,6 @@ void stopModule ( MODULE_RESRC *MOD )
             RKLog( "%s <DataCollector> Stopped.\n", MOD->name );
         }
 
-        if ( pthread_join ( MOD->tidBoardMonitor, NULL ) )
-        {
-            RKLog( "%s Error. pthread_join() <BoardMonitor> error.  errno = %d.\n", MOD->name, errno );
-        }
-        else
-        {
-            memset( &MOD->tidBoardMonitor, 0, sizeof( pthread_t ) );
-            RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
-        }
-
         if ( sem_unlink( SEMAPHORE_NAME ) )
         {
             RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
@@ -2139,6 +2138,8 @@ void stopModule ( MODULE_RESRC *MOD )
 
 void startPulseMonitor ( MODULE_RESRC *MOD )
 {
+    MOD->state |= ModuleStatePulseMonitorActive;
+
     if ( pthread_create ( &MOD->tidPulseMonitor, NULL, pulseMonitor, ( void * ) MOD ) > 0 )
     {
         RKLog ( "%s Error. Failed setting up <PulseMonitor>.\n", MOD->name );
@@ -2160,6 +2161,46 @@ void stopPulseMonitor ( MODULE_RESRC *MOD )
             memset( &MOD->tidPulseMonitor, 0, sizeof( pthread_t ) );
             RKLog( "%s <PulseMonitor> Stopped.\n", MOD->name );
         }
+    }
+    else
+    {
+        RKLog( "%s Pulse monitor already stopped.\n", MOD->name );
+    }
+}
+
+void startBoardMonitor ( MODULE_RESRC *MOD )
+{
+    MOD->state |= ModuleStateBoardMonitorActive;
+
+    if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
+    {
+        RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
+    }
+    while ( ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
+    {
+        usleep(10000);
+    }
+}
+
+void stopBoardMonitor ( MODULE_RESRC *MOD )
+{
+    if ( MOD->state & ModuleStateBoardMonitorActive )
+    {
+        MOD->state ^= ModuleStateBoardMonitorActive;
+
+        if ( pthread_join ( MOD->tidBoardMonitor, NULL ) )
+        {
+            RKLog( "%s Error. pthread_join() <BoardMonitor> error.  errno = %d.\n", MOD->name, errno );
+        }
+        else
+        {
+            memset( &MOD->tidBoardMonitor, 0, sizeof( pthread_t ) );
+            RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+        }
+    }
+    else
+    {
+        RKLog( "%s Board monitor already stopped.\n", MOD->name );
     }
 }
 
@@ -2283,7 +2324,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     if ( dutyCycle > MOD->maximumDutyCycle  )
     {
         double newPRT = pulseWidthInSeconds / MOD->maximumDutyCycle;
-        RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round( 1.0 / newPRT ) ) );
+        RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round ( 1.0 / newPRT ) ) );
         setPRT( MOD, newPRT );
     }
     else
@@ -2307,7 +2348,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
     RKWaveformDecimate ( waveform, MOD->ddcDecimation);
-    RKSetWaveform ( MOD->radar, waveform, 0, MOD->maxRxGateCount );
+    RKSetWaveform ( MOD->radar, waveform, MOD->maxRxGateCount );
 
     free ( waveform );
     return 0;

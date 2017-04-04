@@ -157,6 +157,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     RKMeasureNoise(radar);
 
+    startBoardMonitor(MOD);
     startPulseMonitor(MOD);
 
     return (RKTransceiver *)MOD;
@@ -216,6 +217,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Required to process "disconnect"
             if (!strcmp(input, "disconnect")) {
                 stopModule(MOD);
+                stopBoardMonitor(MOD);
+                stopPulseMonitor(MOD);
                 RKLog("%s stopped.\n", MOD->name);
             }
             break;
@@ -537,7 +540,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
     stopModule(MOD);
-    stopPulseMonitor(MOD);
     return moduleFree(MOD);
 }
 

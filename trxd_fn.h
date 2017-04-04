@@ -51,7 +51,8 @@ enum ModuleState {
     ModuleStateDataCollectorReady      = (1 << 8),
     ModuleStateBoardMonitorReady       = (1 << 9),
     ModuleStateActive                  = (1 << 10),
-    ModuleStatePulseMonitorActive      = (1 << 11)
+    ModuleStateBoardMonitorActive      = (1 << 11),
+    ModuleStatePulseMonitorActive      = (1 << 12)
 };
 
 
