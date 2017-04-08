@@ -348,14 +348,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 // Status string
                 k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-                sprintf(MOD->response, "MOD->tic = %s   rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x" RKEOL,
+                sprintf(MOD->response, "MOD->tic = %s   rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x   expectPulses = %s" RKEOL,
                         RKIntegerToCommaStyleString(MOD->tic),
                         RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
                         RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
                         RKIntegerToCommaStyleString(MOD->txTic),
                         RKIntegerToCommaStyleString(MOD->triggerCounter),
                         RKIntegerToCommaStyleString(MOD->sampleCounter),
-                        MOD->state);
+                        MOD->state,
+                        MOD->expectPulses ? "true" : "false");
             }
             break;
 
@@ -475,6 +476,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
             }
+            break;
+            
+        case 'x':
+            // Experiments for developer
+            trigModuleStop(MOD->trig);
+            sprintf(MOD->response, "ACK. Experiment going." RKEOL);
             break;
 
         case 'y':

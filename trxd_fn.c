@@ -126,7 +126,7 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
         {
             RKLog( "%s Error. This should not happen.\n", MOD->name );
         }
-        else if ( wait++ > 2 * NUM_RX_DMA_BUFS )
+        else if ( wait++ > 32 * NUM_RX_DMA_BUFS )
         {
             RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
             RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
@@ -704,7 +704,7 @@ void *pulseMonitor ( void *input )
 
     RKLog( "%s <PulseMonitor> Started.\n", MOD->name );
 
-    int k = 0;
+    int k;
     int lostReceiveCount = 0;
 
     while ( MOD->state & ModuleStatePulseMonitorActive )
@@ -712,18 +712,20 @@ void *pulseMonitor ( void *input )
         if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
         {
             RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
-            if ( lostReceiveCount++ > 2 )
+            if ( ++lostReceiveCount > 2 )
             {
                 RKLog("%s Restarting module ...\n", MOD->name );
                 stopModule ( MOD );
                 rxInit ( MOD );
                 startModule ( MOD );
+                lostReceiveCount = 0;
             }
         }
         else
         {
             lostReceiveCount = 0;
         }
+        k = 0;
         while (++k < 20 && MOD->state & ModuleStatePulseMonitorActive )
         {
             usleep ( 50000 );
