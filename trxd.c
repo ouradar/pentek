@@ -28,6 +28,7 @@ typedef struct system_preference {
     int            verbose;
     bool           doNotWrite;
     bool           useLoopback;
+    bool           useInternalClock;
     char           pedzyHost[256];
     char           tweetaHost[256];
     char           defaultPedestalMode[256];
@@ -72,9 +73,14 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
     if (systemPreferences->useLoopback) {
         MOD->useLoopback = true;
-        RKLog(">loopback = true\n");
         if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
             RKLog(">loopback = true\n");
+        }
+    }
+    if (systemPreferences->useInternalClock) {
+        MOD->useInternalClock = true;
+        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+            RKLog(">internalClock = true\n");
         }
     }
     MOD->verb = systemPreferences->verbose;

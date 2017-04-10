@@ -203,6 +203,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         {"prf"                   , required_argument, NULL, 'f'},
         {"gate"                  , required_argument, NULL, 'g'},
         {"help"                  , no_argument      , NULL, 'h'},
+        {"internal-clock"        , no_argument      , NULL, 'i'},
         {"loopback"              , no_argument      , NULL, 'l'},
         {"test-mod"              , no_argument      , NULL, 'm'},
         {"pedzy-host"            , required_argument, NULL, 'p'},
@@ -308,6 +309,9 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 showHelp();
                 exit(EXIT_SUCCESS);
                 break;
+            case 'i':
+                systemPreference->useInternalClock = true;
+                break;
             case 'l':
                 systemPreference->useLoopback = true;
                 break;
@@ -349,6 +353,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
 
 void *monitorTWT(void *in) {
     int s0 = 0;
+    int p0 = 0;
     int openCount = 0;
 
     int wu0, wu1 = StatusEnumInvalid;
@@ -363,7 +368,8 @@ void *monitorTWT(void *in) {
 
     while (myRadar->active) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Interlock");
-        if (s0 != StatusEnumNormal) {
+        p0 = RKGetEnumFromLatestHealth(myRadar, "TWT Power");
+        if (s0 != StatusEnumNormal && p0 == RKStatusEnumNormal) {
             if (openCount++ > 1) {
                 openCount = 0;
                 RKLog("Closing interlock ...");
