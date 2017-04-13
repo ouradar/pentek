@@ -21,9 +21,11 @@ ln -s trxd-${version} trxd
 cd -
 
 cd ${HOME}/bin
-ln -s ${target_directory}/scripts/start.sh .
-ln -s ${target_directory}/scripts/stop.sh .
-ln -s ${target_directory}/scripts/summary.sh .
-ln -s summary.sh s
+if [ ! -L start.sh ]; then
+    ln -s ${target_directory}/scripts/start.sh .
+    ln -s ${target_directory}/scripts/stop.sh .
+    ln -s ${target_directory}/scripts/summary.sh .
+    ln -s summary.sh s
+fi
 cd -
 

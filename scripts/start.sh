@@ -57,4 +57,4 @@ export READYFLOW_71620_LINUX=/root/ReadyFlow/71620/linux/4.2
 export WD_BASEDIR=/root/ReadyFlow/WinDriver1180_64
 export LD_LIBRARY_PATH=${READYFLOW_71620_LINUX}/x86_64/lib:${WD_BASEDIR}/lib:${WD_BASEDIR}/kplugin:/usr/local/lib
 
-trxd &
+trxd -v &
