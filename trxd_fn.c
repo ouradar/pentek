@@ -113,8 +113,11 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
     if ( adcChan == 0 )
     {
         sem_post ( MOD->semRx );
+        sem_post ( MOD->semRx );
     }
 
+    for ( int j = 0 ; j < 2 ; j++ )
+    {
     // Update DMA index for next iteration
     k = RKNextModuloS ( k, NUM_RX_DMA_BUFS );
 
@@ -137,8 +140,10 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
         }
     }
     MOD->wrDmaBuf [ adcChan ] [ k ] = false;
+
+    }
     MOD->dmaIndices [ adcChan ] = k;
-    P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
+
     P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
 }
 
@@ -713,7 +718,7 @@ void *pulseMonitor ( void *input )
         if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
         {
             // RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
-            if ( ++lostReceiveCount > 2 )
+            if ( ++lostReceiveCount > 5 )
             {
                 RKLog("%s RX interrupts lost. Restarting module ...\n", MOD->name );
                 stopModule ( MOD );
@@ -1735,12 +1740,13 @@ int rxInit ( MODULE_RESRC *MOD )
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
             if ( k % 2 == 0 )
             {
-                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_AUTO;
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_MANUAL;
             }
             else
             {
-                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_MANUAL;
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_AUTO;
             }
+
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress ( MOD->rxDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
@@ -1759,7 +1765,8 @@ int rxInit ( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128                                 // P716x_META_DATA is only 64 bytes
-                | P716x_ADC_DMA_CWORD_START_MODE_AUTO;
+                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
+                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
 //                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
                 if ( k % 2 == 1 )
                 {
