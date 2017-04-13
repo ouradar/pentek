@@ -139,6 +139,7 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
     MOD->wrDmaBuf [ adcChan ] [ k ] = false;
     MOD->dmaIndices [ adcChan ] = k;
     P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
+    P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
 }
 
 static void dacFiFoEmptyHandler ( PVOID hDev, LONG dacChan, PVOID userData, PTK716X_INT_RESULT *intResult )
@@ -711,10 +712,10 @@ void *pulseMonitor ( void *input )
     {
         if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
         {
-            RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
+            // RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
             if ( ++lostReceiveCount > 2 )
             {
-                RKLog("%s Restarting module ...\n", MOD->name );
+                RKLog("%s RX interrupts lost. Restarting module ...\n", MOD->name );
                 stopModule ( MOD );
                 rxInit ( MOD );
                 startModule ( MOD );
@@ -1730,8 +1731,16 @@ int rxInit ( MODULE_RESRC *MOD )
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256                                     // Depends on motherboard, most only support up to 256
-            | P716x_ADC_DMA_CWORD_START_MODE_MANUAL
+//            | P716x_ADC_DMA_CWORD_START_MODE_MANUAL
             | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
+            if ( k % 2 == 0 )
+            {
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_AUTO;
+            }
+            else
+            {
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_MANUAL;
+            }
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress ( MOD->rxDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
@@ -1750,8 +1759,12 @@ int rxInit ( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128                                 // P716x_META_DATA is only 64 bytes
-                | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+                | P716x_ADC_DMA_CWORD_START_MODE_AUTO;
+//                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+                if ( k % 2 == 1 )
+                {
+                    rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+                }
             }
             else
             {

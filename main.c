@@ -561,6 +561,8 @@ int main(int argc, const char **argv) {
 
     RKWaitWhileActive(myRadar);
 
+    pthread_join(tid, NULL);
+
     RKCommandCenterRemoveRadar(center, myRadar);
     RKCommandCenterStop(center);
     RKCommandCenterFree(center);

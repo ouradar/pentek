@@ -128,7 +128,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     j = 0;
     k = 0;
-    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
+    while ((j == 0 || MOD->rxTic[0][j] <= 250 || MOD->rxTic[1][j] <= 250) && k++ < 10) {
         j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
         usleep(100000);
     }
@@ -155,7 +155,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     j = 0;
     k = 0;
-    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
+    while ((j == 0 || MOD->rxTic[0][j] <= 250 || MOD->rxTic[1][j] <= 250) && k++ < 10) {
         j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
         usleep(100000);
     }
