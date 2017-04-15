@@ -130,7 +130,7 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
             {
                 RKLog( "%s Error. This should not happen.\n", MOD->name );
             }
-            else if ( wait++ > 32 * NUM_RX_DMA_BUFS )
+            else if ( wait++ > 8 * NUM_RX_DMA_BUFS )
             {
                 RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
                 RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
@@ -1825,6 +1825,23 @@ int rxInit ( MODULE_RESRC *MOD )
     return 0;
 }
 
+int txInitWithRetry ( MODULE_RESRC *MOD )
+{
+    int k = 0;
+    int r = txInit ( MOD );
+    while ( r && k++ < 3 )
+    {
+        usleep(100000);
+        r = txInit ( MOD );
+    }
+    if ( r > 0 && k == 3 )
+    {
+        RKLog( "%s Error. failed to setup transmit.\n", MOD->name );
+        return 1;
+    }
+    return 0;
+}
+
 int txInit ( MODULE_RESRC *MOD )
 {
     int                  k;
@@ -2025,6 +2042,7 @@ int txInit ( MODULE_RESRC *MOD )
     if ( status != MOD->expectedTxCaptureCount )
     {
         RKLog ( ">%s Error. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
+        return 1;
     }
     else if ( MOD->verb > 1 )
     {
@@ -2091,11 +2109,11 @@ void startModule ( MODULE_RESRC *MOD )
     }
 
     int wait = 0;
-    while ( wait++ < 100 && ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
+    while ( wait++ < 50 && ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
     {
         usleep ( 100000 );
     }
-    if ( wait >= 100 )
+    if ( wait >= 50 )
     {
         RKLog( "%s Timeout during startup.\n", MOD->name );
     }
@@ -2180,7 +2198,7 @@ void startPulseMonitor ( MODULE_RESRC *MOD )
 
     if ( pthread_create ( &MOD->tidPulseMonitor, NULL, pulseMonitor, ( void * ) MOD ) > 0 )
     {
-        RKLog ( "%s Error. Failed setting up <PulseMonitor>.\n", MOD->name );
+        RKLog ( "%s Error. Failed starting <PulseMonitor>.\n", MOD->name );
     }
 }
 
@@ -2212,7 +2230,7 @@ void startBoardMonitor ( MODULE_RESRC *MOD )
 
     if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
     {
-        RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
+        RKLog ( "%s Error. Failed starting <BoardMonitor>.\n", MOD->name );
     }
     while ( ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
     {
@@ -2401,7 +2419,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 //
 // Type:
 // H - hops
-// R - rectangular
+// S - single-tone rectangular
 // e.g.,
 //       h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses
 //
@@ -2415,7 +2433,10 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     bb [ 2 ] = '\0';
     hh [ 2 ] = '\0';
     
-    stopModule ( MOD );
+    if ( MOD->state & ModuleStateActive )
+    {
+        stopModule ( MOD );
+    }
 
     if (name [ 0 ] == 'h') {
 
@@ -2455,7 +2476,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
-    txInit(MOD);
-    rxInit(MOD);
-    startModule(MOD);
+    txInitWithRetry ( MOD );
+    rxInit ( MOD );
+    startModule ( MOD );
 }

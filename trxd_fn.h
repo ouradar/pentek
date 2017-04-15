@@ -195,6 +195,7 @@ int moduleFree( MODULE_RESRC *moduleResrc );
 int rxInit( MODULE_RESRC *MOD );
 int txInit( MODULE_RESRC *MOD );
 int upload( MODULE_RESRC *MOD );
+int txInitWithRetry( MODULE_RESRC *MOD );
 
 void startModule( MODULE_RESRC *MOD );
 void stopModule( MODULE_RESRC *MOD );
