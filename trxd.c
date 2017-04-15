@@ -510,7 +510,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             if (k == 4) {
-                RKLog("%s Everything goes.\n", MOD->name);
+                RKLog("%s Everything starts.\n", MOD->name);
                 sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
                 sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
