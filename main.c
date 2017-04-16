@@ -351,14 +351,17 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     return;
 }
 
+#define TWT_STATE(s)  (s == RKStatusEnumInvalid ? "(NULL)" : (s == RKStatusEnumNotOperational ? "Off" : (s == RKStatusEnumActive ? "On" : "Other")))
+#define PRF_STATE(s)  (s == RKStatusEnumInvalid ? "(NULL)" : (s == RKStatusEnumNotOperational ? "Out of Range" : (s == RKStatusEnumNormal ? "Normal" : "Other")))
+
 void *monitorTWT(void *in) {
     int s0 = 0;
     int p0 = 0;
     int openCount = 0;
 
-    int wu0, wu1 = StatusEnumInvalid;
-    int hv0, hv1 = StatusEnumInvalid;
-    int tx0, tx1 = StatusEnumInvalid;
+    int wu0, wu1 = RKStatusEnumInvalid;
+    int hv0, hv1 = RKStatusEnumInvalid;
+    int tx0, tx1 = RKStatusEnumInvalid;
     
     // Turn on TWT
     char response[256];
@@ -369,7 +372,7 @@ void *monitorTWT(void *in) {
     while (myRadar->active) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Interlock");
         p0 = RKGetEnumFromLatestHealth(myRadar, "TWT Power");
-        if (s0 != StatusEnumNormal && p0 == RKStatusEnumNormal) {
+        if (s0 != RKStatusEnumNormal && p0 == RKStatusEnumNormal) {
             if (openCount++ > 1) {
                 openCount = 0;
                 RKLog("Closing interlock ...");
@@ -383,13 +386,13 @@ void *monitorTWT(void *in) {
         hv0 = RKGetEnumFromLatestHealth(myRadar, "TWT High Voltage");
         tx0 = RKGetEnumFromLatestHealth(myRadar, "PRF");
 
-        if (hv0 == StatusEnumOff) {
+        if (hv0 == RKStatusEnumOff) {
             if (wu1 != wu0) {
                 if (myRadar->desc.initFlags & RKInitFlagVerbose) {
-                    RKLog("TWT Warmed Up state change.  %d -> %d\n", wu1, wu0);
+                    RKLog("TWT Warmed Up state change: %s -> %s\n", TWT_STATE(wu1), TWT_STATE(wu0));
                 }
-                if (hv0 == StatusEnumOff) {
-                    if (wu0 == StatusEnumNormal) {
+                if (hv0 == RKStatusEnumOff) {
+                    if (wu0 == RKStatusEnumNormal) {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
                     } else {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
@@ -400,15 +403,15 @@ void *monitorTWT(void *in) {
             if (hv1 != hv0 || tx1 != tx0) {
                 if (tx1 != tx0) {
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
-                        RKLog("PRF state change.  %d -> %d\n", tx1, tx0);
+                        RKLog("PRF state change: %s -> %s\n", PRF_STATE(tx1), PRF_STATE(tx0));
                     }
                 }
                 if (hv1 != hv0) {
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
-                        RKLog("TWT High Voltage state change.  %d -> %d\n", hv1, hv0);
+                        RKLog("TWT High Voltage state change: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
                     }
                 }
-                if (hv0 == StatusEnumNormal && tx0 == StatusEnumNormal) {
+                if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
                     myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
                 } else {
                     // Either no high voltage or no pulse, we are not transmitting
