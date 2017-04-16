@@ -108,7 +108,6 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
 
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-
     for ( int j = 0 ; j < INTR_GROUP ; j++ )
     {
         MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
@@ -119,7 +118,7 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
             sem_post ( MOD->semRx );
         }
 
-        // Update DMA index for next iteration
+        // Update DMA index for the next iteration
         k = RKNextModuloS ( k, NUM_RX_DMA_BUFS );
 
         int wait = 0;
@@ -128,16 +127,17 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
             usleep( 1000 );
             if ( wait++ == 3 )
             {
-                RKLog( "%s Error. This should not happen.\n", MOD->name );
+                RKLog( "%s Error. Overflow.\n", MOD->name );
             }
             else if ( wait++ > 8 * NUM_RX_DMA_BUFS )
             {
-                RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
-                RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
-                RKStop ( MOD->radar );
-                if ( wait > 5000 ) {
-                    exit(EXIT_FAILURE);
-                }
+                RKLog ( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
+                RKLog ( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
+                break;
+//                RKStop ( MOD->radar );
+//                if ( wait > 5000 ) {
+//                    exit(EXIT_FAILURE);
+//                }
             }
         }
         MOD->wrDmaBuf [ adcChan ] [ k ] = false;
@@ -812,13 +812,13 @@ int startDMAs ( MODULE_RESRC *MOD )
     P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
 
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
-    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
-    if ( status != PTK716X_STATUS_OK )
-    {
-        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
-        RKLog ( "%s DAC [%d] interrupt enabling error.", MOD->name, dacChan );
-        return moduleFree ( MOD );
-    }
+//    status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
+//    if ( status != PTK716X_STATUS_OK )
+//    {
+//        MOD->exitCode = TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT;
+//        RKLog ( "%s DAC [%d] interrupt enabling error.", MOD->name, dacChan );
+//        return moduleFree ( MOD );
+//    }
 
     P716xDacFifoFlush ( &MOD->p716xRegs, dacChan );
 
@@ -1831,7 +1831,8 @@ int txInitWithRetry ( MODULE_RESRC *MOD )
     int r = txInit ( MOD );
     while ( r && k++ < 3 )
     {
-        usleep(100000);
+        usleep ( 100000 );
+        RKLog ( "%s Info. Retry setting up TX.\n", MOD->name );
         r = txInit ( MOD );
     }
     if ( r > 0 && k == 3 )
@@ -2001,7 +2002,7 @@ int txInit ( MODULE_RESRC *MOD )
     do
     {
         status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_CHAIN_END );
-        BaseboardDelayuS ( 100 );
+        BaseboardDelayuS ( 1000 );
         if ( k++ > 1000 )
         {
             RKLog( "%s I was stuck in infinite loop #1.  %08x\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag );
@@ -2257,6 +2258,38 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
     else
     {
         RKLog( "%s Board monitor already stopped.\n", MOD->name );
+    }
+}
+
+void waitForSamples ( MODULE_RESRC *MOD, const int count )
+{
+    int j = 0;
+    int k = 0;
+    while ( ( j == 0 || MOD->rxTic [ 0 ] [ j ]  <= count / INTR_GROUP || MOD->rxTic [ 1 ] [ j ] <= count / INTR_GROUP ) && k++ < 30 )
+    {
+        j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+        usleep ( 100000 );
+    }
+    
+    j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+    if ( MOD->rxTic [ 0 ] [ j ] == 0 || MOD->rxTic [ 1 ] [ j ] == 0 )
+    {
+        RKLog ( "%s rxTic = {%s, %s} (j = %d  k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), j, k );
+        RKLog ( "%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name );
+        // Option 1: Send a message to client for shutdown or something
+        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
+    }
+    else
+    {
+        RKLog( "%s Checked. rxTic = {%s, %s} (j = %d  k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), j, k );
+        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
+        RKFloat noise [ 2 ];
+        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
+        {
+            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
+        }
     }
 }
 
