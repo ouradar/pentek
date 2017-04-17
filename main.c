@@ -351,8 +351,16 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     return;
 }
 
-#define TWT_STATE(s)  (s == RKStatusEnumInvalid ? "(NULL)" : (s == RKStatusEnumNotOperational ? "Off" : (s == RKStatusEnumActive ? "On" : "Other")))
-#define PRF_STATE(s)  (s == RKStatusEnumInvalid ? "(NULL)" : (s == RKStatusEnumNotOperational ? "Out of Range" : (s == RKStatusEnumNormal ? "Normal" : "Other")))
+#define TWT_STATE(s)  \
+(s == RKStatusEnumInvalid ? "(NULL)" : \
+(s == RKStatusEnumNotOperational ? "Off" : \
+(s == RKStatusEnumActive ? "On" : \
+(s == RKStatusEnumStandby ? "Standby" : "Other"))))
+
+#define PRF_STATE(s)  \
+(s == RKStatusEnumInvalid ? "(NULL)" : \
+(s == RKStatusEnumNotOperational ? "Off" : \
+(s == RKStatusEnumNormal ? "Normal" : "Other")))
 
 void *monitorTWT(void *in) {
     int s0 = 0;
@@ -402,7 +410,7 @@ void *monitorTWT(void *in) {
         } else {
             if (hv1 != hv0 || tx1 != tx0) {
                 if (tx1 != tx0) {
-                    if (myRadar->desc.initFlags & RKInitFlagVerbose) {
+                    if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
                         RKLog("PRF state change: %s -> %s\n", PRF_STATE(tx1), PRF_STATE(tx0));
                     }
                 }

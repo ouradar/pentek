@@ -2032,10 +2032,10 @@ int txInit ( MODULE_RESRC *MOD )
 
     if ( status != MOD->expectedTxCaptureCount )
     {
-        RKLog ( ">%s Error. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
+        RKLog ( ">%s Warning. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
         return 1;
     }
-    else if ( MOD->verb > 1 )
+    else if ( MOD->verb )
     {
         RKLog ( ">%s Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
     }
@@ -2264,22 +2264,23 @@ void waitForSamples ( MODULE_RESRC *MOD, const int count )
     j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
     if ( MOD->rxTic [ 0 ] [ j ] == 0 || MOD->rxTic [ 1 ] [ j ] == 0 )
     {
-        RKLog ( "%s rxTic = {%s, %s} (j = %d  k = %d)\n",
-              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), j, k );
+        RKLog ( "%s rxTic = {%s, %s} (x%d) (j = %d, k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
         RKLog ( "%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name );
         // Option 1: Send a message to client for shutdown or something
         // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
     }
     else
     {
-        RKLog( "%s Checked. rxTic = {%s, %s} (j = %d  k = %d)\n",
-              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), j, k );
-        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
-        RKFloat noise [ 2 ];
-        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
-        {
-            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
-        }
+        RKLog( "%s Checked. rxTic = {%s, %s} (x %d) (j = %d, k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
+//        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
+//        RKFloat noise [ 2 ];
+//        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
+//        {
+//            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
+//        }
+        RKMeasureNoise ( MOD->radar );
     }
 }
 
