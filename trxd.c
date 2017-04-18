@@ -121,47 +121,13 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     setPRT(MOD, prt);
 
-    makeHops(MOD, 0.0, 1.0e-6, 1);
-    txInit(MOD);
-    rxInit(MOD);
-    startModule(MOD);
+    transmitWaveform(MOD, "s1");
 
-    j = 0;
-    k = 0;
-    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
-        j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
-        usleep(100000);
-    }
-
-    stopModule(MOD);
-
-    // Evaluate if the transceiver can work properply
-    j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
-    if (MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) {
-        RKLog("%s rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
-        RKLog("%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name);
-        // Option 1: Send a message to client for shutdown or something
-        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
-    } else {
-        RKLog("%s Checked. rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
-        RKPulse *pulse = RKGetPulse(radar->pulses, 250);
-        RKFloat noise[2];
-        if (RKMeasureNoiseFromPulse(noise, pulse) == RKResultSuccess) {
-            RKLog("Noise = %.4f %.4f  (j = %d)\n", noise[0], noise[1], j);
-        }
-    }
-
+    waitForSamples(MOD, 250);
+    
     transmitWaveform(MOD, systemPreferences->defaultWaveform);
 
-    j = 0;
-    k = 0;
-    while ((j == 0 || MOD->rxTic[0][j] == 0 || MOD->rxTic[1][j] == 0) && k++ < 10) {
-        j = RKPreviousModuloS(MIN(MOD->dmaIndices[0], MOD->dmaIndices[1]), NUM_RX_DMA_BUFS);
-        usleep(100000);
-    }
-    RKLog("%s rxTic = {%s, %s} (j = %d  k = %d)\n", MOD->name, RKIntegerToCommaStyleString(MOD->rxTic[0][j]), RKIntegerToCommaStyleString(MOD->rxTic[1][j]), j, k);
-
-    RKMeasureNoise(radar);
+    waitForSamples(MOD, 250);
 
     startBoardMonitor(MOD);
     startPulseMonitor(MOD);
@@ -269,7 +235,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-            while (u32++ < 10 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+            while (u32++ < 5 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
@@ -468,7 +434,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-            while (u32++ < 10 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+            while (u32++ < 5 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
@@ -510,7 +476,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 k++;
             }
             if (k == 4) {
-                RKLog("%s Everything goes.\n", MOD->name);
+                RKLog("%s Everything starts.\n", MOD->name);
                 sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
                 sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);

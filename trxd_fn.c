@@ -18,16 +18,6 @@
 
 #define SEMAPHORE_NAME "rk-trx"
 
-enum StatusEnum {
-    StatusEnumInvalid = -2,
-    StatusEnumTooLow  = -1,
-    StatusEnumNormal  =  0,
-    StatusEnumHigh    =  1,
-    StatusEnumOff     =  1,
-    StatusEnumTooHigh =  2,
-    StatusEnumFault   =  2
-};
-
 void startModule ( MODULE_RESRC *MOD );
 void stopModule ( MODULE_RESRC *MOD );
 void startPulseMonitor ( MODULE_RESRC *MOD );
@@ -42,21 +32,21 @@ int healthToEnum ( double x, double lowLevel, double warningLevel, double critic
 {
     if (x < lowLevel)
     {
-        return StatusEnumTooLow;
+        return RKStatusEnumTooLow;
     }
     else if (x < warningLevel)
     {
-        return StatusEnumNormal;
+        return RKStatusEnumNormal;
     }
     else if (x < criticalLevel)
     {
-        return StatusEnumHigh;
+        return RKStatusEnumHigh;
     }
     else if (isfinite(x))
     {
-        return StatusEnumTooHigh;
+        return RKStatusEnumTooHigh;
     }
-    return StatusEnumInvalid;
+    return RKStatusEnumInvalid;
 }
 
 int checkGateCount ( MODULE_RESRC *MOD )
@@ -72,9 +62,9 @@ int checkGateCount ( MODULE_RESRC *MOD )
 static void restartModule ( void *input )
 {
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
-    usleep(100000);
-    stopModule( MOD );
-    startModule( MOD );
+    usleep ( 100000 );
+    stopModule ( MOD );
+    startModule ( MOD );
 }
 
 // ----------------------------------------------------------------------------------------------------
@@ -106,38 +96,45 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
 
     unsigned int k = MOD->dmaIndices [ adcChan ];
 
-    MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
-    // Post semaphore for dataCollector()
-    if ( adcChan == 0 )
+    for ( int j = 0 ; j < INTR_GROUP ; j++ )
     {
-        sem_post ( MOD->semRx );
-    }
+        MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
 
-    // Update DMA index for next iteration
-    k = RKNextModuloS ( k, NUM_RX_DMA_BUFS );
-
-    int wait = 0;
-    while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
-    {
-        usleep( 1000 );
-        if ( wait++ == 3 )
+        // Post semaphore for dataCollector()
+        if ( adcChan == 0 )
         {
-            RKLog( "%s Error. This should not happen.\n", MOD->name );
+            sem_post ( MOD->semRx );
         }
-        else if ( wait++ > 32 * NUM_RX_DMA_BUFS )
+
+        // Update DMA index for the next iteration
+        k = RKNextModuloS ( k, NUM_RX_DMA_BUFS );
+
+        int wait = 0;
+        while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
         {
-            RKLog( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
-            RKLog( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
-            RKStop ( MOD->radar );
-            if ( wait > 5000 ) {
-                exit(EXIT_FAILURE);
+            usleep( 1000 );
+            if ( wait++ == 3 )
+            {
+                RKLog( "%s Error. Overflow.\n", MOD->name );
+            }
+            else if ( wait++ > 8 * NUM_RX_DMA_BUFS )
+            {
+                RKLog ( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
+                RKLog ( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
+                break;
+//                RKStop ( MOD->radar );
+//                if ( wait > 5000 ) {
+//                    exit(EXIT_FAILURE);
+//                }
             }
         }
+        MOD->wrDmaBuf [ adcChan ] [ k ] = false;
     }
-    MOD->wrDmaBuf [ adcChan ] [ k ] = false;
+
     MOD->dmaIndices [ adcChan ] = k;
+
     P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
 }
 
@@ -618,7 +615,7 @@ void *boardMonitor ( void *input )
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
         if ( MOD->expectPulses && MOD->tic > 1000000 )
         {
-            MOD->measuredPRF = 0.25 * MOD->measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) / dt );
+            MOD->measuredPRF = 0.25 * MOD->measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) * INTR_GROUP / dt );
             expectedPRF = 1.0 / MOD->prt_1;
         }
         else
@@ -650,16 +647,16 @@ void *boardMonitor ( void *input )
                  "\"UnderOver\":[%s,%s], "
                  "\"Lags\":[%d,%d,%d], "
                  "\"NULL\":[%lu]}",
-                 refClock ? "true" : "false", refClock ? StatusEnumNormal : StatusEnumFault,
-                 pllLock ? "true" : "false", pllLock ? StatusEnumNormal : StatusEnumFault,
+                 refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
+                 pllLock ? "true" : "false", pllLock ? RKStatusEnumNormal : RKStatusEnumFault,
                  MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? StatusEnumNormal : StatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
-                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 5.0f ), idx_max [ 0 ], pow_max [ 1 ], pow_min [ 1 ],
+                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
+                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 6.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
+                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 6.0f ), idx_max [ 1 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
@@ -711,10 +708,10 @@ void *pulseMonitor ( void *input )
     {
         if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
         {
-            RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
-            if ( ++lostReceiveCount > 2 )
+            // RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
+            if ( ++lostReceiveCount > 5 )
             {
-                RKLog("%s Restarting module ...\n", MOD->name );
+                RKLog("%s RX interrupts lost. Restarting module ...\n", MOD->name );
                 stopModule ( MOD );
                 rxInit ( MOD );
                 startModule ( MOD );
@@ -804,6 +801,8 @@ int startDMAs ( MODULE_RESRC *MOD )
 
     P716xSetDacRamCtrlRamResetState ( MOD->p716xRegs.dacRegs [ dacChan ].ramControl, P716x_DAC_RAM_CTRL_RAM_RESET );
 
+#ifdef WANT_DAC_LINK_END_INT
+
     // Connect and Enable Interrupt: P716x_DAC_INTR_LINK_END
     status = PTK716X_intEnable ( MOD->hDev, PTK716X_PCIE_INTR_DAC_ACQ_MOD1 << dacChan, P716x_DAC_INTR_TRIG_CMPLT, MOD, dacDmaIntHandler );
     if ( status != PTK716X_STATUS_OK )
@@ -813,6 +812,8 @@ int startDMAs ( MODULE_RESRC *MOD )
         return moduleFree ( MOD );
     }
 
+#endif
+    
     P716xDacFifoFlush ( &MOD->p716xRegs, dacChan );
 
     // Release Output DMA
@@ -1730,13 +1731,28 @@ int rxInit ( MODULE_RESRC *MOD )
             = ( ( dnum + 1 ) << P716x_ADC_DMA_CWORD_NEXT_LINK_ADDR_OFFSET )
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
             | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_256                                     // Depends on motherboard, most only support up to 256
-            | P716x_ADC_DMA_CWORD_START_MODE_MANUAL
-            | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE;
+            | P716x_ADC_DMA_CWORD_META_DATA_MODE_STORE
+            | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
+            if ( k % INTR_GROUP == 0 )
+            {
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_MANUAL;
+            }
+            else
+            {
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_START_MODE_AUTO;
+            }
+
             rxDmaDesc.xferLength = MOD->rxGateCount * sizeof ( RKInt16C );
             P716xSetAdcDmaLListDescriptorAddress ( MOD->rxDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
             {
-                RKLog ( ">%s - dmaDescriptor.linkCtrlWord = 0x%08x", MOD->name, rxDmaDesc.linkCtrlWord );
+                RKLog ( ">%s DMA[%d][%2d] = 0x%08x -> %2d   %s %s %s\n",
+                       MOD->name,
+                       i, k,
+                       rxDmaDesc.linkCtrlWord, dnum,
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA ? "meta" : "rx",
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_START_MODE_AUTO ? "auto" : "manual",
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE ? "intr" : "---" );
             }
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor ( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
@@ -1751,7 +1767,7 @@ int rxInit ( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128                                 // P716x_META_DATA is only 64 bytes
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
+                | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
             }
             else
             {
@@ -1762,14 +1778,23 @@ int rxInit ( MODULE_RESRC *MOD )
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_MODE_MANUAL
                 | P716x_ADC_DMA_CWORD_PAYLOAD_SIZE_128
                 | P716x_ADC_DMA_CWORD_START_MODE_AUTO
-                | P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE
                 | P716x_ADC_DMA_CWORD_END_OF_CHAIN_DISABLE;
+            }
+            if ( k % INTR_GROUP == INTR_GROUP - 1 )
+            {
+                rxDmaDesc.linkCtrlWord |= P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE;
             }
             rxDmaDesc.xferLength = P716x_META_DATA_BUF_SIZE;
             P716xSetAdcDmaLListDescriptorAddress ( MOD->mdDmaBuf [ i ][ k ].kernBuf, &rxDmaDesc.mswAddress, &rxDmaDesc.lswAddress );
             if ( MOD->verb > 2 )
             {
-                RKLog ( ">%s - rxDmaDesc.linkCtrlWord = 0x%08x", MOD->name, rxDmaDesc.linkCtrlWord );
+                RKLog ( ">%s DMA[%d][%2d] = 0x%08x -> %2d   %s %s %s\n",
+                       MOD->name,
+                       i, k,
+                       rxDmaDesc.linkCtrlWord, dnum,
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_META_DATA_LINK_META_DATA ? "meta" : "rx",
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_START_MODE_AUTO ? "auto" : "manual",
+                       rxDmaDesc.linkCtrlWord & P716x_ADC_DMA_CWORD_LINK_END_INTR_ENABLE ? "intr" : "---" );
             }
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor ( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
@@ -1791,6 +1816,24 @@ int rxInit ( MODULE_RESRC *MOD )
 
     MOD->state |= ModuleStateReceiverInitialized;
 
+    return 0;
+}
+
+int txInitWithRetry ( MODULE_RESRC *MOD )
+{
+    int k = 0;
+    int r = txInit ( MOD );
+    while ( r && k++ < 3 )
+    {
+        usleep ( 100000 );
+        RKLog ( "%s Info. Retry setting up TX.\n", MOD->name );
+        r = txInit ( MOD );
+    }
+    if ( r > 0 && k == 3 )
+    {
+        RKLog( "%s Error. failed to setup transmit.\n", MOD->name );
+        return 1;
+    }
     return 0;
 }
 
@@ -1953,7 +1996,7 @@ int txInit ( MODULE_RESRC *MOD )
     do
     {
         status = P716xGetDacInterruptFlag ( MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag, P716x_DAC_INTR_CHAIN_END );
-        BaseboardDelayuS ( 100 );
+        BaseboardDelayuS ( 1000 );
         if ( k++ > 1000 )
         {
             RKLog( "%s I was stuck in infinite loop #1.  %08x\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag );
@@ -1969,7 +2012,7 @@ int txInit ( MODULE_RESRC *MOD )
     do
     {
         status = P716xGetDacDmaStatus ( MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus, P716x_DAC_DMA_STAT_ALL_DATA_RCV );
-        BaseboardDelayuS ( 100 );
+        BaseboardDelayuS ( 1000 );
         if ( k++ > 1000 )
         {
             RKLog( "%s I was stuck in infinite loop #2.  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
@@ -1993,9 +2036,10 @@ int txInit ( MODULE_RESRC *MOD )
 
     if ( status != MOD->expectedTxCaptureCount )
     {
-        RKLog ( ">%s Error. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
+        RKLog ( ">%s Warning. Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
+        return 1;
     }
-    else if ( MOD->verb > 1 )
+    else if ( MOD->verb )
     {
         RKLog ( ">%s Capture count = %s / %s\n", MOD->name, RKIntegerToCommaStyleString ( status ), RKIntegerToCommaStyleString ( MOD->expectedTxCaptureCount ) );
     }
@@ -2020,9 +2064,14 @@ int txInit ( MODULE_RESRC *MOD )
 
 void startModule ( MODULE_RESRC *MOD )
 {
+    if ( MOD->state & ModuleStateActive )
+    {
+        RKLog( "%s Error. Module active.\n", MOD->name );
+    }
+
     startDMAs ( MOD );
 
-    sem_t *sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+    sem_t *sem = sem_open ( SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0 );
     if ( sem == SEM_FAILED )
     {
         if ( MOD->verb > 1 )
@@ -2034,7 +2083,7 @@ void startModule ( MODULE_RESRC *MOD )
             RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
         }
         // 2nd trial
-        sem = sem_open(SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0);
+        sem = sem_open ( SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0 );
         if ( sem == SEM_FAILED )
         {
             RKLog(">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME);
@@ -2055,11 +2104,11 @@ void startModule ( MODULE_RESRC *MOD )
     }
 
     int wait = 0;
-    while ( wait++ < 100 && ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
+    while ( wait++ < 50 && ( MOD->state & ModuleStateDataCollectorReady ) == 0 )
     {
         usleep ( 100000 );
     }
-    if ( wait >= 100 )
+    if ( wait >= 50 )
     {
         RKLog( "%s Timeout during startup.\n", MOD->name );
     }
@@ -2144,7 +2193,7 @@ void startPulseMonitor ( MODULE_RESRC *MOD )
 
     if ( pthread_create ( &MOD->tidPulseMonitor, NULL, pulseMonitor, ( void * ) MOD ) > 0 )
     {
-        RKLog ( "%s Error. Failed setting up <PulseMonitor>.\n", MOD->name );
+        RKLog ( "%s Error. Failed starting <PulseMonitor>.\n", MOD->name );
     }
 }
 
@@ -2176,7 +2225,7 @@ void startBoardMonitor ( MODULE_RESRC *MOD )
 
     if ( pthread_create ( &MOD->tidBoardMonitor, NULL, boardMonitor, ( void * ) MOD ) > 0 )
     {
-        RKLog ( "%s Error. Failed setting up sync <BoardMonitor>.\n", MOD->name );
+        RKLog ( "%s Error. Failed starting <BoardMonitor>.\n", MOD->name );
     }
     while ( ( MOD->state & ModuleStateBoardMonitorReady ) == 0 )
     {
@@ -2203,6 +2252,39 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
     else
     {
         RKLog( "%s Board monitor already stopped.\n", MOD->name );
+    }
+}
+
+void waitForSamples ( MODULE_RESRC *MOD, const int count )
+{
+    int j = 0;
+    int k = 0;
+    while ( ( j == 0 || MOD->rxTic [ 0 ] [ j ]  <= count / INTR_GROUP || MOD->rxTic [ 1 ] [ j ] <= count / INTR_GROUP ) && k++ < 30 )
+    {
+        j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+        usleep ( 100000 );
+    }
+    
+    j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+    if ( MOD->rxTic [ 0 ] [ j ] == 0 || MOD->rxTic [ 1 ] [ j ] == 0 )
+    {
+        RKLog ( "%s rxTic = {%s, %s} (x%d) (j = %d, k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
+        RKLog ( "%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name );
+        // Option 1: Send a message to client for shutdown or something
+        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
+    }
+    else
+    {
+        RKLog( "%s Checked. rxTic = {%s, %s} (x %d) (j = %d, k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
+//        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
+//        RKFloat noise [ 2 ];
+//        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
+//        {
+//            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
+//        }
+        RKMeasureNoise ( MOD->radar );
     }
 }
 
@@ -2236,6 +2318,8 @@ void setPRT ( MODULE_RESRC *MOD, const double period )
 
 void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
+    // Stop pulsing
+    stopPulsing( MOD );
     // Update RadarKit (Will come back to this next time)
     RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
     // Keep a local copy
@@ -2260,8 +2344,9 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->rxGateCount = (MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount);
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
-    rxInit(MOD);
+    rxInit ( MOD );
     trigModuleUpdate ( MOD->trig );
+    startPulsing ( MOD );
 }
 
 void startPulsing ( MODULE_RESRC *MOD )
@@ -2362,7 +2447,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 //
 // Type:
 // H - hops
-// R - rectangular
+// S - single-tone rectangular
 // e.g.,
 //       h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses
 //
@@ -2376,7 +2461,10 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     bb [ 2 ] = '\0';
     hh [ 2 ] = '\0';
     
-    stopModule ( MOD );
+    if ( MOD->state & ModuleStateActive )
+    {
+        stopModule ( MOD );
+    }
 
     if (name [ 0 ] == 'h') {
 
@@ -2416,7 +2504,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
-    txInit(MOD);
-    rxInit(MOD);
-    startModule(MOD);
+    txInitWithRetry ( MOD );
+    rxInit ( MOD );
+    startModule ( MOD );
 }
