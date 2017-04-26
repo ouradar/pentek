@@ -29,6 +29,7 @@ typedef struct system_preference {
     bool           doNotWrite;
     bool           useLoopback;
     bool           useInternalClock;
+    bool           recordRawData;
     char           pedzyHost[256];
     char           tweetaHost[256];
     char           defaultPedestalMode[256];
@@ -320,15 +321,27 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 // Status string
                 k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
-                sprintf(MOD->response, "MOD->tic = %s   rxTic = %s / %s   txTic = %s   counters = %s (ReadyFlow) / %s (User)   State:0x%04x   expectPulses = %s" RKEOL,
+                sprintf(MOD->response,
+                        "MOD->state          = 0x%04x\n"
+                        "MOD->tic            = %s\n"
+                        "MOD->triggerCounter = %s (ReadyFlow)\n"
+                        "MOD->sampleCounter  = %s (User)\n"
+                        "MOD->txTic          = %s\n"
+                        "MOD->rxTic          = %s / %s\n"
+                        "MOD->rxLost         = %s / %s\n"
+                        "MOD->expectPulses   = %s\n"
+                        "MOD->rxBurstCount   = %s" RKEOL,
+                        MOD->state,
                         RKIntegerToCommaStyleString(MOD->tic),
-                        RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
-                        RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
-                        RKIntegerToCommaStyleString(MOD->txTic),
                         RKIntegerToCommaStyleString(MOD->triggerCounter),
                         RKIntegerToCommaStyleString(MOD->sampleCounter),
-                        MOD->state,
-                        MOD->expectPulses ? "true" : "false");
+                        RKIntegerToCommaStyleString(MOD->txTic),
+                        RKIntegerToCommaStyleString(MOD->rxTic[0][k]),
+                        RKIntegerToCommaStyleString(MOD->rxTic[1][k]),
+                        RKIntegerToCommaStyleString(MOD->rxLost[0]),
+                        RKIntegerToCommaStyleString(MOD->rxLost[1]),
+                        MOD->expectPulses ? "true" : "false",
+                        RKIntegerToCommaStyleString(MOD->rxBurstCount));
             }
             break;
 

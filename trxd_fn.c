@@ -94,6 +94,8 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
     }
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) userData;
 
+    pthread_mutex_lock ( &MOD->rxMutex [ adcChan ] );
+
     unsigned int k = MOD->dmaIndices [ adcChan ];
 
     MOD->rxLost [ adcChan ] = intResult->intLost;
@@ -115,25 +117,19 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
         while ( MOD->wrDmaBuf [ adcChan ] [ k ] == false && MOD->state & ModuleStateActive )
         {
             usleep( 1000 );
-            if ( wait++ == 3 )
+            if ( wait++ > 2 * NUM_RX_DMA_BUFS )
             {
-                RKLog( "%s Error. Overflow.\n", MOD->name );
-            }
-            else if ( wait++ > 8 * NUM_RX_DMA_BUFS )
-            {
-                RKLog ( "%s Error. This should not happen.  Try to restart the software.  w = %d\n", MOD->name, wait );
-                RKLog ( "%s Error. If it does not help. Reboot or shutdown is required.\n", MOD->name );
+                RKLog ( "%s Burst RX.  w = %d  count = %d\n", MOD->name, wait, MOD->rxBurstCount );
+                MOD->rxBurstCount++;
                 break;
-//                RKStop ( MOD->radar );
-//                if ( wait > 5000 ) {
-//                    exit(EXIT_FAILURE);
-//                }
             }
         }
         MOD->wrDmaBuf [ adcChan ] [ k ] = false;
     }
 
     MOD->dmaIndices [ adcChan ] = k;
+
+    pthread_mutex_unlock ( &MOD->rxMutex [ adcChan ] );
 
     P716xAdcDmaStart( &MOD->p716xRegs, ( unsigned int ) ( P716x_ADC1 + adcChan ) );
 }
@@ -187,8 +183,9 @@ void *dataCollector ( void *input )
     {
         MOD->rxLost [ i ] = 0;
     }
-    MOD->rxUnderrunCounts = 0;
-    MOD->rxOverrunCounts = 0;
+    MOD->rxUnderrunCount = 0;
+    MOD->rxOverrunCount = 0;
+    MOD->rxBurstCount = 0;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
     MOD->tic = 0;
@@ -286,7 +283,7 @@ void *dataCollector ( void *input )
             int diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
             if ( diff == 256 || diff == -65280 )
             {
-                MOD->rxUnderrunCounts++;
+                MOD->rxUnderrunCount++;
                 if ( MOD->verb )
                 {
                     RKLog( "%s Pre-mature interrupt: %d - %d = %d [%d]  (%lu %lu)\n",
@@ -307,11 +304,11 @@ void *dataCollector ( void *input )
             }
             else
             {
-                MOD->rxOverrunCounts += diff;
+                MOD->rxOverrunCount += diff;
                 if ( MOD->verb > 1 )
                 {
                     RKLog ( "%s Exception.   Trig %04Xh - %04Xh = %d -> %d [D%02X]   wr = %d\n",
-                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCounts, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
+                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->rxOverrunCount, MOD->wrDmaBuf [ 0 ] [ dmaIndex ] );
                 }
                 expectedTriggerNumber = metaData->triggerNumber;
                 //MOD->tic += 128 * ( MOD->prt_1 + MOD->prt_2 ) * 1000000;
@@ -659,7 +656,7 @@ void *boardMonitor ( void *input )
                  pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 6.0f ), idx_max [ 1 ], pow_max [ 1 ], pow_min [ 1 ],
                  rho_max, rho_max > 0.8f ? 0 : 1,
                  MOD->waveform,
-                 RKIntegerToCommaStyleString ( MOD->rxUnderrunCounts ), RKIntegerToCommaStyleString ( MOD->rxOverrunCounts ),
+                 RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
@@ -711,7 +708,7 @@ void *pulseMonitor ( void *input )
             // RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
             if ( ++lostReceiveCount > 5 )
             {
-                RKLog("%s RX interrupts lost. Restarting module ...\n", MOD->name );
+                RKLog( "%s RX interrupts lost. Restarting module ...\n", MOD->name );
                 stopModule ( MOD );
                 rxInit ( MOD );
                 startModule ( MOD );
@@ -722,6 +719,16 @@ void *pulseMonitor ( void *input )
         {
             lostReceiveCount = 0;
         }
+
+        if ( MOD->rxBurstCount > 10 && MOD->expectPulses )
+        {
+            RKLog( "%s RX in bursts. Restarting module ...\n", MOD->name );
+            stopModule( MOD );
+            rxInit ( MOD );
+            startModule ( MOD );
+            MOD->rxBurstCount = 0;
+        }
+
         k = 0;
         while (++k < 20 && MOD->state & ModuleStatePulseMonitorActive )
         {
@@ -2064,9 +2071,16 @@ int txInit ( MODULE_RESRC *MOD )
 
 void startModule ( MODULE_RESRC *MOD )
 {
+    int i, k;
+
     if ( MOD->state & ModuleStateActive )
     {
         RKLog( "%s Error. Module active.\n", MOD->name );
+    }
+
+    for ( k = 0; k < NUM_RX; k++ )
+    {
+        pthread_mutex_init ( &MOD->rxMutex [ k ], NULL );
     }
 
     startDMAs ( MOD );
@@ -2119,7 +2133,6 @@ void startModule ( MODULE_RESRC *MOD )
     }
 
     // Flush the data in the FIFOs between PCI and memory
-    int i, k;
     for ( k = 0; k < NUM_RX; k++ )
     {
         for ( i = 0; i < NUM_RX_DMA_BUFS; i++ )
@@ -2166,7 +2179,13 @@ void stopModule ( MODULE_RESRC *MOD )
         {
             RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
         }
+
         abortDMAs( MOD );
+
+        for ( k = 0; k < NUM_RX; k++ )
+        {
+            pthread_mutex_destroy ( &MOD->rxMutex [ k ] );
+        }
     }
     else if ( MOD->verb )
     {

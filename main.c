@@ -208,6 +208,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         {"test-mod"              , no_argument      , NULL, 'm'},
         {"pedzy-host"            , required_argument, NULL, 'p'},
         {"quiet"                 , no_argument      , NULL, 'q'},
+        {"record-iq"             , no_argument      , NULL, 'r'},
         {"sim"                   , no_argument      , NULL, 's'},
         {"tweeta-host"           , required_argument, NULL, 't'},
         {"verbose"               , no_argument      , NULL, 'v'},
@@ -325,6 +326,9 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 break;
             case 'q':
                 systemPreference->verbose = MAX(systemPreference->verbose - 1, 0);
+                break;
+            case 'r':
+                systemPreference->recordRawData = true;
                 break;
             case 't':
                 strncpy(systemPreference->tweetaHost, optarg, sizeof(systemPreference->tweetaHost));
@@ -523,8 +527,14 @@ int main(int argc, const char **argv) {
 
     // Set any parameters here:
     RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
-    RKSetDoNotWrite(myRadar, systemPreferences->doNotWrite);
-    RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+    if (!systemPreferences->recordRawData) {
+        RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+    }
+    if (systemPreferences->doNotWrite) {
+        RKSetDoNotWrite(myRadar, true);
+        RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+    }
+
     RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh");
 
     RKLog("Radar started.\n");

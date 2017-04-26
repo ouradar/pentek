@@ -104,8 +104,8 @@ typedef struct MODULE_RESRC
     unsigned int           dmaIndices[ NUM_RX ];
     unsigned long          rxTic[ NUM_RX ][ NUM_RX_DMA_BUFS ];
     unsigned long          rxLost[ NUM_RX ];
-    unsigned long          rxOverrunCounts;
-    unsigned long          rxUnderrunCounts;
+    unsigned long          rxOverrunCount;
+    unsigned long          rxUnderrunCount;
 
     // Board Parameters: Health
     P716x_SYS_MON_VALUES   sysMonValues;
@@ -134,6 +134,8 @@ typedef struct MODULE_RESRC
     unsigned int           triggerPadding[ TRIG_COUNT ];
     char                   response[ RKMaximumStringLength ];
     char                   waveform[ RKNameLength ];
+    pthread_mutex_t        rxMutex[ NUM_RX ];
+    int                    rxBurstCount;
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
     unsigned long          triggerCounterOffset;
