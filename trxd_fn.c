@@ -100,6 +100,11 @@ static void adcDmaIntHandler ( PVOID hDev, LONG adcChan, PVOID userData, PTK716X
 
     MOD->rxLost [ adcChan ] = intResult->intLost;
 
+    // Flush the data in the FIFOs between PCI and memory
+    PTK716X_DMASyncIo ( &MOD->rxDmaBuf[ adcChan ] [ k ] );
+    PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ adcChan ] [ k ] );
+    BaseboardDelayuS ( 50 );
+
     for ( int j = 0 ; j < INTR_GROUP ; j++ )
     {
         MOD->rxTic [ adcChan ] [ k ] = intResult->intCounter;
@@ -186,6 +191,7 @@ void *dataCollector ( void *input )
     MOD->rxUnderrunCount = 0;
     MOD->rxOverrunCount = 0;
     MOD->rxBurstCount = 0;
+    MOD->sampleCounter = 0;
     MOD->triggerCounter = 0;
     MOD->triggerCounterOffset = 0;
     MOD->tic = 0;
@@ -242,14 +248,6 @@ void *dataCollector ( void *input )
         {
             break;
         }
-
-        // Flush the data in the FIFOs between PCI and memory
-        for ( k = 0; k < NUM_RX; k++ )
-        {
-            PTK716X_DMASyncIo ( &MOD->rxDmaBuf[ k ] [ dmaIndex ] );
-            PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ dmaIndex ] );
-        }
-        BaseboardDelayuS ( 50 );
 
         // Grab the meta data
         metaData = ( P716x_META_DATA * ) MOD->mdDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
@@ -692,6 +690,8 @@ void *boardMonitor ( void *input )
     return ( void * ) NULL;
 }
 
+#define RX_BURST_EVAL_DEPTH  10
+
 void *pulseMonitor ( void *input )
 {
     MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
@@ -701,11 +701,14 @@ void *pulseMonitor ( void *input )
     int k;
     int lostReceiveCount = 0;
 
+    int j = 0, goodCount = 0;
+    int rxBurstCounts = 0;
+    struct timeval times [ RX_BURST_EVAL_DEPTH ];
+
     while ( MOD->state & ModuleStatePulseMonitorActive )
     {
         if ( MOD->measuredPRF < 1.0 && MOD->expectPulses )
         {
-            // RKLog ("%s Lost RX interrupts %d.\n", MOD->name, lostReceiveCount);
             if ( ++lostReceiveCount > 5 )
             {
                 RKLog( "%s RX interrupts lost. Restarting module ...\n", MOD->name );
@@ -720,14 +723,41 @@ void *pulseMonitor ( void *input )
             lostReceiveCount = 0;
         }
 
-        if ( MOD->rxBurstCount > 10 && MOD->expectPulses )
+        if ( rxBurstCounts != MOD->rxBurstCount && MOD->expectPulses )
         {
-            RKLog( "%s RX in bursts. Restarting module ...\n", MOD->name );
-            stopModule( MOD );
-            rxInit ( MOD );
-            startModule ( MOD );
-            MOD->rxBurstCount = 0;
+            rxBurstCounts = MOD->rxBurstCount;
+            gettimeofday( &times [ j++ ], NULL );
+            if ( j == RX_BURST_EVAL_DEPTH )
+            {
+                if ( RKTimevalDiff ( times [ j - 1 ], times [ 0 ] ) < 10.0 )
+                {
+                    RKLog( "%s RX burst too frequent. Restarting module ...\n", MOD->name );
+                    stopModule( MOD );
+                    rxInit ( MOD );
+                    startModule ( MOD );
+                    MOD->rxBurstCount = 0;
+                }
+                j = 0;
+            }
         }
+        else
+        {
+            goodCount++;
+            if ( goodCount == RX_BURST_EVAL_DEPTH && MOD->rxBurstCount > 0 )
+            {
+                MOD->rxBurstCount = 0;
+                j = 0;
+            }
+        }
+
+//        if ( MOD->rxBurstCount > 10 && MOD->expectPulses )
+//        {
+//            RKLog( "%s RX in bursts. Restarting module ...\n", MOD->name );
+//            stopModule( MOD );
+//            rxInit ( MOD );
+//            startModule ( MOD );
+//            MOD->rxBurstCount = 0;
+//        }
 
         k = 0;
         while (++k < 20 && MOD->state & ModuleStatePulseMonitorActive )

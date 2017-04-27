@@ -4,14 +4,18 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 //
-// 1.1.4 -
+// 1.1.5 - 
+//
+// 1.1.4 - RX burst to restart module
+//       - Mutual exclusive access in adcDmaIntHandler()
+//       - Command line option -r for raw data recording
 //
 // 1.1.3 - Heading correction in RadarKit 1.1.1 updated
 //       - File removal in health engine corrected
 //
 // 1.1.2 - Multiple interrupt grouping
 //
-// 1.1.1 - I/Q recording is off
+// 1.1.1 - I/Q recording is off by default
 //
 // 1.1 - Incoportated RadarKit 1.1
 //     - I/Q recording

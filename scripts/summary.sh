@@ -7,8 +7,30 @@ check_process rktest trxd | textout "Processes" green
 
 fecho
 
-echo "" | textout "Log" green
+LOG="messages"
+if [ ! -f ${LOG} ]; then
+    if [ -d data/log ]; then
+        LOG=$(find data/log -name 'trxd*.log' | sort | tail -n 1)
+    else
+        LOG=""
+    fi
+fi
+if [ -z ${LOG} ]; then
+    if [ -d data/log ]; then
+        LOG=$(find data/log -name 'rk*.log' | sort | tail -n 1)
+    fi
+fi
+if [ -z ${LOG} ]; then
+    if [ -d /data/log ]; then
+        LOG=$(find /data/log -name 'trxd*.log' | sort | tail -n 1)
+    fi
+fi
+echo "" | textout "Log = ${LOG}" green
 tput sgr0
-LOG=$(ls /data/logs/trxd/*.log | tail -n 1)
-tail -n 40 $LOG
-
+if [ ! -z ${LOG} ]; then
+    grep Version ${LOG} | tail -n 1
+    echo ""
+    tail -n 40 $LOG
+else
+    echo "No logs"
+fi

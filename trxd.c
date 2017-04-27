@@ -320,7 +320,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 sprintf(MOD->response, "1" RKEOL);
             } else {
                 // Status string
-                k = RKPreviousModuloS(MOD->dmaIndices[0], NUM_RX_DMA_BUFS);
+                k = RKPreviousNModuloS(MOD->dmaIndices[0], INTR_GROUP, NUM_RX_DMA_BUFS);
                 sprintf(MOD->response,
                         "MOD->state          = 0x%04x\n"
                         "MOD->tic            = %s\n"
