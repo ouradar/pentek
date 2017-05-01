@@ -4,7 +4,8 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 //
-// 1.1.5 - 
+// 1.1.5 - Incorporated RadarKit 1.1.2
+//       - Resolved the crash that happens ~24 hrs
 //
 // 1.1.4 - RX burst to restart module
 //       - Mutual exclusive access in adcDmaIntHandler()
@@ -28,7 +29,7 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.1.4"
+#define TRXD_VERSION                "1.1.5b"
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA in Hz

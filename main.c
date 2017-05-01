@@ -403,12 +403,10 @@ void *monitorTWT(void *in) {
                 if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                     RKLog("TWT Warmed Up state change: %s -> %s\n", TWT_STATE(wu1), TWT_STATE(wu0));
                 }
-                if (hv0 == RKStatusEnumOff) {
-                    if (wu0 == RKStatusEnumNormal) {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
-                    } else {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
-                    }
+                if (wu0 == RKStatusEnumNormal) {
+                    myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
+                } else {
+                    myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
                 }
             }
         } else {
@@ -422,12 +420,12 @@ void *monitorTWT(void *in) {
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                         RKLog("TWT High Voltage state change: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
                     }
-                }
-                if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
-                    myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
-                } else {
-                    // Either no high voltage or no pulse, we are not transmitting
-                    myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
+                    if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
+                    } else {
+                        // Either no high voltage or no pulse, we are not transmitting
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
+                    }
                 }
             }
         }
