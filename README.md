@@ -17,14 +17,15 @@ This program uses the Pentek API to set up the nesessary operating parameters fo
 Main Program
 ============
 
-Transceiver daemon that runs continuously to operate the digital transceiver hardware.
+Transceiver daemon that runs continuously to operate the digital transceiver hardware. The control is fascilated through a text command line and binary datastream interface through port 10000.
 
 
 Programming Space
 =================
 
-- trxd - main program
-- trxd_fn - interaction between Pentek API and main.
+- main - main program
+- trxd - interaction between RadarKit and trxd_fn.
+- trxd_fn - interaction between Pentek API and trxd.
 - trxd_trig - trigger module of the transceiver.
 
 Dependencies
