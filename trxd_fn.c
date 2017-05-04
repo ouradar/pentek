@@ -746,6 +746,7 @@ void *pulseMonitor ( void *input )
             if ( goodCount == RX_BURST_EVAL_DEPTH && MOD->rxBurstCount > 0 )
             {
                 MOD->rxBurstCount = 0;
+                goodCount = 0;
                 j = 0;
             }
         }
