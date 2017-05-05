@@ -383,6 +383,8 @@ void *dataCollector ( void *input )
 
 // -------------------------------------------------------------------------------------------------
 
+#define PRF_MEASURE_STRIDE 10
+
 void *boardMonitor ( void *input )
 {
     int i, j, k, k0, n, p, p0, N;
@@ -418,7 +420,6 @@ void *boardMonitor ( void *input )
     int lostReceiveCount = 0;
 
     int lag [ 3 ];
-    unsigned long rxTic = 0;
     unsigned long probeCount = 0;
 
     RKPulse *pulse;
@@ -427,23 +428,26 @@ void *boardMonitor ( void *input )
     RKComplex x, c;
 
     RKFloat rho;
-    RKFloat norm_w;
-    RKFloat norm_x;
-    RKFloat rho_max = 0.0f;
-    int rho_idx = -1;
+    RKFloat normW;
+    RKFloat normX;
+    RKFloat rhoMax = 0.0f;
+    int rhoIdx = -1;
 
     float pow;
-    float pow_max [ 2 ];
-    float pow_min [ 2 ];
-    float pow_avg [ 2 ];
-    int idx_max [ 2 ];
+    float powMax [ 2 ];
+    float powMin [ 2 ];
+    float powAvg [ 2 ];
+    int idxMax [ 2 ];
 
     struct timeval t0, t;
     double dt = 0.5;
     double expectedPRF = 0.0;
 
+    unsigned long rxTic [ PRF_MEASURE_STRIDE ];
+    int rxTicIdx = 0;
+
     // Correction factors measured on March, 2017 to get true power measurements to the ADC.
-    const float pow_cor [ 2 ] = { -80.9f, -80.3f };
+    const float powCor [ 2 ] = { -80.9f, -80.3f };
 
     while ( MOD->state & ModuleStateBoardMonitorActive )
     {
@@ -497,8 +501,8 @@ void *boardMonitor ( void *input )
         pulse = RKGetPulse( radar->pulses, k0 );                                      // The first pulse to inspect
         p0 = pulse->header.i % radar->pulseCompressionEngine->filterGroupCount;       // Current designated filter to use
 
-        rho_max = 0.0f;
-        rho_idx = -1;
+        rhoMax = 0.0f;
+        rhoIdx = -1;
         
         for ( n = 0; n < radar->pulseCompressionEngine->filterGroupCount; n++ )
         {
@@ -506,8 +510,8 @@ void *boardMonitor ( void *input )
             p = p0;                                                                          // Filter index to use
             c.i = 0.0f;
             c.q = 0.0f;
-            norm_x = 0.0f;
-            norm_w = 0.0f;
+            normX = 0.0f;
+            normW = 0.0f;
             int m = 0;
             for ( j = 0; j < radar->pulseCompressionEngine->filterGroupCount; j++ )
             {
@@ -521,8 +525,8 @@ void *boardMonitor ( void *input )
                     // Conjugate the waveform filter w
                     c.i += ( x.i * w->i + x.q * w->q );
                     c.q += ( x.q * w->i - x.i * w->q );
-                    norm_x += ( x.i * x.i + x.q * x.q );
-                    norm_w += ( w->i * w->i + w->q * w->q );
+                    normX += ( x.i * x.i + x.q * x.q );
+                    normW += ( w->i * w->i + w->q * w->q );
 //                    if (j < 2) {
 //                        printf("%2d %2d %2d / %2d %2d  x = %d %d -> %.2f %.2fi  w = %.2f %.2fi  c = %.2f  %d\n",
 //                               n, j, i, k, p,
@@ -536,19 +540,19 @@ void *boardMonitor ( void *input )
                 k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
                 p = RKNextModuloS ( p, radar->pulseCompressionEngine->filterGroupCount );
             }
-            rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( norm_w * norm_x ) );
-            if ( rho_max < rho )
+            rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
+            if ( rhoMax < rho )
             {
-                rho_max = rho;
-                rho_idx = n;
+                rhoMax = rho;
+                rhoIdx = n;
             }
             p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
         }
 
-        if ( rho_max > 0.7f && rho_idx > 0 )
+        if ( rhoMax > 0.7f && rhoIdx > 0 )
         {
-            MOD->triggerCounterOffset += rho_idx;
-            MOD->sampleCounter += rho_idx;
+            MOD->triggerCounterOffset += rhoIdx;
+            MOD->sampleCounter += rhoIdx;
             RKLog ( "%s Leap pulse detected.\n", MOD->name );
         }
 
@@ -559,10 +563,10 @@ void *boardMonitor ( void *input )
         N = 0;
         for ( p = 0; p < 2; p++ )
         {
-            pow_max [ p ] = 0.0f;
-            pow_min [ p ] = LONG_MAX;
-            pow_avg [ p ] = 0.0f;
-            idx_max [ p ] = -1;
+            powMax [ p ] = 0.0f;
+            powMin [ p ] = LONG_MAX;
+            powAvg [ p ] = 0.0f;
+            idxMax [ p ] = -1;
         }
         for ( j = 0; j < MOD->txDmaCount; j++ )                  // Go through all waveforms: txDmaCount = waveform count
         {
@@ -579,17 +583,17 @@ void *boardMonitor ( void *input )
                     pow = u->i * u->i + u->q * u->q;
 //                    if (p == 1)
 //                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor [ p ], 10.0 * log10f ( pow_min [ p ] ) - pow_cor );
-                    if ( pow_max [ p ] < pow )
+                    if ( powMax [ p ] < pow )
                     {
-                        pow_max [ p ] = pow;
-                        idx_max [ p ] = i;
+                        powMax [ p ] = pow;
+                        idxMax [ p ] = i;
                     }
-                    else if ( pow_min [ p ] > pow )
+                    else if ( powMin [ p ] > pow )
                     {
-                        pow_min [ p ] = pow;
+                        powMin [ p ] = pow;
 
                     }
-                    pow_avg [ p ] += pow;
+                    powAvg [ p ] += pow;
                     u++;
                     N++;
                 }
@@ -601,16 +605,17 @@ void *boardMonitor ( void *input )
 
         for ( p = 0; p < 2; p++ )
         {
-            pow_max [ p ] = 10.0f * log10f ( pow_max [ p ] ) + pow_cor [ p ];
-            pow_min [ p ] = 10.0f * log10f ( pow_min [ p ] ) + pow_cor [ p ];
-            pow_avg [ p ] = 10.0f * log10f ( pow_avg [ p ] / ( N / 2 ) ) + pow_cor [ p ];
+            powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + powCor [ p ];
+            powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + powCor [ p ];
+            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor [ p ];
         }
 
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
-        if ( MOD->expectPulses && MOD->tic > 1000000 )
+
+        if ( MOD->expectPulses && MOD->tic > 3000000 )
         {
-            MOD->measuredPRF = 0.25 * MOD->measuredPRF + 0.75 * ( ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic ) * INTR_GROUP / dt );
+            MOD->measuredPRF = ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic [ rxTicIdx ] ) * INTR_GROUP / ( PRF_MEASURE_STRIDE * dt );
             expectedPRF = 1.0 / MOD->prt_1;
         }
         else
@@ -618,7 +623,8 @@ void *boardMonitor ( void *input )
             MOD->measuredPRF = 0.0;
             expectedPRF = 0.0;
         }
-        rxTic = MOD->rxTic [ 0 ][ j ];
+        rxTic [ rxTicIdx ] = MOD->rxTic [ 0 ][ j ];
+        rxTicIdx = RKNextModuloS ( rxTicIdx, PRF_MEASURE_STRIDE );
         lag[ 0 ] = ( int ) ( MOD->rxTic [ 0 ][ j ] - MOD->sampleCounter );
         lag[ 1 ] = ( int ) ( MOD->rxTic [ 1 ][ j ] - MOD->sampleCounter );
         lag[ 2 ] = ( int ) ( MOD->txTic - MOD->sampleCounter );
@@ -650,18 +656,18 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
-                 pow_avg [ 0 ] < -60.0 ? -INFINITY : pow_avg [ 0 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 0 ], -3.0f, 3.0, 6.0f ), idx_max [ 0 ], pow_max [ 0 ], pow_min [ 0 ],
-                 pow_avg [ 1 ] < -60.0 ? -INFINITY : pow_avg [ 1 ] + MOD->powerOffset, healthToEnum ( -pow_avg [ 1 ], -3.0f, 3.0, 6.0f ), idx_max [ 1 ], pow_max [ 1 ], pow_min [ 1 ],
-                 rho_max, rho_max > 0.8f ? 0 : 1,
+                 powAvg [ 0 ] < -60.0 ? -INFINITY : powAvg [ 0 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 0 ], -3.0f, 3.0, 6.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                 powAvg [ 1 ] < -60.0 ? -INFINITY : powAvg [ 1 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 1 ], -3.0f, 3.0, 6.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 rhoMax, rhoMax > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
 
-        if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && pow_min [ 0 ] < -30.0 )
+        if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )
         {
-            RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  pow_min[ 1 ], lowPowerCount++, probeCount );
+            RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  powMin[ 1 ], lowPowerCount++, probeCount );
             //            if ( lowPowerCount++ > 3 )
             //            {
             //                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
@@ -753,15 +759,6 @@ void *pulseMonitor ( void *input )
                 j = 0;
             }
         }
-
-//        if ( MOD->rxBurstCount > 10 && MOD->expectPulses )
-//        {
-//            RKLog( "%s RX in bursts. Restarting module ...\n", MOD->name );
-//            stopModule( MOD );
-//            rxInit ( MOD );
-//            startModule ( MOD );
-//            MOD->rxBurstCount = 0;
-//        }
 
         k = 0;
         while (++k < 20 && MOD->state & ModuleStatePulseMonitorActive )
@@ -2371,8 +2368,6 @@ void setPRT ( MODULE_RESRC *MOD, const double period )
 
 void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
-    // Stop pulsing
-    stopPulsing( MOD );
     // Update RadarKit (Will come back to this next time)
     RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
     // Keep a local copy
@@ -2397,9 +2392,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->rxGateCount = (MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount);
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
-    rxInit ( MOD );
     trigModuleUpdate ( MOD->trig );
-    startPulsing ( MOD );
 }
 
 void startPulsing ( MODULE_RESRC *MOD )
