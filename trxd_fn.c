@@ -701,8 +701,10 @@ void *pulseMonitor ( void *input )
     int k;
     int lostReceiveCount = 0;
 
-    int j = 0, goodCount = 0;
+    int j = 0;
     int rxBurstCounts = 0;
+    int rxGoodCount = 0;
+
     struct timeval times [ RX_BURST_EVAL_DEPTH ];
 
     while ( MOD->state & ModuleStatePulseMonitorActive )
@@ -725,6 +727,7 @@ void *pulseMonitor ( void *input )
 
         if ( rxBurstCounts != MOD->rxBurstCount && MOD->expectPulses )
         {
+            rxGoodCount = 0;
             rxBurstCounts = MOD->rxBurstCount;
             gettimeofday( &times [ j++ ], NULL );
             if ( j == RX_BURST_EVAL_DEPTH )
@@ -742,11 +745,11 @@ void *pulseMonitor ( void *input )
         }
         else
         {
-            goodCount++;
-            if ( goodCount == RX_BURST_EVAL_DEPTH && MOD->rxBurstCount > 0 )
+            rxGoodCount++;
+            if ( rxGoodCount == RX_BURST_EVAL_DEPTH && MOD->rxBurstCount > 0 )
             {
                 MOD->rxBurstCount = 0;
-                goodCount = 0;
+                rxGoodCount = 0;
                 j = 0;
             }
         }
