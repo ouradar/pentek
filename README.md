@@ -20,6 +20,19 @@ Main Program
 Transceiver daemon that runs continuously to operate the digital transceiver hardware. The control is fascilated through a text command line and binary datastream interface through port 10000.
 
 
+Usage
+=====
+
+The main program is a command line tool.
+
+```shell
+trxd [OPTIONS]
+
+-v   increases verbosity
+-r   records raw IQ data
+``````
+
+
 Programming Space
 =================
 
@@ -27,6 +40,7 @@ Programming Space
 - trxd - interaction between RadarKit and trxd_fn.
 - trxd_fn - interaction between Pentek API and trxd.
 - trxd_trig - trigger module of the transceiver.
+
 
 Dependencies
 ============
