@@ -613,7 +613,7 @@ void *boardMonitor ( void *input )
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
 
-        if ( MOD->expectPulses && MOD->tic > 3000000 )
+        if ( MOD->expectPulses && MOD->tic >= 1000000 * PRF_MEASURE_STRIDE * dt )
         {
             MOD->measuredPRF = ( double ) ( MOD->rxTic [ 0 ][ j ] - rxTic [ rxTicIdx ] ) * INTR_GROUP / ( PRF_MEASURE_STRIDE * dt );
             expectedPRF = 1.0 / MOD->prt_1;
