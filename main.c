@@ -514,11 +514,6 @@ int main(int argc, const char **argv) {
         k++;
     }
 
-    RKCommandCenter *center = RKCommandCenterInit();
-    RKCommandCenterSetVerbose(center, systemPreferences->verbose);
-    RKCommandCenterAddRadar(center, myRadar);
-    RKCommandCenterStart(center);
-
     // Catch Ctrl-C and exit gracefully
     signal(SIGINT, handleSignals);
     signal(SIGQUIT, handleSignals);
@@ -568,6 +563,11 @@ int main(int argc, const char **argv) {
                      RKHealthRelayTweetaFree);
 
     RKGoLive(myRadar);
+
+    RKCommandCenter *center = RKCommandCenterInit();
+    RKCommandCenterSetVerbose(center, systemPreferences->verbose);
+    RKCommandCenterAddRadar(center, myRadar);
+    RKCommandCenterStart(center);
 
     // Wait until all connections are established
     while (myRadar->healthRelay == NULL || myRadar->pedestal == NULL) {
