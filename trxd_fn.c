@@ -2481,7 +2481,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
     RKWaveformDecimate ( waveform, MOD->ddcDecimation);
-    RKSetWaveform ( MOD->radar, waveform, MOD->maxRxGateCount );
+    RKSetWaveform ( MOD->radar, waveform );
 
     free ( waveform );
     return 0;
