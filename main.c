@@ -528,7 +528,7 @@ int main(int argc, const char **argv) {
         RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
     }
 
-    RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh");
+    RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
 
     RKLog("Radar started.\n");
     
