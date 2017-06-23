@@ -5,6 +5,8 @@
 //
 //
 // 1.1.7 - Incorporated RadarKit 1.2.1
+//       - Demultiplexing I/Q through multiple filters
+//       - Along with many general bug fixes
 //
 // 1.1.6 - Incorporated RadarKit 1.1.2
 //       - Relayed communication for remote operations
