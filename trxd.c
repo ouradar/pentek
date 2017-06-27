@@ -152,6 +152,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     char str[64], s1[64], s2[64];
     double fval1, fval2;
     unsigned long tic;
+    unsigned long offset;
     RKConfig *config;
     RKHealth *health;
 
@@ -261,7 +262,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'r':
             // Registers
-            sprintf(MOD->response, "ACK. rxLost = %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1]);
+            if (input[1] == 'r') {
+                // 'rr'
+                k = sscanf(input + 1, "%ld", &offset);
+                RKGetRegisterValue(radar, &value, offset, 4);
+                sprintf(MOD->response, "ACK. Value at %08lx = %08x" RKEOL, offset, value);
+            } else if (input[1] == 'w') {
+                // 'rw'
+                k = sscanf(input + 1, "%ld %d", &offset, &value);
+            }
             break;
 
         case 'p':
