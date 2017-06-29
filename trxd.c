@@ -260,19 +260,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             }
             break;
 
-        case 'r':
-            // Registers
-            if (input[1] == 'r') {
-                // 'rr'
-                k = sscanf(input + 1, "%ld", &offset);
-                RKGetRegisterValue(radar, &value, offset, 4);
-                sprintf(MOD->response, "ACK. Value at %08lx = %08x" RKEOL, offset, value);
-            } else if (input[1] == 'w') {
-                // 'rw'
-                k = sscanf(input + 1, "%ld %d", &offset, &value);
-            }
-            break;
-
         case 'p':
             // Change PRT
             if (!strncmp(input, "prt", 3)) {
@@ -320,6 +307,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         sprintf(MOD->response, "NAK. PRF must be >= 100 Hz" RKEOL);
                     }
                 }
+            }
+            break;
+
+        case 'r':
+            // Registers
+            if (input[1] == 'r') {
+                // 'rr'
+                k = sscanf(input + 1, "%ld", &offset);
+                RKGetRegisterValue(radar, &value, offset, 4);
+                sprintf(MOD->response, "ACK. Value at %08lx = %08x" RKEOL, offset, value);
+            } else if (input[1] == 'w') {
+                // 'rw'
+                k = sscanf(input + 1, "%ld %d", &offset, &value);
+                sprintf(MOD->response, "ACK. Register write." RKEOL);
             }
             break;
 

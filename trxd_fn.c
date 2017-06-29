@@ -607,7 +607,7 @@ void *boardMonitor ( void *input )
         {
             powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + powCor [ p ];
             powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + powCor [ p ];
-            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor [ p ];
+            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor [ p ];  // Normal number should be 3.0 dBm
         }
 
         // PRF from received pulses from channel 0
@@ -656,8 +656,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
-                 powAvg [ 0 ] < -60.0 ? -INFINITY : powAvg [ 0 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 0 ], -3.0f, 3.0, 6.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                 powAvg [ 1 ] < -60.0 ? -INFINITY : powAvg [ 1 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 1 ], -3.0f, 3.0, 6.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 powAvg [ 0 ] < -60.0 ? -INFINITY : powAvg [ 0 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 0 ], 0.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                 powAvg [ 1 ] < -60.0 ? -INFINITY : powAvg [ 1 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 1 ], 0.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
