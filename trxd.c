@@ -219,6 +219,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "            h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses.\n"
                         "            h40112 - 40-MHz bandwidth over 11 hops using 2-us pulses.\n"
                         "            h2005.1 - 20-MHz bandwidth over 5 hops using 0.1-us pulses.\n"
+                        "    r[WWW] - rectangular pulse with pulsewidth of [WWW] us.,\n"
+                        "             [WWW] is assumed 1 if not supplied.\n"
+                        "        e.g.,\n"
+                        "            r1 - 1-us pulse.\n"
                         RKEOL);
             break;
 
