@@ -152,6 +152,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     char str[64], s1[64], s2[64];
     double fval1, fval2;
     unsigned long tic;
+    unsigned long offset;
     RKConfig *config;
     RKHealth *health;
 
@@ -218,6 +219,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "            h4011 - 40-MHz bandwidth over 11 hops using 1-us pulses.\n"
                         "            h40112 - 40-MHz bandwidth over 11 hops using 2-us pulses.\n"
                         "            h2005.1 - 20-MHz bandwidth over 5 hops using 0.1-us pulses.\n"
+                        "    r[WWW] - rectangular pulse with pulsewidth of [WWW] us.,\n"
+                        "             [WWW] is assumed 1 if not supplied.\n"
+                        "        e.g.,\n"
+                        "            r1 - 1-us pulse.\n"
                         RKEOL);
             break;
 
@@ -257,11 +262,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 sprintf(MOD->response, "NAK. Unable to process." RKEOL);
             }
-            break;
-
-        case 'r':
-            // Registers
-            sprintf(MOD->response, "ACK. rxLost = %lu %lu" RKEOL, MOD->rxLost[0], MOD->rxLost[1]);
             break;
 
         case 'p':
@@ -311,6 +311,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         sprintf(MOD->response, "NAK. PRF must be >= 100 Hz" RKEOL);
                     }
                 }
+            }
+            break;
+
+        case 'r':
+            // Registers
+            if (input[1] == 'r') {
+                // 'rr'
+                k = sscanf(input + 1, "%ld", &offset);
+                RKGetRegisterValue(radar, &value, offset, 4);
+                sprintf(MOD->response, "ACK. Value at %08lx = %08x" RKEOL, offset, value);
+            } else if (input[1] == 'w') {
+                // 'rw'
+                k = sscanf(input + 1, "%ld %d", &offset, &value);
+                sprintf(MOD->response, "ACK. Register write." RKEOL);
             }
             break;
 
