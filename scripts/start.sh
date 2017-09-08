@@ -26,14 +26,14 @@ export PATH=.:/root/bin:/root/ReadyFlow/WinDriver1180_64/redist:/usr/local/sbin:
 # Go to the folder where the program is located
 cd /root/trx
 
-# Check to make sure WinDriver is loaded, expect dmesg to have 3 lines: loaded, unloaded, loaded again
+# Check to make sure WinDriver is loaded, expect dmesg to report 3 lines: 'loaded', 'unloaed', then another 'loaded'
 count=$(dmesg | grep "WinDriver" | wc -l)
 while [ ${count} -lt 3 ]; do
 	count=$(dmesg | grep "WinDriver" | wc -l)
 	sleep 1
 done
 
-# Check to make sure message.log reach certain message
+# Check to make sure message.log reached certain messages
 upmin=$(uptime --pretty | awk {'print $2'})
 if [[ -z "${upmin}" || ${upmin} -lt 1 ]]; then
 echo "3"
