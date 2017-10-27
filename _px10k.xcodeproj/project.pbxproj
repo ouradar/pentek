@@ -30,6 +30,7 @@
 		B562E5B71BFBCA9700640044 /* trxd_fn.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_fn.c; sourceTree = "<group>"; };
 		B56A7CEB1C0FA07F00133ACF /* trxd_num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_num.h; sourceTree = "<group>"; };
 		B57087631E84338E0048C90D /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
+		B5782F8C1FA37E8E00986596 /* pref.conf.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.conf.example; sourceTree = "<group>"; };
 		B588FFEA1E4B6F9C008FF8FA /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
 		B5A25C951D50DEE600C3C70D /* trxd_trig.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_trig.c; sourceTree = "<group>"; };
 		B5A25C961D50DEE600C3C70D /* trxd_trig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_trig.h; sourceTree = "<group>"; };
@@ -58,6 +59,7 @@
 			children = (
 				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
 				B5C62AA81B7E79180050ADD2 /* README.md */,
+				B5782F8C1FA37E8E00986596 /* pref.conf.example */,
 				B5F3EC8D1E6F16D400B82CB0 /* pref.conf */,
 				B5E986B21B828E2B00E9B158 /* devinfo.h */,
 				B56A7CEB1C0FA07F00133ACF /* trxd_num.h */,
