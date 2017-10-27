@@ -4,6 +4,8 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 //
+// 1.1.8 - Warn when no 10-MHz clock is present
+//
 // 1.1.7 - Incorporated RadarKit 1.2.1
 //       - Demultiplexing I/Q through multiple filters
 //       - Along with many general bug fixes
@@ -37,7 +39,7 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.1.7"
+#define TRXD_VERSION                "1.1.8"
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_BRD_CLK_FREQ          200.0e6         // Clock for the FPGA in Hz

@@ -1350,29 +1350,41 @@ int moduleInit ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s Waiting for REF clock to lock ...\n", MOD->name );
         k = 0;
+		// Temporary set the module active for the following do-while loop.
+		MOD->state |= ModuleStateActive;
         do
         {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
-            usleep ( 10000 );
-            if ( ++k % 100 == 0 && MOD->verb )
+            usleep ( 100000 );
+            if ( ++k % 10 == 0 && MOD->verb )
             {
-                RKLog ( ">%s sleep %.2f  clock status = 0x%x\n", MOD->name, k * 0.01f, status );
+				RKLog ( ">%s Info: %4.1fs   CLK A %s   CLK B %s\n", MOD->name, k * 0.1f,
+					   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
+					   status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
             }
-        } while ( k < 10000 && ( MOD->state & ModuleStateActive ) &&
-                 ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
+        } while ( ( k < 590 ) && ( MOD->state & ModuleStateActive ) &&
+                  ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
+		if ( MOD->state & ModuleStateActive )
+		{
+			MOD->state ^= ModuleStateActive;
+		}
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) && ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) )
         {
             RKLog ( "%s Clocks locked.  status = %x\n", MOD->name, status );
         }
-        else
+        else if ( k >= 10000 )
         {
-            if ( k >= 10000 )
-            {
-                RKLog ( "%s Error. Clocks not locked after 100s.  status = %x\n", MOD->name, status );
-                RKStop( MOD->radar );
-            }
+			RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
+			//RKStop( MOD->radar );
+			MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
+			return moduleFree ( MOD );
         }
+		else
+		{
+			RKLog ( "%s Error. Unknown state. (k = %d   CLK = %d / %d   ST = %04x)\n", MOD->name, k,
+				   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED, status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED, MOD->state );
+		}
     }
 
     MOD->fs_dac = MOD->p716xGlobalParams.clockBFreq;
@@ -2141,7 +2153,7 @@ void startModule ( MODULE_RESRC *MOD )
     MOD->semRx = sem;
     MOD->state |= ModuleStateActive;
 
-    RKLog("%s MOD->state = 0x%x\n", MOD->name, MOD->state);
+    RKLog( "%s MOD->state = 0x%x\n", MOD->name, MOD->state );
     
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {

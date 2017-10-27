@@ -253,6 +253,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 systemPreference->prf = 2000;
                 systemPreference->coresForPulseCompression = 2;
                 systemPreference->coresForProductGenerator = 2;
+				systemPreference->gateCount = 8000;
                 break;
             case 'M':
                 systemPreference->fs = 25000000;
