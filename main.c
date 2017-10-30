@@ -8,7 +8,7 @@ RKRadar *myRadar = NULL;
 
 // Functions
 void *exitAfterAWhile(void *s) {
-    sleep(10);
+    sleep(5);
     RKLog("Forced exit.\n");
     exit(EXIT_SUCCESS);
 }

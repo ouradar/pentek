@@ -33,6 +33,8 @@ typedef struct system_preference {
     char           pedzyHost[256];
     char           tweetaHost[256];
     char           defaultPedestalMode[256];
+	bool           transmitUpconvert;
+	unsigned int   intermediateFrequencyMHz;
     char           defaultWaveform[RKNameLength];
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
@@ -190,6 +192,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'd':
             // Required to process "disconnect"
             if (!strcmp(input, "disconnect")) {
+				RKLog("%s pentekTransceiverExec / disconnect.\n", MOD->name);
                 stopModule(MOD);
                 stopBoardMonitor(MOD);
                 stopPulseMonitor(MOD);
@@ -546,6 +549,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
+	RKLog("%s pentekTransceiverFree()\n", MOD->name);
     stopModule(MOD);
     return moduleFree(MOD);
 }

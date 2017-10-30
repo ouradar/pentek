@@ -1281,9 +1281,12 @@ int moduleInit ( MODULE_RESRC *MOD )
     //    P716x_SBUS_CTRL1_CLK_SEL_SBUS_CLKA                   input = SBus clock A    ref. - SBus Clock A
     //    P716x_SBUS_CTRL1_CLK_SEL_NONE                        input = none            ref. - none
 
-    MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
-    MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;                                // ADC's maximum input rate is 200 MHz
-    MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
+//    MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
+//    MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;                                // ADC's maximum input rate is 200 MHz
+//    MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
+    MOD->p716xGlobalParams.brdClkFreq                  = 160.0e6;
+    MOD->p716xGlobalParams.clockAFreq                  = 160.0e6;;                                // ADC's maximum input rate is 200 MHz
+    MOD->p716xGlobalParams.clockBFreq                  = 160.0e6;;                                // DAC's maximum input rate is 250 MHz
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     if ( MOD->useInternalClock )                                                                           // Internal clock
     {
@@ -1320,6 +1323,9 @@ int moduleInit ( MODULE_RESRC *MOD )
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
 
+	// Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
+	P716xInitGlobalRegs ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
+
     ret = P716xValidateBrdClkFreq ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     if ( ret & 0xFF )
     {
@@ -1327,7 +1333,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
     else if ( MOD->verb )
     {
-        RKLog ( ">%s P716xValidateBrdClkFreq() returned 0x%04x, last 16 bits are 0\n", MOD->name, ret );
+		RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%04x.\n", MOD->name, ret );
     }
 
     ret = P716xCDC7005GetWord1ClockDivideSelect ( &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
@@ -1342,13 +1348,10 @@ int moduleInit ( MODULE_RESRC *MOD )
         RKLog ( "%s ERROR. Sampling frequency invalid.   %d\n", MOD->name, ret );
     }
 
-    // Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
-    P716xInitGlobalRegs ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
-    
     // Wait for clocks to lock
     if ( ! MOD->useInternalClock )
     {
-        RKLog ( "%s Waiting for REF clock to lock ...\n", MOD->name );
+        RKLog ( "%s Waiting for reference clock to lock ...\n", MOD->name );
         k = 0;
 		// Temporary set the module active for the following do-while loop.
 		MOD->state |= ModuleStateActive;
