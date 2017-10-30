@@ -51,7 +51,7 @@ int healthToEnum ( double x, double lowLevel, double warningLevel, double critic
 
 int checkGateCount ( MODULE_RESRC *MOD )
 {
-    if ( MOD->rxGateCount > TRXD_BRD_CLK_FREQ / MOD->ddcDecimation * MOD->prt_1 )
+    if ( MOD->rxGateCount > MOD->p716xGlobalParams.clockAFreq / MOD->ddcDecimation * MOD->prt_1 )
     {
         RKLog ( "%s ERROR. Receive length cannot be longer than the PRT.\n", MOD->name );
         return 1;
@@ -467,25 +467,25 @@ void *boardMonitor ( void *input )
         status = P716xGetDacInterruptStatus ( MOD->p716xRegs.dacRegs [ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
         {
-            RKLog ( "%s DAC clock not detected.", MOD->name );
+            RKLog ( "%s Warning. DAC clock not detected.", MOD->name );
         }
 
-        if ( MOD->p716xGlobalParams.sbusParams.clockSelect == P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF )
+        if ( ( MOD->p716xGlobalParams.sbusParams.clockSelect & P716x_SBUS_CTRL1_CLK_SEL_MASK ) == P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF )
         {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
             if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 )
             {
-                RKLog ( "%s CDC Clocks not locked.  status = %x", MOD->name, status );
+                RKLog ( "%s Warning. CDC Clocks not locked.  status = %x", MOD->name, status );
             }
         }
 
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-        if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
+        if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
         {
-            pllLock = DAC5688_REG_READ ( ( unsigned int * )MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
+            pllLock = DAC5688_REG_READ ( ( unsigned int * ) MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
             if ( ! pllLock )
             {
-                RKLog ( "%s PLL on DAC5688 is not locked.", MOD->name );
+                RKLog ( "%s Warning. PLL on DAC5688 is not locked.", MOD->name );
             }
         }
 
@@ -1281,12 +1281,9 @@ int moduleInit ( MODULE_RESRC *MOD )
     //    P716x_SBUS_CTRL1_CLK_SEL_SBUS_CLKA                   input = SBus clock A    ref. - SBus Clock A
     //    P716x_SBUS_CTRL1_CLK_SEL_NONE                        input = none            ref. - none
 
-//    MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
-//    MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;                                // ADC's maximum input rate is 200 MHz
-//    MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
-    MOD->p716xGlobalParams.brdClkFreq                  = 160.0e6;
-    MOD->p716xGlobalParams.clockAFreq                  = 160.0e6;;                                // ADC's maximum input rate is 200 MHz
-    MOD->p716xGlobalParams.clockBFreq                  = 160.0e6;;                                // DAC's maximum input rate is 250 MHz
+    MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
+    MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;                                // ADC's maximum input rate is 200 MHz
+    MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     if ( MOD->useInternalClock )                                                                           // Internal clock
     {
@@ -1333,10 +1330,10 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
     else if ( MOD->verb )
     {
-		RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%04x.\n", MOD->name, ret );
+		RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%02x.\n", MOD->name, ret & 0xFF );
     }
 
-    ret = P716xCDC7005GetWord1ClockDivideSelect ( &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
+    ret = P716xCDC7005GetWord1ClockDivideSelect ( ( CDC7005_PARAMS * ) &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
     if ( MOD->verb > 1 )
     {
         RKLog ( ">%s MUX0 divide = 0x%02x\n", MOD->name, ret );
@@ -1397,6 +1394,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     // -------------------------------------------------- DAC --------------------------------------------------
 
     const unsigned int dacChan = P716x_DAC1;
+	const double pllFreqquency = 4.0 * MOD->p716xGlobalParams.clockBFreq;
 
     // DAC data control register
     MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
@@ -1449,30 +1447,42 @@ int moduleInit ( MODULE_RESRC *MOD )
     // When PLL is disabled, CLK2 directly provides clock for DAC
     // PLL_gain = '11' (3) and PLL_range = '1000' (8) for frequency in [750, 830] MHz (pg. 8 of DAC5688)
     //
-    MOD->dac5688Params.synchrClkin     = DAC5688_CONFIG1_SYNCHR_CLKIN_CLEAR;             // No dual-clock mode
-    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;                // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
+    MOD->dac5688Params.synchrClkin     = DAC5688_CONFIG1_SYNCHR_CLKIN_CLEAR;                 // No dual-clock mode
+    MOD->dac5688Params.interpValue     = DAC5688_CONFIG1_INTERP_VALUE_4X;                    // Interpolation: 200 Mbps x 4 --> 800 Msps DAC output
     MOD->dac5688Params.diffClkEna      = DAC5688_CONFIG2_DIFFCLK_DISABLE;
-    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                // CLKO_CLK1 pin as input, which is used for the clock multiplier
-    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;               // Disable to be in single ended mode and output lock status of the PLL
-    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                   // FIR4 Inverse SINC filter
-    MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
+    MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                    // CLKO_CLK1 pin as input, which is used for the clock multiplier
+    MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;                   // Disable to be in single ended mode and output lock status of the PLL
+    MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                       // FIR4 Inverse SINC filter
+    MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                       // Enable the DUC mixing
     MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
     MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
     MOD->dac5688Params.ncoPhase        = 0.0;
-    MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                   // Set NCO Frequency to our IF (Hz)
+    MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                       // Set NCO Frequency to our IF (Hz)
     MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
-    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                    // Enable the PLL
-    MOD->dac5688Params.dacACoarseGain  = 0x0D << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;  // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
-    MOD->dac5688Params.dacBCoarseGain  = 0x0D      & DAC5688_CONFIG27_COARSE_DACB_MASK;  // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
-    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                 // M / N = 4 --> 800 Msps output
-    MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
-    MOD->dac5688Params.pllGain         = 0x03 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
+    MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                        // Enable the PLL
+    MOD->dac5688Params.dacACoarseGain  = 0x0D << 4 & DAC5688_CONFIG27_COARSE_DACA_MASK;      // CONFIG27 - coarse_daca - (D07, D06, D05, D04)
+    MOD->dac5688Params.dacBCoarseGain  = 0x0D      & DAC5688_CONFIG27_COARSE_DACB_MASK;      // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
+    MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                    // M / N = 4 --> 800 Msps output
+    MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                     // M / N = 4 --> 800 Msps output
+	if ( 600.0e6 < pllFreqquency && pllFreqquency <= 680.0e6 )
+	{
+		MOD->dac5688Params.pllRange        = 0x05      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
+		MOD->dac5688Params.pllGain         = 0x02 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
+	}
+	else if ( 750.0e6 < pllFreqquency && pllFreqquency <= 830.0e6 )
+	{
+		MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
+		MOD->dac5688Params.pllGain         = 0x03 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
+	}
+    else
+    {
+        RKLog( "%s Error. This PLL setup has not been programmed.\n", MOD->name );
+    }
 
     if ( MOD->verb > 1 )
     {
@@ -1498,11 +1508,11 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
 
     // Apply the DAC5688 parameters
-    ret = DAC5688InitDac5688Regs ( MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, &MOD->dac5688Params, 800.0e6 );
+    ret = DAC5688InitDac5688Regs ( ( unsigned int * ) MOD->p716xRegs.dacRegs [ dacChan ].serialAddr, &MOD->dac5688Params, 4.0 * MOD->p716xGlobalParams.clockBFreq );
     if ( ret )
     {
         unsigned int ncoRegVal;
-        DAC5688CalcDacNcoFreqValue ( TRXD_IF_FREQ, 800.0e6, &MOD->dac5688Params, &ncoRegVal);
+        DAC5688CalcDacNcoFreqValue ( TRXD_IF_FREQ, 4.0 * MOD->p716xGlobalParams.clockBFreq, &MOD->dac5688Params, &ncoRegVal );
 
         if ( MOD->verb > 1 || ( ret == 2 && ncoRegVal > ( 1 << 31 ) ) || ret > 3 )
         {
@@ -1517,11 +1527,11 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
     if ( MOD->verb )
     {
-        RKLog ( ">%s DAC5688 initialized.", MOD->name );
+        RKLog ( ">%s DAC5688 initialized.  (DAC fs = %s MHz)", MOD->name, RKFloatToCommaStyleString ( 1.0e-6 * 4.0 * MOD->p716xGlobalParams.clockBFreq ) );
     }
 
     // Wait until the PLL is locked if it is used
-    if ( MOD->dac5688Params.pllEna == DAC5688_CONFIG26_PLL_ENABLE )
+    if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
     {
         k = 1;
         do
@@ -1530,14 +1540,14 @@ int moduleInit ( MODULE_RESRC *MOD )
             usleep ( 10000 );
             if ( k++ % 100 == 0 )
             {
-                RKLog( "%s Still waiting for PLL to lock.\n", MOD->name );
+                RKLog( "%s Still waiting for DAC5688 PLL to lock during initialization.\n", MOD->name );
             }
             if ( k > 10000 )
             {
                 RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
                 break;
             }
-        } while ( ! ret );
+        } while ( MOD->state & ModuleStateActive && ! ret );
         if ( ret )
         {
             RKLog ( "%s PLL locked.", MOD->name );
@@ -1549,13 +1559,13 @@ int moduleInit ( MODULE_RESRC *MOD )
     // Derive the down-convert frequency
     k = 0;
     double downConvertFrequency = TRXD_IF_FREQ;
-    while ( downConvertFrequency >= 0.5 * TRXD_BRD_CLK_FREQ )
+    while ( downConvertFrequency >= 0.5 * MOD->p716xGlobalParams.clockAFreq )
     {
-        downConvertFrequency -= TRXD_BRD_CLK_FREQ;
+        downConvertFrequency -= MOD->p716xGlobalParams.clockAFreq;
         k++;
         if ( downConvertFrequency >= 0.5 * TRXD_IF_FREQ )
         {
-            downConvertFrequency -= TRXD_BRD_CLK_FREQ;
+            downConvertFrequency -= MOD->p716xGlobalParams.clockAFreq;
         }
     }
     RKLog ( "%s IF = %s MHz   DDC F = %s MHz (%s)\n",
@@ -1571,7 +1581,7 @@ int moduleInit ( MODULE_RESRC *MOD )
 
     if ( MOD->verb && MOD->useLoopback )
     {
-        RKLog( "%s Using loopback = %d\n", MOD->name, MOD->useLoopback );
+		RKLog( "%s Use loopback = %s\n", MOD->name, MOD->useLoopback ? "True" : "False" );
     }
 
     for ( i = 0; i < NUM_RX; i++ )
@@ -1709,7 +1719,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     return 0;
 }
 
-#pragma mark -
+#pragma mark - Interactions
 
 int rxInit ( MODULE_RESRC *MOD )
 {
@@ -2491,7 +2501,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
 
     // Make a waveform for DAC
-    RKWaveformHops ( waveform, TRXD_BRD_CLK_FREQ, bandwidth );
+    RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, bandwidth );
     loadWaveform ( MOD, waveform );
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
