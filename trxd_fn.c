@@ -1034,8 +1034,11 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     strncpy ( MOD->name, name, 63);
     MOD->verb = verb;
     MOD->useLoopback = false;
+	MOD->useUpConverter = true;
     MOD->useInternalClock = false;
     MOD->showSemaphoreTic = false;
+	MOD->boardFrequencyHz = 200.0e6;
+	MOD->intermediateFrequencyHz = 250.0e6;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
@@ -1281,9 +1284,9 @@ int moduleInit ( MODULE_RESRC *MOD )
     //    P716x_SBUS_CTRL1_CLK_SEL_SBUS_CLKA                   input = SBus clock A    ref. - SBus Clock A
     //    P716x_SBUS_CTRL1_CLK_SEL_NONE                        input = none            ref. - none
 
-    MOD->p716xGlobalParams.brdClkFreq                  = TRXD_BRD_CLK_FREQ;
-    MOD->p716xGlobalParams.clockAFreq                  = TRXD_BRD_CLK_FREQ;                                // ADC's maximum input rate is 200 MHz
-    MOD->p716xGlobalParams.clockBFreq                  = TRXD_BRD_CLK_FREQ;                                // DAC's maximum input rate is 250 MHz
+    MOD->p716xGlobalParams.brdClkFreq                  = MOD->boardFrequencyHz;
+    MOD->p716xGlobalParams.clockAFreq                  = MOD->boardFrequencyHz;                            // ADC's maximum input rate is 200 MHz
+    MOD->p716xGlobalParams.clockBFreq                  = MOD->boardFrequencyHz;                            // DAC's maximum input rate is 250 MHz
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;
     if ( MOD->useInternalClock )                                                                           // Internal clock
     {
@@ -1453,15 +1456,22 @@ int moduleInit ( MODULE_RESRC *MOD )
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                    // CLKO_CLK1 pin as input, which is used for the clock multiplier
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;                   // Disable to be in single ended mode and output lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                       // FIR4 Inverse SINC filter
-    MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                       // Enable the DUC mixing
-    MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
-    MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
-    MOD->dac5688Params.ncoPhase        = 0.0;
-    MOD->dac5688Params.ncoFrequency    = TRXD_IF_FREQ;                                       // Set NCO Frequency to our IF (Hz)
-    MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-    MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-    MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-    MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+	if ( MOD->useUpConverter )
+	{
+		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
+		MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
+		MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
+		MOD->dac5688Params.ncoPhase        = 0.0;
+		MOD->dac5688Params.ncoFrequency    = MOD->intermediateFrequencyHz;                   // Set NCO Frequency to our IF (Hz)
+		MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+		MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+		MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+		MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+	}
+	else
+	{
+		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                  // Disable the DUC mixing otherwise
+	}
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                        // Enable the PLL
@@ -1512,7 +1522,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     if ( ret )
     {
         unsigned int ncoRegVal;
-        DAC5688CalcDacNcoFreqValue ( TRXD_IF_FREQ, 4.0 * MOD->p716xGlobalParams.clockBFreq, &MOD->dac5688Params, &ncoRegVal );
+        DAC5688CalcDacNcoFreqValue ( MOD->boardFrequencyHz, 4.0 * MOD->p716xGlobalParams.clockBFreq, &MOD->dac5688Params, &ncoRegVal );
 
         if ( MOD->verb > 1 || ( ret == 2 && ncoRegVal > ( 1 << 31 ) ) || ret > 3 )
         {
@@ -1527,6 +1537,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
     if ( MOD->verb )
     {
+		RKLog ( ">%s DAC5688 DUC enabled: %s", MOD->name, MOD->dac5688Params.mixerEna == DAC5688_CONFIG2_MIXER_ENABLE ? "True" : "False" );
         RKLog ( ">%s DAC5688 initialized.  (DAC fs = %s MHz)", MOD->name, RKFloatToCommaStyleString ( 1.0e-6 * 4.0 * MOD->p716xGlobalParams.clockBFreq ) );
     }
 
@@ -1558,19 +1569,19 @@ int moduleInit ( MODULE_RESRC *MOD )
 
     // Derive the down-convert frequency
     k = 0;
-    double downConvertFrequency = TRXD_IF_FREQ;
+    double downConvertFrequency = MOD->intermediateFrequencyHz;
     while ( downConvertFrequency >= 0.5 * MOD->p716xGlobalParams.clockAFreq )
     {
         downConvertFrequency -= MOD->p716xGlobalParams.clockAFreq;
         k++;
-        if ( downConvertFrequency >= 0.5 * TRXD_IF_FREQ )
+        if ( downConvertFrequency >= 0.5 * MOD->intermediateFrequencyHz )
         {
             downConvertFrequency -= MOD->p716xGlobalParams.clockAFreq;
         }
     }
-    RKLog ( "%s IF = %s MHz   DDC F = %s MHz (%s)\n",
+    RKLog ( "%s IF = %s MHz   DDC fc = %s MHz (%s)\n",
            MOD->name,
-           RKFloatToCommaStyleString ( 1.0e-6 * TRXD_IF_FREQ ),
+           RKFloatToCommaStyleString ( 1.0e-6 * MOD->intermediateFrequencyHz ),
            RKFloatToCommaStyleString ( 1.0e-6 * downConvertFrequency ),
            k == 0 ? "Within Nyquist" :
            ( k == 1 ? "1-st Nyquist Zone" :

@@ -33,8 +33,9 @@ typedef struct system_preference {
     char           pedzyHost[256];
     char           tweetaHost[256];
     char           defaultPedestalMode[256];
-	bool           transmitUpconvert;
-	unsigned int   intermediateFrequencyMHz;
+	bool           useUpConverter;
+	double         intermediateFrequencyMHz;
+	double         FPGAFrequencyMHz;
     char           defaultWaveform[RKNameLength];
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
@@ -100,6 +101,9 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = capacity;
+	MOD->useUpConverter = systemPreferences->useUpConverter;
+	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
+	MOD->boardFrequencyHz = 1.0e6 * systemPreferences->FPGAFrequencyMHz;
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {

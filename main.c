@@ -104,6 +104,26 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     //for (k = 0; k < TRIG_COUNT; k++) {
     //    printf("trigger[%d]   delay = %d   padding = %d\n", k, systemPreference->triggerDelay[k], systemPreference->triggerPadding[k]);
     //}
+	if ((object = RKPreferenceFindKeyword(userPreference, "UseDigitalUpConverter")) != NULL) {
+		if (!strncasecmp(object->valueString, "true", 4)) {
+			systemPreference->useUpConverter = true;
+		}
+		if (verb) {
+			RKLog("Preference.useUpConverter: %s\n", systemPreference->useUpConverter ? "True" : "False");
+		}
+	}
+	if ((object = RKPreferenceFindKeyword(userPreference, "IntermediateFrequencyMHz")) != NULL) {
+		systemPreference->intermediateFrequencyMHz = object->parameters[0];
+		if (verb) {
+			RKLog("Preference.intermediateFrequencyMHz: %.3f\n", systemPreference->intermediateFrequencyMHz);
+		}
+	}
+	if ((object = RKPreferenceFindKeyword(userPreference, "FPGAFrequencyMHz")) != NULL) {
+		systemPreference->FPGAFrequencyMHz = object->parameters[0];
+		if (verb) {
+			RKLog("Preference.FPGAFrequencyMHz: %.3f\n", systemPreference->intermediateFrequencyMHz);
+		}
+	}
     if ((object = RKPreferenceFindKeyword(userPreference, "DefaultWaveform")) != NULL) {
         strcpy(systemPreference->defaultWaveform, object->valueString);
     } else {
@@ -464,6 +484,9 @@ int main(int argc, const char **argv) {
     systemPreferences->calibrationZ[1][0] = -50.0f;
     systemPreferences->latitude = 35.181251;
     systemPreferences->longitude = -97.436752;
+	systemPreferences->FPGAFrequencyMHz = 200.0;
+	systemPreferences->intermediateFrequencyMHz = 250.0;
+	systemPreferences->useUpConverter = true;
 
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
