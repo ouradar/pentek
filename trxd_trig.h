@@ -3,7 +3,6 @@
 //
 //  Created by Boon Leng Cheong on 8/2/16.
 //
-//
 
 #ifndef trxd_trig_h
 #define trxd_trig_h
