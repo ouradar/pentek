@@ -112,16 +112,18 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
 			RKLog("Preference.useUpConverter: %s\n", systemPreference->useUpConverter ? "True" : "False");
 		}
 	}
-	if ((object = RKPreferenceFindKeyword(userPreference, "IntermediateFrequencyMHz")) != NULL) {
+	sprintf(keyword, "IntermediateFrequencyMHz");
+	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
 		systemPreference->intermediateFrequencyMHz = object->parameters[0];
 		if (verb) {
-			RKLog("Preference.intermediateFrequencyMHz: %.3f\n", systemPreference->intermediateFrequencyMHz);
+			RKLog("Preference.%s: %.3f\n", keyword, systemPreference->intermediateFrequencyMHz);
 		}
 	}
-	if ((object = RKPreferenceFindKeyword(userPreference, "FPGAFrequencyMHz")) != NULL) {
+	sprintf(keyword, "FPGAFrequencyMHz");
+	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
 		systemPreference->FPGAFrequencyMHz = object->parameters[0];
 		if (verb) {
-			RKLog("Preference.FPGAFrequencyMHz: %.3f\n", systemPreference->intermediateFrequencyMHz);
+			RKLog("Preference.%s: %.3f\n", systemPreference->intermediateFrequencyMHz);
 		}
 	}
     if ((object = RKPreferenceFindKeyword(userPreference, "DefaultWaveform")) != NULL) {
