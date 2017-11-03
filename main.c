@@ -13,6 +13,7 @@ void *exitAfterAWhile(void *s) {
     exit(EXIT_SUCCESS);
 }
 
+// Ctrl-C or SIGKILL
 static void handleSignals(int signal) {
     if (myRadar == NULL) {
         return;

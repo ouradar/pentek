@@ -4,7 +4,8 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 //
-// 1.1.8 - Warn when no 10-MHz clock is present
+// 1.2   - Added support for PX-1000
+//       - Warn when no 10-MHz clock is present
 //       - User changeable FPGA board frequency
 //       - User changeable intermediate freqeuncy
 //       - User selectable use of DUC
@@ -42,7 +43,7 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.1.8"
+#define TRXD_VERSION                "1.2"
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
