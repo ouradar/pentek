@@ -3,7 +3,7 @@
 . /root/boonlib-sh/boonlib.sh
 
 clear
-check_process rktest trxd | textout "Processes" green
+check_process rktest trxd tweeta tweeto pedzy | textout "Processes" green
 
 fecho
 
@@ -28,9 +28,8 @@ fi
 echo "" | textout "Log = ${LOG}" green
 tput sgr0
 if [ ! -z ${LOG} ]; then
-    grep Version ${LOG} | tail -n 1
-    echo ""
     tail -n 40 $LOG
 else
     echo "No logs"
 fi
+
