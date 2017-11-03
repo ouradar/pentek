@@ -423,11 +423,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'w':
             // Waveform
             k = 0;
+			m = 0;
 			if (MOD->useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;
 				}
+				m++;
 			}
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
             RKMeasureNoise(radar);
@@ -438,11 +440,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
             }
-            radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
-            if (k == 2) {
+			if (MOD->useCPITWT) {
+				radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+				m++;
+			}
+            if (k == m) {
                 sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
             } else {
                 sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
