@@ -29,7 +29,7 @@ typedef struct system_preference {
     bool           useLEDButton;
     bool           useCPITWT;
     bool           useXLNPowerSupply;
-    bool           useUpConverter;
+    bool           useDigitalUpConverter;
     float          intermediateFrequencyMHz;
     float          FPGAFrequencyMHz;
     unsigned int   triggerDelay[TRIG_COUNT];

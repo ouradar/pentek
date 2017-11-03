@@ -29,18 +29,9 @@ void showHelp() {
     printf("Radar\n\n");
 }
 
-static void processStringInput(RKPreference *userPreference, int verb, char *keyword, char *parameter) {
-	RKPreferenceObject *object = RKPreferenceFindKeyword(userPreference, keyword);
-	if (object != NULL) {
-		strcpy(parameter, object->valueString);
-		if (verb) {
-			RKLog("Preference.%s %s\n", keyword, parameter);
-		}
-	}
-}
-
 enum ParameterType {
     ParameterTypeInt,
+    ParameterTypeUInt,
     ParameterTypeBool,
     ParameterTypeFloat,
     ParameterTypeDouble,
@@ -55,10 +46,16 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
         for (int i = 0; i < count; i++) {
             switch (ParameterType) {
                 case ParameterTypeInt:
+                    ((int *)parameter)[i] =  (int)MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+                    k += snprintf(string + k, RKNameLength - k, " %u", ((int *)parameter)[i]);
+                    break;
+                case ParameterTypeUInt:
+                    ((unsigned int *)parameter)[i] =  (unsigned int)MIN(MAX(object->doubleValues[i], 0.0), 1.0e9);
+                    k += snprintf(string + k, RKNameLength - k, " %u", ((unsigned int *)parameter)[i]);
                     break;
                 case ParameterTypeBool:
                     ((bool *)parameter)[i] =  object->boolValues[i];
-                    k += snprintf(string + k, RKNameLength - k, " %sf", ((bool *)parameter)[i] ? "True" : "False");
+                    k += snprintf(string + k, RKNameLength - k, " %s", ((bool *)parameter)[i] ? "True" : "False");
                     break;
                 case ParameterTypeFloat:
                     ((float *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
@@ -68,6 +65,12 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
                     ((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
                     k += snprintf(string + k, RKNameLength - k, " %.4f", ((double *)parameter)[i]);
                     break;
+                case ParameterTypeString:
+                    // For string type, count is used as the maximum length, i = count ensure there is only 1 iteration
+                    strncpy((char *)parameter, object->valueString, count);
+                    k += snprintf(string + k, RKNameLength - k, " %s", (char *)parameter);
+                    i = count;
+                    break;
                 default:
                     break;
             }
@@ -75,10 +78,10 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
         if (verb) {
             RKLog(">%s\n", string);
         }
-    } else {
-        RKLog("%s not found.\n", keyword);
     }
 }
+
+#define processStringInput(u, v, c, p)  processParameterInput(u, v, c, p, ParameterTypeString, sizeof(p))
 
 void processInput(SystemPreference *systemPreference, int argc, const char **argv) {
     int k;
@@ -91,10 +94,10 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     RKPreferenceObject *object;
 
     processStringInput(userPreference, verb, "Name",       systemPreference->name);
-	processStringInput(userPreference, verb, "FilePrefix", systemPreference->filePrefix);
-	processStringInput(userPreference, verb, "DataPath",   systemPreference->dataPath);
-	processStringInput(userPreference, verb, "PedzyHost",  systemPreference->pedzyHost);
-	processStringInput(userPreference, verb, "TweetaHost", systemPreference->tweetaHost);
+    processStringInput(userPreference, verb, "FilePrefix", systemPreference->filePrefix);
+    processStringInput(userPreference, verb, "DataPath",   systemPreference->dataPath);
+    processStringInput(userPreference, verb, "PedzyHost",  systemPreference->pedzyHost);
+    processStringInput(userPreference, verb, "TweetaHost", systemPreference->tweetaHost);
     processParameterInput(userPreference, verb, "Wavelength", &systemPreference->wavelength, ParameterTypeDouble, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreference->noise[0][0] = values[0];
@@ -102,63 +105,28 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     processParameterInput(userPreference, verb, "CalibrationZ", values, ParameterTypeDouble, 2);
     systemPreference->calibrationZ[0][0] = values[0];
     systemPreference->calibrationZ[1][0] = values[1];
-    processParameterInput(userPreference, verb, "CalibrationD", systemPreference->calibrationD, ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "CalibrationP", systemPreference->calibrationP, ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "SNRThreshold",        &systemPreference->SNRThreshold,        ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB", &systemPreference->IFtoRFPowerOffsetdB, ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "MaximumDutyCycle",    &systemPreference->maximumDutyCycle,    ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "UseLEDButton",        &systemPreference->useLEDButton,        ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseCPITWT",           &systemPreference->useCPITWT,           ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseXLNPowerSupply",   &systemPreference->useXLNPowerSupply,   ParameterTypeBool,  1);
-	k = TRIG_PORT_RX;
-	sprintf(keyword, "TriggerDelayRX");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->triggerDelay[k] = (unsigned int)object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
-		}
-	}
+    processParameterInput(userPreference, verb, "CalibrationD",             systemPreference->calibrationD,                ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "CalibrationP",             systemPreference->calibrationP,                ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreference->SNRThreshold,               ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreference->IFtoRFPowerOffsetdB,        ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreference->maximumDutyCycle,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreference->useLEDButton,               ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreference->useCPITWT,                  ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreference->useXLNPowerSupply,          ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreference->useDigitalUpConverter,      ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreference->useXLNPowerSupply,          ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
-        if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-            systemPreference->triggerDelay[k] = (unsigned int)object->doubleValues[0];
-            if (verb) {
-                RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
-            }
-        }
+        processParameterInput(userPreference, verb, keyword, &systemPreference->triggerDelay[k], ParameterTypeUInt, 1);
     }
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerPadding%d", k);
-        if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-            systemPreference->triggerPadding[k] = (unsigned int)object->doubleValues[0];
-            if (verb) {
-                RKLog("Preference.%s: %d\n", keyword, systemPreference->triggerDelay[k]);
-            }
-        }
+        processParameterInput(userPreference, verb, keyword, &systemPreference->triggerPadding[k], ParameterTypeUInt, 1);
     }
-	sprintf(keyword, "UseDigitalUpConverter");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->useUpConverter = object->boolValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %s\n", keyword, systemPreference->useUpConverter ? "True" : "False");
-		}
-	}
-	sprintf(keyword, "IntermediateFrequencyMHz");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->intermediateFrequencyMHz = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.3f\n", keyword, systemPreference->intermediateFrequencyMHz);
-		}
-	}
-	sprintf(keyword, "FPGAFrequencyMHz");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->FPGAFrequencyMHz = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.3f\n", keyword, systemPreference->FPGAFrequencyMHz);
-		}
-	}
-	processStringInput(userPreference, verb, "DefaultWaveform", systemPreference->defaultWaveform);
-	processStringInput(userPreference, verb, "DefaultPedestalMode", systemPreference->defaultPedestalMode);
+    processStringInput(userPreference, verb, "DefaultWaveform",     systemPreference->defaultWaveform);
+    processStringInput(userPreference, verb, "DefaultPedestalMode", systemPreference->defaultPedestalMode);
 
     k = 0;
     sprintf(keyword, "Shortcut");
@@ -475,7 +443,7 @@ int main(int argc, const char **argv) {
     systemPreferences->longitude = -97.436752;
 	systemPreferences->FPGAFrequencyMHz = 200.0;
 	systemPreferences->intermediateFrequencyMHz = 250.0;
-	systemPreferences->useUpConverter = true;
+	systemPreferences->useDigitalUpConverter = true;
 	sprintf(systemPreferences->defaultWaveform, "s01");
 	j = sprintf(systemPreferences->defaultPedestalMode, "vol");
 	for (k = 0; k < 11; k++) {

@@ -59,7 +59,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = capacity;
-	MOD->useUpConverter = systemPreferences->useUpConverter;
+	MOD->useUpConverter = systemPreferences->useDigitalUpConverter;
 	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
 	MOD->boardFrequencyHz = 1.0e6 * systemPreferences->FPGAFrequencyMHz;
 
