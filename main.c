@@ -115,7 +115,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreference->useCPITWT,                  ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreference->useXLNPowerSupply,          ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreference->useDigitalUpConverter,      ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreference->useXLNPowerSupply,          ParameterTypeFloat, 1);
+	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreference->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
@@ -315,6 +315,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     if (systemPreference->gateCount == 0 && systemPreference->fs > 0) {
         systemPreference->gateCount = 30000;
     }
+	RKLog("WARNING. DUC = %s\n", systemPreference->useDigitalUpConverter ? "True" : "False");
 
     return;
 }
@@ -453,7 +454,6 @@ int main(int argc, const char **argv) {
 	// Erase the last '/'
 	systemPreferences->defaultPedestalMode[j] = '\0';
 
-    RKSetWantScreenOutput(true);
 	// Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 

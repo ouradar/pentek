@@ -17,8 +17,8 @@ typedef struct system_preference {
     double         latitude;
     double         longitude;
     float          heading;
-    char           pedzyHost[256];
-    char           tweetaHost[256];
+    char           pedzyHost[RKNameLength];
+    char           tweetaHost[RKNameLength];
     float          noise[2][RKMaxFilterCount];
     float          calibrationZ[2][RKMaxFilterCount];
     float          calibrationD[RKMaxFilterCount];
@@ -35,7 +35,7 @@ typedef struct system_preference {
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
     char           defaultWaveform[RKNameLength];
-    char           defaultPedestalMode[256];
+    char           defaultPedestalMode[RKNameLength];
     RKControl      controls[64];
     int            coresForPulseCompression;
     int            coresForProductGenerator;

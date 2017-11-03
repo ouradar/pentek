@@ -1034,11 +1034,11 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     strncpy ( MOD->name, name, 63);
     MOD->verb = verb;
     MOD->useLoopback = false;
-	MOD->useUpConverter = true;
     MOD->useInternalClock = false;
     MOD->showSemaphoreTic = false;
 	MOD->boardFrequencyHz = 200.0e6;
 	MOD->intermediateFrequencyHz = 250.0e6;
+	MOD->useDigitalUpConverter = true;
     MOD->ddcDecimation = MOD->p716xBrdResrc.DDCDecMin;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
@@ -1456,8 +1456,9 @@ int moduleInit ( MODULE_RESRC *MOD )
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                    // CLKO_CLK1 pin as input, which is used for the clock multiplier
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;                   // Disable to be in single ended mode and output lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                       // FIR4 Inverse SINC filter
-	if ( MOD->useUpConverter )
+	if ( MOD->useDigitalUpConverter )
 	{
+		RKLog("WARNING. Use DUC\n");
 		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
 		MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
 		MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;

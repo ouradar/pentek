@@ -59,9 +59,14 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->radar = radar;
     MOD->ddcDecimation = 4;
     MOD->maxRxGateCount = capacity;
-	MOD->useUpConverter = systemPreferences->useDigitalUpConverter;
-	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
 	MOD->boardFrequencyHz = 1.0e6 * systemPreferences->FPGAFrequencyMHz;
+	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
+	MOD->useDigitalUpConverter = systemPreferences->useDigitalUpConverter;
+	MOD->useLEDButton = systemPreferences->useLEDButton;
+	MOD->useCPITWT = systemPreferences->useCPITWT;
+	MOD->useXLNPowerSupply = systemPreferences->useXLNPowerSupply;
+
+	RKLog("Warning. DUC = %s\n", MOD->useDigitalUpConverter ? "True" : "False");
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
@@ -109,7 +114,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     if (MOD->verb > 1) {
         RKLog("%s received '%s'", MOD->name, input);
     }
-    int k;
+    int k, m;
     uint32_t u32;
     uint32_t key;
     uint32_t value;
@@ -192,8 +197,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'n':
-            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-            //trigModuleDisable(MOD->trig, TRIG_PORT_TX);
+			if (MOD->useCPITWT) {
+				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+			}
+			//trigModuleDisable(MOD->trig, TRIG_PORT_TX);
             tic = MOD->tic + 500;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
@@ -418,10 +425,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'w':
             // Waveform
             k = 0;
-            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
+			if (MOD->useCPITWT) {
+				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+			}
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
@@ -451,24 +460,31 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'y':
             k = 0;
+			m = 2;
             //printf("pedestalMode = '%s'\n", pref->pedestalMode);
             radar->pedestalExec(radar->pedestal, pref->defaultPedestalMode, MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
-            radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
+			if (MOD->useCPITWT) {
+				radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+				m++;
+			}
+			if (MOD->useLEDButton) {
+				radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+				m++;
+			}
             radar->transceiverExec(radar->transceiver, "w h4011", MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            if (k == 4) {
+            if (k == m) {
                 RKLog("%s Everything starts.\n", MOD->name);
                 sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
@@ -478,19 +494,26 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'z':
             k = 0;
+			m = 1;
             radar->pedestalExec(radar->pedestal, "stop", MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
-            radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
-                k++;
-            }
-            if (k == 3) {
+			if (MOD->useCPITWT) {
+				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+				m++;
+			}
+			if (MOD->useLEDButton) {
+				radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
+				if (!strncmp(MOD->response, "ACK", 3)) {
+					k++;
+				}
+				m++;
+			}
+            if (k == m) {
                 RKLog("%s Everything stops.\n", MOD->name);
                 sprintf(MOD->response, "ACK. Everything stops." RKEOL);
             } else {

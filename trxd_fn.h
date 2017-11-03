@@ -85,7 +85,10 @@ typedef struct MODULE_RESRC
 	// Board Parameters: Clocks (only used during initialization)
 	double                 boardFrequencyHz;
 	double                 intermediateFrequencyHz;
-	bool                   useUpConverter;
+	bool                   useDigitalUpConverter;
+	bool                   useLEDButton;
+	bool                   useCPITWT;
+	bool                   useXLNPowerSupply;
 
     // Board Parameters: Transmit Parameters
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
