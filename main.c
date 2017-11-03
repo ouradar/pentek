@@ -34,13 +34,55 @@ static void processStringInput(RKPreference *userPreference, int verb, char *key
 	if (object != NULL) {
 		strcpy(parameter, object->valueString);
 		if (verb) {
-			RKLog("Preference.%s: %s\n", keyword, parameter);
+			RKLog("Preference.%s %s\n", keyword, parameter);
 		}
 	}
 }
 
+enum ParameterType {
+    ParameterTypeInt,
+    ParameterTypeBool,
+    ParameterTypeFloat,
+    ParameterTypeDouble,
+    ParameterTypeString
+};
+
+static void processParameterInput(RKPreference *userPreference, int verb, char *keyword, void *parameter, int ParameterType, int count) {
+    RKPreferenceObject *object = RKPreferenceFindKeyword(userPreference, keyword);
+    if (object != NULL) {
+        char string[RKNameLength];
+        int k = snprintf(string, RKNameLength, "Preference.%s", keyword);
+        for (int i = 0; i < count; i++) {
+            switch (ParameterType) {
+                case ParameterTypeInt:
+                    break;
+                case ParameterTypeBool:
+                    ((bool *)parameter)[i] =  object->boolValues[i];
+                    k += snprintf(string + k, RKNameLength - k, " %sf", ((bool *)parameter)[i] ? "True" : "False");
+                    break;
+                case ParameterTypeFloat:
+                    ((float *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+                    k += snprintf(string + k, RKNameLength - k, " %.4f", ((float *)parameter)[i]);
+                    break;
+                case ParameterTypeDouble:
+                    ((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+                    k += snprintf(string + k, RKNameLength - k, " %.4f", ((double *)parameter)[i]);
+                    break;
+                default:
+                    break;
+            }
+        }
+        if (verb) {
+            RKLog(">%s\n", string);
+        }
+    } else {
+        RKLog("%s not found.\n", keyword);
+    }
+}
+
 void processInput(SystemPreference *systemPreference, int argc, const char **argv) {
     int k;
+    double values[4];
     char keyword[RKNameLength];
 	int verb = systemPreference->verbose;
 
@@ -48,90 +90,26 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
 
-	processStringInput(userPreference, verb, "Name", systemPreference->name);
+    processStringInput(userPreference, verb, "Name",       systemPreference->name);
 	processStringInput(userPreference, verb, "FilePrefix", systemPreference->filePrefix);
-	processStringInput(userPreference, verb, "DataPath", systemPreference->dataPath);
-	processStringInput(userPreference, verb, "PedzyHost", systemPreference->pedzyHost);
+	processStringInput(userPreference, verb, "DataPath",   systemPreference->dataPath);
+	processStringInput(userPreference, verb, "PedzyHost",  systemPreference->pedzyHost);
 	processStringInput(userPreference, verb, "TweetaHost", systemPreference->tweetaHost);
-	sprintf(keyword, "Wavelength");
-    if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-        systemPreference->wavelength = (float)object->doubleValues[0];
-        if (verb) {
-            RKLog("Preference.%s: %.4f\n", keyword, systemPreference->wavelength);
-        }
-    }
-	sprintf(keyword, "Noise");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->noise[0][0] = object->doubleValues[0];
-		systemPreference->noise[1][0] = object->doubleValues[1];
-		if (verb) {
-			RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->noise[0][0], systemPreference->noise[1][0]);
-		}
-	}
-	sprintf(keyword, "CalibrationZ");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->calibrationZ[0][0] = object->doubleValues[0];
-		systemPreference->calibrationZ[1][0] = object->doubleValues[1];
-		if (verb) {
-			RKLog("Preference.%s: %.4f %.4f\n", keyword, systemPreference->calibrationZ[0][0], systemPreference->calibrationZ[1][0]);
-		}
-	}
-	sprintf(keyword, "CalibrationD");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->calibrationD[0] = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationD[0]);
-		}
-	}
-	sprintf(keyword, "CalibrationP");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->calibrationP[0] = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.4f\n", keyword, systemPreference->calibrationP[0]);
-		}
-	}
-	sprintf(keyword, "SNRThreshold");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->SNRThreshold = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.4f\n", keyword, systemPreference->SNRThreshold);
-		}
-	}
-	sprintf(keyword, "IFtoRFPowerOffsetdB");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->IFtoRFPowerOffsetdB = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.4f\n", keyword, systemPreference->IFtoRFPowerOffsetdB);
-		}
-	}
-	sprintf(keyword, "MaximumDutyCycle");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->maximumDutyCycle = object->doubleValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %.4f\n", keyword, systemPreference->maximumDutyCycle);
-		}
-	}
-	sprintf(keyword, "UseLEDButton");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->useLEDButton = object->boolValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %s\n", keyword, systemPreference->useLEDButton ? "True" : "False");
-		}
-	}
-	sprintf(keyword, "UseCPITWT");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->useCPITWT = object->boolValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %s\n", keyword, systemPreference->useCPITWT ? "True" : "False");
-		}
-	}
-	sprintf(keyword, "UseXLNPowerSupply");
-	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		systemPreference->useXLNPowerSupply = object->boolValues[0];
-		if (verb) {
-			RKLog("Preference.%s: %s\n", keyword, systemPreference->useXLNPowerSupply ? "True" : "False");
-		}
-	}
+    processParameterInput(userPreference, verb, "Wavelength", &systemPreference->wavelength, ParameterTypeDouble, 1);
+    processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
+    systemPreference->noise[0][0] = values[0];
+    systemPreference->noise[1][0] = values[1];
+    processParameterInput(userPreference, verb, "CalibrationZ", values, ParameterTypeDouble, 2);
+    systemPreference->calibrationZ[0][0] = values[0];
+    systemPreference->calibrationZ[1][0] = values[1];
+    processParameterInput(userPreference, verb, "CalibrationD", systemPreference->calibrationD, ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "CalibrationP", systemPreference->calibrationP, ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "SNRThreshold",        &systemPreference->SNRThreshold,        ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB", &systemPreference->IFtoRFPowerOffsetdB, ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "MaximumDutyCycle",    &systemPreference->maximumDutyCycle,    ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "UseLEDButton",        &systemPreference->useLEDButton,        ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseCPITWT",           &systemPreference->useCPITWT,           ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseXLNPowerSupply",   &systemPreference->useXLNPowerSupply,   ParameterTypeBool,  1);
 	k = TRIG_PORT_RX;
 	sprintf(keyword, "TriggerDelayRX");
 	if ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {

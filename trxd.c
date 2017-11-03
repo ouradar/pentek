@@ -3,57 +3,11 @@
  * Should have no pentek API calls here.
  *
  */
-#include <RadarKit.h>
-
 #include "trxd.h"
 
 // include some outside functions, their corresponding headers are included here as well
 #include "trxd_fn.c"
 #include "trxd_trig.c"
-
-#define ORANGE  "ff9900"
-#define GREEN   "00ff00"
-
-// User parameters in a struct
-typedef struct system_preference {
-    char           name[RKNameLength];
-    char           filePrefix[RKNameLength];
-    char           dataPath[RKNameLength];
-    float          wavelength;
-	double         latitude;
-	double         longitude;
-	float          heading;
-	char           pedzyHost[256];
-	char           tweetaHost[256];
-	float          noise[2][RKMaxFilterCount];
-	float          calibrationZ[2][RKMaxFilterCount];
-	float          calibrationD[RKMaxFilterCount];
-	float          calibrationP[RKMaxFilterCount];
-	float          SNRThreshold;
-	double         IFtoRFPowerOffsetdB;
-	double         maximumDutyCycle;
-	bool           useLEDButton;
-	bool           useCPITWT;
-	bool           useXLNPowerSupply;
-	bool           useUpConverter;
-	double         intermediateFrequencyMHz;
-	double         FPGAFrequencyMHz;
-	unsigned int   triggerDelay[TRIG_COUNT];
-	unsigned int   triggerPadding[TRIG_COUNT];
-	char           defaultWaveform[RKNameLength];
-	char           defaultPedestalMode[256];
-	RKControl      controls[64];
-    int            coresForPulseCompression;
-    int            coresForProductGenerator;
-    int            prf;
-    int            fs;
-    int            gateCount;
-    int            verbose;
-    bool           doNotWrite;
-    bool           useLoopback;
-    bool           useInternalClock;
-    bool           recordRawData;
-} SystemPreference;
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     int j, k;
