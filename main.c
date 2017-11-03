@@ -19,8 +19,6 @@ static void handleSignals(int signal) {
     }
     fprintf(stderr, "\n");
     RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
-    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
-    myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
     myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
@@ -462,6 +460,12 @@ void *monitorTWT(void *in) {
         tx1 = tx0;
         
         usleep(500000);
+    }
+
+    // Turn off TWT
+    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
+    if (systemPreferences->useLEDButton) {
+        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
     }
 }
 
