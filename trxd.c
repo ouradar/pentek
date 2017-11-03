@@ -66,8 +66,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 	MOD->useCPITWT = systemPreferences->useCPITWT;
 	MOD->useXLNPowerSupply = systemPreferences->useXLNPowerSupply;
 
-	RKLog("Warning. DUC = %s\n", MOD->useDigitalUpConverter ? "True" : "False");
-
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
         MOD->trig->port[j].delay = systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array

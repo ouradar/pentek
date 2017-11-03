@@ -1458,7 +1458,6 @@ int moduleInit ( MODULE_RESRC *MOD )
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                       // FIR4 Inverse SINC filter
 	if ( MOD->useDigitalUpConverter )
 	{
-		RKLog("WARNING. Use DUC\n");
 		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
 		MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
 		MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
@@ -1468,10 +1467,12 @@ int moduleInit ( MODULE_RESRC *MOD )
 		MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
 		MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
 		MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+		RKLog ( "%s Digital Up-Converter @ IF = %.2f MHz\n", MOD->name, 1.0e-6 * MOD->intermediateFrequencyHz );
 	}
 	else
 	{
 		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                  // Disable the DUC mixing otherwise
+		RKLog ( "%s DAC Directly @ IF = %.2f MHz\n", MOD->name, 1.0e-6 * MOD->intermediateFrequencyHz );
 	}
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
@@ -2513,7 +2514,14 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
 
     // Make a waveform for DAC
-    RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, bandwidth );
+	if ( MOD->useDigitalUpConverter )
+	{
+		RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
+	}
+	else
+	{
+		RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, MOD->intermediateFrequencyHz, bandwidth );
+	}
     loadWaveform ( MOD, waveform );
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
@@ -2587,6 +2595,16 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
+	else
+	{
+		char file [ 256 ];
+		sprintf( file, "%s.rkwav", name );
+		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
+		loadWaveform ( MOD, fileWaveform );
+		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation);
+		RKSetWaveform ( MOD->radar, fileWaveform );
+		RKWaveformFree( fileWaveform );
+	}
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );

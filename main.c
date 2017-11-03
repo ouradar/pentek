@@ -315,7 +315,6 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     if (systemPreference->gateCount == 0 && systemPreference->fs > 0) {
         systemPreference->gateCount = 30000;
     }
-	RKLog("WARNING. DUC = %s\n", systemPreference->useDigitalUpConverter ? "True" : "False");
 
     return;
 }
