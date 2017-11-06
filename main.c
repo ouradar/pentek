@@ -117,7 +117,8 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreference->useDigitalUpConverter,      ParameterTypeBool,  1);
 	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreference->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
+	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreference->ddcDecimation,              ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
         processParameterInput(userPreference, verb, keyword, &systemPreference->triggerDelay[k], ParameterTypeUInt, 1);
@@ -443,6 +444,7 @@ int main(int argc, const char **argv) {
     systemPreferences->latitude = 35.181251;
     systemPreferences->longitude = -97.436752;
 	systemPreferences->FPGAFrequencyMHz = 200.0;
+	systemPreferences->ddcDecimation = 2;
 	systemPreferences->intermediateFrequencyMHz = 250.0;
 	systemPreferences->useDigitalUpConverter = true;
 	sprintf(systemPreferences->defaultWaveform, "s01");

@@ -244,7 +244,7 @@ void *dataCollector ( void *input )
             }
         }
 
-        if ( ! MOD->state & ModuleStateActive )
+        if ( ! ( MOD->state & ModuleStateActive ) )
         {
             break;
         }
@@ -1028,10 +1028,9 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     // Copy over the ifc, etc.
     MOD->exitCode = TRXD_EXIT_CODE_NO_ERROR;
-    //MOD->ifcArgs = ifcArgs;
 
-    // Other parameters that I added, we can use MOD->name from now on
-    strncpy ( MOD->name, name, 63);
+    // Other parameters to default. They all get can be modified before moduleInit()
+    strncpy ( MOD->name, name, 63 );
     MOD->verb = verb;
     MOD->useLoopback = false;
     MOD->useInternalClock = false;
@@ -1608,6 +1607,7 @@ int moduleInit ( MODULE_RESRC *MOD )
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
+		MOD->p716xDdcParams [ i ].decimation          = MOD->ddcDecimation;
         MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
@@ -1651,10 +1651,10 @@ int moduleInit ( MODULE_RESRC *MOD )
             RKLog ( ">%s ADC [%d] RAM path activated.\n", MOD->name, i );
         }
 
-        unsigned int actualDecimation = 0;
+        unsigned int actualDecimation = 1;
 
         // Somehow no returns from this function: Stage 2 FIR gets disabled after this funciton call if the decimation factor can be achieved with one stage
-        k = P716xCalcDdcStageDecimation ( MOD->ddcDecimation,
+		k = P716xCalcDdcStageDecimation ( MOD->ddcDecimation,
                                          &MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation,
                                          &MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation,
                                          &actualDecimation,
@@ -1669,10 +1669,10 @@ int moduleInit ( MODULE_RESRC *MOD )
         }
         else if ( MOD->verb )
         {
-            RKLog ( ">%s ADC [%d] decimation x%s   fs = %s MHz   (x%s + x%s)\n",
+            RKLog ( ">%s ADC [%d] decimation x%s   fs = %s MHz   (x%s, x%s)\n",
                    MOD->name, i, RKIntegerToCommaStyleString ( MOD->ddcDecimation ), RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
-                   RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ),
-                   RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) );
+                   MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ) : "-",
+				   MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) : "-");
         }
         MOD->fs_adc = MOD->p716xGlobalParams.clockAFreq / actualDecimation;
     }
@@ -2427,8 +2427,8 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ) );
     }
-    MOD->rxGateCount = (MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 400 ) / MOD->ddcDecimation;
-    MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount);
+    MOD->rxGateCount = ( MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 200 * MOD->ddcDecimation ) / MOD->ddcDecimation;
+    MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
 }
@@ -2443,6 +2443,16 @@ void stopPulsing ( MODULE_RESRC *MOD )
 {
     MOD->expectPulses = false;
     trigModuleStop ( MOD->trig );
+}
+
+void disableTransmitTrigger ( MODULE_RESRC *MOD )
+{
+	trigModuleDisable( MOD->trig, TRIG_PORT_TX );
+}
+
+void enableTransmitTrigger ( MODULE_RESRC *MOD )
+{
+	trigModuleEnable( MOD->trig, TRIG_PORT_TX );
 }
 
 #pragma mark - Waveform
@@ -2525,7 +2535,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     loadWaveform ( MOD, waveform );
 
     // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
-    RKWaveformDecimate ( waveform, MOD->ddcDecimation);
+    RKWaveformDecimate ( waveform, MOD->ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
 
     free ( waveform );
@@ -2601,7 +2611,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		sprintf( file, "%s.rkwav", name );
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
 		loadWaveform ( MOD, fileWaveform );
-		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation);
+		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
 		RKSetWaveform ( MOD->radar, fileWaveform );
 		RKWaveformFree( fileWaveform );
 	}

@@ -57,8 +57,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Change other values of MOD from default. Radar has default parameters in preference
     MOD->radar = radar;
-    MOD->ddcDecimation = 4;
-    MOD->maxRxGateCount = capacity;
+	MOD->maxRxGateCount = capacity;
+    MOD->ddcDecimation = systemPreferences->ddcDecimation;
 	MOD->boardFrequencyHz = 1.0e6 * systemPreferences->FPGAFrequencyMHz;
 	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
 	MOD->useDigitalUpConverter = systemPreferences->useDigitalUpConverter;
@@ -431,6 +431,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				m++;
 			}
+			disableTransmitTrigger(MOD);
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
@@ -447,6 +448,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				m++;
 			}
+			enableTransmitTrigger(MOD);
             if (k == m) {
                 sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
             } else {

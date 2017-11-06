@@ -63,7 +63,7 @@ enum ModuleState {
 
 typedef struct MODULE_RESRC
 {
-    char                   name[ 64 ];
+    char                   name [ 64 ];
     ModuleState            state;
 
     // Board Parameters: Addresses
@@ -94,24 +94,24 @@ typedef struct MODULE_RESRC
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
     PTK716X_DMA_HANDLE    *txDmaHandle;
-    PTK716X_DMA_BUFFER     txDmaBuf[ NUM_TX_DMA_BUFS ];
+    PTK716X_DMA_BUFFER     txDmaBuf [ NUM_TX_DMA_BUFS ];
     unsigned int           txBufSize;
     unsigned long          txTic;
     unsigned int           expectedTxCaptureCount;
     unsigned int           txDmaCount;
 
     // Board Parameters: Receive Parameters
-    P716x_ADC_CHAN_PARAMS  p716xAdcParams[ NUM_RX ];
-    P716x_DDC_CHAN_PARAMS  p716xDdcParams[ NUM_RX ];
-    PTK716X_DMA_HANDLE    *rxDmaHandle[ NUM_RX ];
-    PTK716X_DMA_BUFFER     rxDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Buffers for receive sample
-    PTK716X_DMA_BUFFER     mdDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Buffers for meta data
-    bool                   wrDmaBuf[ NUM_RX ][ NUM_RX_DMA_BUFS ];   // Write ready flag of the DMAs
+    P716x_ADC_CHAN_PARAMS  p716xAdcParams [ NUM_RX ];
+    P716x_DDC_CHAN_PARAMS  p716xDdcParams [ NUM_RX ];
+    PTK716X_DMA_HANDLE    *rxDmaHandle [ NUM_RX ];
+    PTK716X_DMA_BUFFER     rxDmaBuf [ NUM_RX ] [ NUM_RX_DMA_BUFS ];   // Buffers for receive sample
+    PTK716X_DMA_BUFFER     mdDmaBuf [ NUM_RX ] [ NUM_RX_DMA_BUFS ];   // Buffers for meta data
+    bool                   wrDmaBuf [ NUM_RX ] [ NUM_RX_DMA_BUFS ];   // Write ready flag of the DMAs
     unsigned int           ddcDecimation;
     unsigned int           rxBufSize;
-    unsigned int           dmaIndices[ NUM_RX ];
-    unsigned long          rxTic[ NUM_RX ][ NUM_RX_DMA_BUFS ];
-    unsigned long          rxLost[ NUM_RX ];
+    unsigned int           dmaIndices [ NUM_RX ];
+    unsigned long          rxTic [ NUM_RX ] [ NUM_RX_DMA_BUFS ];
+    unsigned long          rxLost [ NUM_RX ];
     unsigned long          rxOverrunCount;
     unsigned long          rxUnderrunCount;
 
@@ -139,10 +139,10 @@ typedef struct MODULE_RESRC
     int                    exitCode;
     sem_t                  semHead;
     sem_t                  *semRx;
-    unsigned int           triggerPadding[ TRIG_COUNT ];
-    char                   response[ RKMaximumStringLength ];
-    char                   waveform[ RKNameLength ];
-    pthread_mutex_t        rxMutex[ NUM_RX ];
+    unsigned int           triggerPadding [ TRIG_COUNT ];
+    char                   response [ RKMaximumStringLength ];
+    char                   waveform [ RKNameLength ];
+    pthread_mutex_t        rxMutex [ NUM_RX ];
     int                    rxBurstCount;
 
     // Built-in trigCounter only goes to 65536, use another higher-order counter here to increase the bit count
@@ -193,20 +193,20 @@ enum TRXD_EXIT_CODE {
 };
 
 // Surrogate workers
-void *dataCollector( void *input );
-void *boardBusMonitor( void *input );
+void *dataCollector ( void *input );
+void *boardBusMonitor ( void *input );
 
 // Transceiver module
-int PTKHLL_DeviceInit( MODULE_RESRC *moduleResrc );
-int moduleAllocVerbose( MODULE_RESRC **modRes, const int verb );
-int moduleAlloc( MODULE_RESRC **MOD );
-int moduleInit( MODULE_RESRC *MOD );
-int moduleFree( MODULE_RESRC *moduleResrc );
+int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc );
+int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb );
+int moduleAlloc ( MODULE_RESRC **MOD );
+int moduleInit ( MODULE_RESRC *MOD );
+int moduleFree ( MODULE_RESRC *moduleResrc );
 
-int rxInit( MODULE_RESRC *MOD );
-int txInit( MODULE_RESRC *MOD );
-int upload( MODULE_RESRC *MOD );
-int txInitWithRetry( MODULE_RESRC *MOD );
+int rxInit ( MODULE_RESRC *MOD );
+int txInit ( MODULE_RESRC *MOD );
+int upload ( MODULE_RESRC *MOD );
+int txInitWithRetry ( MODULE_RESRC *MOD );
 
 void startModule( MODULE_RESRC *MOD );
 void stopModule( MODULE_RESRC *MOD );
@@ -216,14 +216,16 @@ void waitUntilModuleEnded( MODULE_RESRC *MOD );
 void regDump ( MODULE_RESRC *MOD );
 
 // Trigger module
-void setPRT( MODULE_RESRC *MOD, const double period );
-void setDualPRT( MODULE_RESRC *MOD, const double period1, const double period2 );
-void startPulsing( MODULE_RESRC *MOD );
-void stopPulsing( MODULE_RESRC *MOD );
+void setPRT ( MODULE_RESRC *MOD, const double period );
+void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 );
+void startPulsing ( MODULE_RESRC *MOD );
+void stopPulsing ( MODULE_RESRC *MOD );
+void disableTransmitTrigger ( MODULE_RESRC *MOD );
+void enableTransmitTrigger ( MODULE_RESRC *MOD );
 
 // Waveforms
-int loadWaveform( MODULE_RESRC *MOD, RKWaveform *waveform );
-int makeHops( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count );
+int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform );
+int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count );
 int transmitWaveform ( MODULE_RESRC *MOD, const char *name );
 
 #endif // trxd_fn_h

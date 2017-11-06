@@ -32,6 +32,7 @@ typedef struct system_preference {
     bool           useDigitalUpConverter;
     float          intermediateFrequencyMHz;
     float          FPGAFrequencyMHz;
+	unsigned int   ddcDecimation;
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
     char           defaultWaveform[RKNameLength];
