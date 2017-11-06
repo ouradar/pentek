@@ -2608,7 +2608,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 	else
 	{
 		char file [ 256 ];
-		sprintf( file, "%s.rkwav", name );
+		sprintf( file, "waveforms/%s.rkwav", name );
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
 		loadWaveform ( MOD, fileWaveform );
 		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
