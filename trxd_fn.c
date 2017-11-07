@@ -2611,9 +2611,14 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		sprintf( file, "waveforms/%s.rkwav", name );
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
 		loadWaveform ( MOD, fileWaveform );
+		pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
 		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
 		RKSetWaveform ( MOD->radar, fileWaveform );
 		RKWaveformFree( fileWaveform );
+		RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name );
+		sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+		strcpy ( MOD->waveform, name );
+		RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
 	}
     txInitWithRetry ( MOD );
     rxInit ( MOD );
