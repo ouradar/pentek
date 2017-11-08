@@ -71,11 +71,10 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         MOD->trig->port[j].delay = systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
         MOD->triggerPadding[j] = systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
     }
-    MOD->trig->port[TRIG_PORT_RX].delay = systemPreferences->triggerDelay[TRIG_PORT_RX];
-    MOD->triggerPadding[TRIG_PORT_RX] = systemPreferences->triggerPadding[TRIG_PORT_RX];
     // Overide others that I don't want users to change at all
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
+    MOD->triggerPadding[TRIG_PORT_RX] = 0;
 
     MOD->powerOffset = systemPreferences->IFtoRFPowerOffsetdB;
     MOD->maximumDutyCycle = systemPreferences->maximumDutyCycle;
