@@ -212,7 +212,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-            while (u32++ < 5 && (config->noise[0] > 1000.0f || config->noise[1] > 1000.0f)) {
+            while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
@@ -443,7 +443,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-            while (u32++ < 5 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+            while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);

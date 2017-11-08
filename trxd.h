@@ -8,6 +8,8 @@
 #define ORANGE  "ff9900"
 #define GREEN   "00ff00"
 
+#define MAX_NOISE_POW 100.0f
+
 // User parameters in a struct
 typedef struct system_preference {
     char           name[RKNameLength];
