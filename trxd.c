@@ -74,6 +74,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     // Overide others that I don't want users to change at all
     MOD->trig->port[TRIG_PORT_SYNC].delay = 0;
     MOD->triggerPadding[TRIG_PORT_SYNC] = 0;
+    MOD->trig->port[TRIG_PORT_TX].delay = TRIG_DEFAULT_DELAY;
     MOD->triggerPadding[TRIG_PORT_RX] = 0;
 
     MOD->powerOffset = systemPreferences->IFtoRFPowerOffsetdB;
