@@ -69,17 +69,24 @@ void trigModuleRegDump(const TRIG_REG_ADDR trig) {
     }
 }
 
-void trigModuleEnable(TRIG_REG_ADDR trig, const uint8_t port) {
+void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t port) {
+	trig->trig_en &= ~(1 << port);
+	trig->control |= TRIG_CONTROL_UPDATE;
+	BaseboardDelayuS(10);
+	trig->control &= ~TRIG_CONTROL_UPDATE;
+}
+
+void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t port) {
     trig->trig_en |= (1 << port);
     trig->control |= TRIG_CONTROL_UPDATE;
     BaseboardDelayuS(10);
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 
-void trigModuleDisable(TRIG_REG_ADDR trig, const uint8_t port) {
-    trig->trig_en &= ~(1 << port);
-    trig->control |= TRIG_CONTROL_UPDATE;
-    BaseboardDelayuS(10);
-    trig->control &= ~TRIG_CONTROL_UPDATE;
+void trigModuleToggle(TRIG_REG_ADDR trig, const uint32_t mask) {
+	uint32_t set_mask = TRIG_ENABLE_ALL & mask;
+	trig->trig_en = (trig->trig_en & ~set_mask) | (~trig->trig_en & set_mask);
+	trig->control |= TRIG_CONTROL_UPDATE;
+	BaseboardDelayuS(10);
+	trig->control &= ~TRIG_CONTROL_UPDATE;
 }
-

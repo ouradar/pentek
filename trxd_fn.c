@@ -2447,12 +2447,17 @@ void stopPulsing ( MODULE_RESRC *MOD )
 
 void disableTransmitTrigger ( MODULE_RESRC *MOD )
 {
-	trigModuleDisable( MOD->trig, TRIG_PORT_TX );
+	trigModuleDisablePort ( MOD->trig, TRIG_PORT_TX );
 }
 
 void enableTransmitTrigger ( MODULE_RESRC *MOD )
 {
-	trigModuleEnable( MOD->trig, TRIG_PORT_TX );
+	trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );
+}
+
+void toggleTransmitTrigger ( MODULE_RESRC *MOD )
+{
+	trigModuleToggle ( MOD->trig, (1 << TRIG_PORT_TX) );
 }
 
 #pragma mark - Waveform

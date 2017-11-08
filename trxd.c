@@ -398,7 +398,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     }
                     break;
 
-                case 'y':
+				case 'x':
+					toggleTransmitTrigger(MOD);
+					sprintf(MOD->response, "ACK. TX trigger toggled." RKEOL);
+					break;
+
+				case 'y':
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. Transceiver started." RKEOL);
                     break;

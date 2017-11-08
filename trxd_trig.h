@@ -91,7 +91,8 @@ void trigModuleStop(TRIG_REG_ADDR trig);
 void trigModuleUpdate(TRIG_REG_ADDR trig);
 void trigModuleRegDump(const TRIG_REG_ADDR trig);
 
-void trigModuleEnable(TRIG_REG_ADDR trig, const uint8_t port);
-void trigModuleDisable(TRIG_REG_ADDR trig, const uint8_t port);
+void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t mask);
+void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t mask);
+void trigModuleToggle(TRIG_REG_ADDR trig, const uint32_t mask);
 
 #endif /* trxd_trig_h */

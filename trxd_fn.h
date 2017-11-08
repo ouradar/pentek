@@ -222,6 +222,7 @@ void startPulsing ( MODULE_RESRC *MOD );
 void stopPulsing ( MODULE_RESRC *MOD );
 void disableTransmitTrigger ( MODULE_RESRC *MOD );
 void enableTransmitTrigger ( MODULE_RESRC *MOD );
+void toggleTransmitTrigger ( MODULE_RESRC *MOD );
 
 // Waveforms
 int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform );
