@@ -33,6 +33,7 @@ typedef struct system_preference {
     float          intermediateFrequencyMHz;
     float          FPGAFrequencyMHz;
 	unsigned int   ddcDecimation;
+    unsigned int   triggerDelayRX;
     unsigned int   triggerDelay[TRIG_COUNT];
     unsigned int   triggerPadding[TRIG_COUNT];
     char           defaultWaveform[RKNameLength];

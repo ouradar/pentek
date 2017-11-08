@@ -119,6 +119,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
 	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreference->ddcDecimation,              ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
         processParameterInput(userPreference, verb, keyword, &systemPreference->triggerDelay[k], ParameterTypeUInt, 1);

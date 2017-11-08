@@ -2612,6 +2612,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
 		loadWaveform ( MOD, fileWaveform );
 		pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
+		RKWaveformDownConvert( fileWaveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
 		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
 		RKSetWaveform ( MOD->radar, fileWaveform );
 		RKWaveformFree( fileWaveform );
