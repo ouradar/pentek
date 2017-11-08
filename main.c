@@ -435,8 +435,8 @@ int main(int argc, const char **argv) {
         systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
         systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
     }
-    systemPreferences->triggerPadding[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
-    systemPreferences->triggerPadding[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
+    systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
+    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     systemPreferences->fs = 50000000;
     systemPreferences->prf = 5000;
     systemPreferences->coresForPulseCompression = 6;
