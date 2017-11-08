@@ -87,14 +87,19 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     transmitWaveform(MOD, "s1");
 
+	disableTransmitTrigger(MOD);
+
     waitForSamples(MOD, 250);
     
-    transmitWaveform(MOD, systemPreferences->defaultWaveform);
+	transmitWaveform(MOD, systemPreferences->defaultWaveform);
 
     waitForSamples(MOD, 250);
 
-    startBoardMonitor(MOD);
-    startPulseMonitor(MOD);
+	enableTransmitTrigger(MOD);
+
+	startBoardMonitor(MOD);
+
+	startPulseMonitor(MOD);
 
     return (RKTransceiver *)MOD;
 }
@@ -194,7 +199,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			if (MOD->useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 			}
-			//trigModuleDisable(MOD->trig, TRIG_PORT_TX);
+			disableTransmitTrigger(MOD);
             tic = MOD->tic + 500;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
@@ -207,11 +212,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-            while (u32++ < 5 && (config->noise[0] > 10.0f || config->noise[1] > 10.0f)) {
+            while (u32++ < 5 && (config->noise[0] > 1000.0f || config->noise[1] > 1000.0f)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
             }
+			enableTransmitTrigger(MOD);
             sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2" RKEOL, config->noise[0], config->noise[1]);
             break;
 
