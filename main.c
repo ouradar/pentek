@@ -120,6 +120,7 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
 	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreference->ddcDecimation,              ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreference->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
         processParameterInput(userPreference, verb, keyword, &systemPreference->triggerDelay[k], ParameterTypeUInt, 1);
@@ -430,10 +431,14 @@ int main(int argc, const char **argv) {
     SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
     memset(systemPreferences, 0, sizeof(SystemPreference));
     // External IO pins to have default delay
-    for (k = 0; k < 8; k++) {
+    for (k = 0; k < TRIG_COUNT; k++) {
         systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
         systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
     }
+    systemPreferences->triggerDelay[TRIG_PORT_SYNC] = 0;
+    systemPreferences->triggerPadding[TRIG_PORT_SYNC] = 0;
+    systemPreferences->triggerPadding[TRIG_PORT_TX] = 0;
+    systemPreferences->triggerPadding[TRIG_PORT_RX] = 0;
     systemPreferences->fs = 50000000;
     systemPreferences->prf = 5000;
     systemPreferences->coresForPulseCompression = 6;
