@@ -431,14 +431,12 @@ int main(int argc, const char **argv) {
     SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
     memset(systemPreferences, 0, sizeof(SystemPreference));
     // External IO pins to have default delay
-    for (k = 0; k < TRIG_COUNT; k++) {
+    for (k = 0; k < 8; k++) {
         systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
         systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
     }
-    systemPreferences->triggerDelay[TRIG_PORT_SYNC] = 0;
-    systemPreferences->triggerPadding[TRIG_PORT_SYNC] = 0;
-    systemPreferences->triggerPadding[TRIG_PORT_TX] = 0;
-    systemPreferences->triggerPadding[TRIG_PORT_RX] = 0;
+    systemPreferences->triggerPadding[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
+    systemPreferences->triggerPadding[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     systemPreferences->fs = 50000000;
     systemPreferences->prf = 5000;
     systemPreferences->coresForPulseCompression = 6;
