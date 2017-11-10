@@ -94,12 +94,12 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
     RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
 
-    processStringInput(userPreference, verb, "Name",       systemPreference->name);
-    processStringInput(userPreference, verb, "FilePrefix", systemPreference->filePrefix);
-    processStringInput(userPreference, verb, "DataPath",   systemPreference->dataPath);
+    processStringInput(userPreference, verb, "Name",       systemPreference->desc.name);
+    processStringInput(userPreference, verb, "FilePrefix", systemPreference->desc.filePrefix);
+    processStringInput(userPreference, verb, "DataPath",   systemPreference->desc.dataPath);
     processStringInput(userPreference, verb, "PedzyHost",  systemPreference->pedzyHost);
     processStringInput(userPreference, verb, "TweetaHost", systemPreference->tweetaHost);
-    processParameterInput(userPreference, verb, "Wavelength", &systemPreference->wavelength, ParameterTypeDouble, 1);
+    processParameterInput(userPreference, verb, "Wavelength", &systemPreference->desc.wavelength, ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreference->noise[0][0] = values[0];
     systemPreference->noise[1][0] = values[1];
@@ -151,10 +151,8 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
         {"lean-system"           , no_argument      , NULL, 'L'},
         {"medium-system"         , no_argument      , NULL, 'M'},
         {"test-pulse-compression", optional_argument, NULL, 'P'},
-        {"test-one-ray"          , no_argument      , NULL, 'R'},
-        {"test-processor"        , no_argument      , NULL, 'Q'},
         {"test-simd"             , optional_argument, NULL, 'S'},
-        {"show-types"            , no_argument      , NULL, 'T'},
+        {"timing-check"          , no_argument      , NULL, 'T'},
         {"test-parse-values"     , no_argument      , NULL, 'U'},
 		{"show-preferences"      , no_argument      , NULL, 'X'},
         {"azimuth"               , required_argument, NULL, 'a'}, // ASCII 97 - 122 : a - z
@@ -221,10 +219,6 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 systemPreference->coresForPulseCompression = 6;
                 systemPreference->coresForProductGenerator = 4;
                 break;
-            case 'R':
-                RKTestOneRay();
-                exit(EXIT_SUCCESS);
-                break;
             case 'S':
                 // SIMD Tests
                 k = RKTestSIMDFlagNull;
@@ -241,15 +235,9 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 RKTestSIMD(k);
                 exit(EXIT_SUCCESS);
                 break;
-            case 'Q':
-                RKTestProcessorSpeed();
-                exit(EXIT_SUCCESS);
-                break;
-            case 'T':
-                printf("Option T\n");
-                RKShowTypeSizes();
-                exit(EXIT_FAILURE);
-                break;
+			case 'T':
+				systemPreference->desc.initFlags |= RKInitFlagShowClockOffset;
+				break;
             case 'U':
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
@@ -427,9 +415,26 @@ int main(int argc, const char **argv) {
 	int j;
     int k;
 
-    // Allocate a system preference struct
+	// Logging parameters
+	RKSetProgramName("trxd");
+	RKSetUseDailyLog(true);
+	RKSetWantScreenOutput(true);
+	RKLog("Version %s\n", TRXD_VERSION);
+
+	// Allocate a system preference struct
     SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
     memset(systemPreferences, 0, sizeof(SystemPreference));
+
+	// Set some initial values
+    systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
+    systemPreferences->desc.pulseToRayRatio = 10;
+    systemPreferences->desc.pulseBufferDepth = 10000;
+    systemPreferences->desc.rayBufferDepth = 3600;
+	systemPreferences->desc.latitude = 35.181251;
+	systemPreferences->desc.longitude = -97.436752;
+	systemPreferences->desc.radarHeight = 2.5f;
+	systemPreferences->desc.wavelength = 0.03f;
+
     // External IO pins to have default delay
     for (k = 0; k < 8; k++) {
         systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
@@ -445,8 +450,6 @@ int main(int argc, const char **argv) {
     systemPreferences->noise[1][0] = 1.0f;
     systemPreferences->calibrationZ[0][0] = -50.0f;
     systemPreferences->calibrationZ[1][0] = -50.0f;
-    systemPreferences->latitude = 35.181251;
-    systemPreferences->longitude = -97.436752;
 	systemPreferences->FPGAFrequencyMHz = 200.0;
 	systemPreferences->ddcDecimation = 2;
 	systemPreferences->intermediateFrequencyMHz = 250.0;
@@ -462,31 +465,12 @@ int main(int argc, const char **argv) {
 	// Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 
-    // Logging parameters
-    RKSetProgramName("trxd");
-    RKSetWantScreenOutput(true);
-    RKSetUseDailyLog(true);
-    if (strlen(systemPreferences->dataPath)) {
-        RKSetRootFolder(systemPreferences->dataPath);
-    }
-    RKLog("Version %s\n", TRXD_VERSION);
+    // Condition / derive some other variables in RadarDesc
+    systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
 
-    // Build an initialization description
-    RKRadarDesc desc;
-    memset(&desc, 0, sizeof(RKRadarDesc));
-    desc.initFlags = RKInitFlagAllocEverything;
-    desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
-    desc.pulseToRayRatio = 10;
-    desc.pulseBufferDepth = 10000;
-    desc.rayBufferDepth = 3600;
-    desc.latitude = systemPreferences->latitude;
-    desc.longitude = systemPreferences->longitude;
-    desc.radarHeight = 2.5f;
-    desc.wavelength = systemPreferences->wavelength;
-    strcpy(desc.name, systemPreferences->name);
-    strcpy(desc.filePrefix, systemPreferences->filePrefix);
-    strcpy(desc.dataPath, systemPreferences->dataPath);
-    myRadar = RKInitWithDesc(desc);
+	printf("Initializing %s ...\n", systemPreferences->desc.name);
+
+    myRadar = RKInitWithDesc(systemPreferences->desc);
 
     if (myRadar == NULL) {
         RKLog("Error. Could not allocate radar.\n");

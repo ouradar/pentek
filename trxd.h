@@ -12,13 +12,7 @@
 
 // User parameters in a struct
 typedef struct system_preference {
-    char           name[RKNameLength];
-    char           filePrefix[RKNameLength];
-    char           dataPath[RKNameLength];
-    float          wavelength;
-    double         latitude;
-    double         longitude;
-    float          heading;
+	RKRadarDesc    desc;
     char           pedzyHost[RKNameLength];
     char           tweetaHost[RKNameLength];
     float          noise[2][RKMaxFilterCount];
@@ -39,7 +33,7 @@ typedef struct system_preference {
     unsigned int   triggerPadding[TRIG_COUNT];
     char           defaultWaveform[RKNameLength];
     char           defaultPedestalMode[RKNameLength];
-    RKControl      controls[64];
+    RKControl      controls[RKControlCount];
     int            coresForPulseCompression;
     int            coresForProductGenerator;
     int            prf;
