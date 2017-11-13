@@ -369,7 +369,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
                         sprintf(MOD->response, "ACK. Trig[%d] delay -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->trig->port[key].delay = value;
                         trigModuleUpdate(MOD->trig);
                     } else if (k == 1) {
@@ -382,7 +381,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
                         sprintf(MOD->response, "ACK. Trig[%d] padding -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->triggerPadding[key] = value;
                         MOD->trig->port[key].width = MOD->txGateCount + MOD->triggerPadding[key];
                         trigModuleUpdate(MOD->trig);
@@ -396,7 +394,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     k = sscanf(input + 2, "%d %d", &key, &value);
                     if (k == 2) {
                         sprintf(MOD->response, "ACK. Trig[%d] width -> %d" RKEOL, key, value);
-                        RKLog("%s %s", MOD->name, MOD->response);
                         MOD->trig->port[key].width = value;
                         trigModuleUpdate(MOD->trig);
                     } else if (k == 1) {
@@ -424,7 +421,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     sprintf(MOD->response, "NAK. Unsupported command." RKEOL);
                     break;
             }
-            RKLog("%s %s", MOD->name, MOD->response);
+            //RKLog("%s %s", MOD->name, MOD->response);
             break;
 
         case 'w':

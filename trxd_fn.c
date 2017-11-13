@@ -32,7 +32,7 @@ int healthToEnum ( double x, double lowLevel, double warningLevel, double critic
 {
     if (x < lowLevel)
     {
-        return RKStatusEnumTooLow;
+        return RKStatusEnumLow;
     }
     else if (x < warningLevel)
     {
@@ -447,7 +447,9 @@ void *boardMonitor ( void *input )
     int rxTicIdx = 0;
 
     // Correction factors measured on March, 2017 to get true power measurements to the ADC.
-    const float powCor [ 2 ] = { -80.9f, -80.3f };
+    // const float powCor [ 2 ] = { -80.9f, -80.3f };
+	// Opted to use the design value ~80.0
+	const float powCor = -80.0f;
 
     while ( MOD->state & ModuleStateBoardMonitorActive )
     {
@@ -605,9 +607,9 @@ void *boardMonitor ( void *input )
 
         for ( p = 0; p < 2; p++ )
         {
-            powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + powCor [ p ];
-            powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + powCor [ p ];
-            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor [ p ];  // Normal number should be 3.0 dBm
+            powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + powCor;
+            powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + powCor;
+            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor;  // Normal number should be 3.0 dBm
         }
 
         // PRF from received pulses from channel 0
@@ -656,8 +658,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
-                 powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 0 ], 0.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                 powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 1 ], 0.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                 powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->powerOffset, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.8f ? 0 : 1,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
@@ -665,6 +667,7 @@ void *boardMonitor ( void *input )
                  probeCount++ );
         RKSetHealthReady ( radar, health );
 
+		//printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
         if ( MOD->verb > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )
         {
             RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  powMin[ 1 ], lowPowerCount++, probeCount );
@@ -2476,7 +2479,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
-    MOD->txGateCount = min ( waveform->depth, MOD->maxRxGateCount );
+    MOD->txGateCount = min ( waveform->depth, MOD->maxRxGateCount * MOD->ddcDecimation );
+
     MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
     MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->ddcDecimation;
 
@@ -2616,11 +2620,11 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		sprintf( file, "waveforms/%s.rkwav", name );
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
 		loadWaveform ( MOD, fileWaveform );
-		pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
 		RKWaveformDownConvert( fileWaveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
 		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
 		RKSetWaveform ( MOD->radar, fileWaveform );
 		RKWaveformFree( fileWaveform );
+		pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
 		RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
 		sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
 		strcpy ( MOD->waveform, name );
