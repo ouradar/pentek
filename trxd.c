@@ -10,7 +10,7 @@
 #include "trxd_trig.c"
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
-    int j, k;
+    int j;
     MODULE_RESRC *MOD = NULL;
 
     // Allocate and initialize the transceiver board

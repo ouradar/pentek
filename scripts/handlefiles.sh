@@ -35,7 +35,7 @@ slog ${afile}
 
 cmd="${LDMBIN}/pqinsert ${folder}/${afile}"
 eval ${cmd}
-# slog ${cmd}
+#slog ${cmd}
 
 # Make a copy to the NAS
 if grep -qs 'raxpol-nas' /proc/mounts; then
