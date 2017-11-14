@@ -417,9 +417,7 @@ int main(int argc, const char **argv) {
 
 	// Logging parameters
 	RKSetProgramName("trxd");
-	RKSetUseDailyLog(true);
 	RKSetWantScreenOutput(true);
-	RKLog("Version %s\n", TRXD_VERSION);
 
 	// Allocate a system preference struct
     SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
@@ -465,13 +463,15 @@ int main(int argc, const char **argv) {
 	// Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 
+	// Set the root folder for raw data, moment, health log, etc.
+	RKSetRootFolder(systemPreferences->desc.dataPath);
+	RKLog("Version %s\n", TRXD_VERSION);
+
     // Condition / derive some other variables in RadarDesc
     systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
 
-	printf("Initializing %s ...\n", systemPreferences->desc.name);
-
+	// Initialize a radar
     myRadar = RKInitWithDesc(systemPreferences->desc);
-
     if (myRadar == NULL) {
         RKLog("Error. Could not allocate radar.\n");
         exit(EXIT_FAILURE);
