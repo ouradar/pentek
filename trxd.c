@@ -485,7 +485,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				m++;
 			}
-            radar->transceiverExec(radar->transceiver, "w h4011", MOD->response);
+			sprintf(MOD->command, "w %s" RKEOL, pref->defaultWaveform);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
@@ -517,6 +517,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				m++;
 			}
+			transmitWaveform(MOD, "s01");
+			disableTransmitTrigger(MOD);
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything stops." RKEOL);
             } else {

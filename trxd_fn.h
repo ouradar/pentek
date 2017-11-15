@@ -140,6 +140,7 @@ typedef struct MODULE_RESRC
     sem_t                  semHead;
     sem_t                  *semRx;
     unsigned int           triggerPadding [ TRIG_COUNT ];
+	char                   command [ RKMaximumStringLength ];
     char                   response [ RKMaximumStringLength ];
     char                   waveform [ RKNameLength ];
     pthread_mutex_t        rxMutex [ NUM_RX ];

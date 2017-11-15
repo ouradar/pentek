@@ -576,7 +576,7 @@ void *boardMonitor ( void *input )
             for ( p = 0; p < 2; p++ )                            // H & V polarizations
             {
                 u = RKGetInt16CDataFromPulse( pulse, p );        // Current polarization of interest at index p
-                u += (MOD->rxTxGateCount / 2 - 1);               // Jump to N gates to be at the middle of a pulse
+                u += (MAX(0, MOD->rxTxGateCount / 2 - 1));       // Jump to N gates to be at the middle of a pulse
 //                if (p == 1)
 //                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 3; i++ )
