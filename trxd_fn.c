@@ -2463,6 +2463,11 @@ void toggleTransmitTrigger ( MODULE_RESRC *MOD )
 	trigModuleToggle ( MOD->trig, (1 << TRIG_PORT_TX) );
 }
 
+bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD )
+{
+	return trigModuleIsTxEnabled ( MOD->trig );
+}
+
 #pragma mark - Waveform
 
 // This function should follow by txInit()

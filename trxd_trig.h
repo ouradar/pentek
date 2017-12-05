@@ -95,4 +95,6 @@ void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t mask);
 void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t mask);
 void trigModuleToggle(TRIG_REG_ADDR trig, const uint32_t mask);
 
+bool trigModuleIsTxEnabled(TRIG_REG_ADDR trig);
+
 #endif /* trxd_trig_h */

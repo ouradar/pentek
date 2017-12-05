@@ -90,3 +90,7 @@ void trigModuleToggle(TRIG_REG_ADDR trig, const uint32_t mask) {
 	BaseboardDelayuS(10);
 	trig->control &= ~TRIG_CONTROL_UPDATE;
 }
+
+bool trigModuleIsTxEnabled(TRIG_REG_ADDR trig) {
+	return trig->trig_en & (1 << TRIG_PORT_TX);
+}

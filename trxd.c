@@ -199,7 +199,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			if (MOD->useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 			}
-			disableTransmitTrigger(MOD);
+			k = isTransmitTriggerEnabled(MOD);
+			if (k) {
+				disableTransmitTrigger(MOD);
+			}
+			// Wait for 500 pulses to come in
             tic = MOD->tic + 500;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
@@ -217,7 +221,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
             }
-			enableTransmitTrigger(MOD);
+			if (k) {
+				enableTransmitTrigger(MOD);
+			}
             sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2" RKEOL, config->noise[0], config->noise[1]);
             break;
 
