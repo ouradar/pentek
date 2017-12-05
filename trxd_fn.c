@@ -2419,14 +2419,14 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->trig->prt_2 = ( uint32_t )( round ( MOD->p716xGlobalParams.brdClkFreq * period2 ) );
     if ( MOD->prt_1 != MOD->prt_2 )
     {
-        RKLog( "%s PRF_1 = " UNDERLINE( "%s Hz) " ) " (%s)   PRF_2 = " UNDERLINE( "%s Hz" ) " (%s)",
+        RKLog( "%s PRF_1 = " UNDERLINE( "%s Hz) " ) " (%s)   PRF_2 = " UNDERLINE( "%s Hz" ) " (%s)\n",
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ),
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_2 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_2 ) );
     }
     else if ( MOD->verb )
     {
-        RKLog( "%s PRF = \033[4m%s Hz\033[24m (FPGA count = %s)",
+        RKLog( "%s PRF = \033[4m%s Hz\033[24m (FPGA count = %s)\n",
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ) );
     }
@@ -2530,7 +2530,8 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 {
     const int pwn = pulsewidth * MOD->fs_dac;
 
-    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
+//    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
+	RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
 
     // Make a waveform for DAC
 	if ( MOD->useDigitalUpConverter )
@@ -2541,14 +2542,50 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 	{
 		RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, MOD->intermediateFrequencyHz, bandwidth );
 	}
+
+	// Load to Pentek board
     loadWaveform ( MOD, waveform );
 
-    // Since the rate of DAC and ADC is exactly MOD->ddcDecimation, we can just decimate
+	// Derive match filter: The rate of DAC to ADC is MOD->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+	if ( !MOD->useDigitalUpConverter )
+	{
+		RKWaveformDownConvert( waveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
+	}
     RKWaveformDecimate ( waveform, MOD->ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
 
-    free ( waveform );
+	RKWaveformFree ( waveform );
     return 0;
+}
+
+int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
+{
+	const int pwn = pulsewidth * MOD->fs_dac;
+
+	RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
+
+	if ( MOD->useDigitalUpConverter )
+	{
+		RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, pulsewidth, bandwidth );
+	}
+	else
+	{
+		RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, MOD->intermediateFrequencyHz - 0.5 * bandwidth, pulsewidth, bandwidth );
+	}
+
+	// Load to Pentek board
+	loadWaveform ( MOD, waveform );
+
+	// Derive match filter: The rate of DAC to ADC is MOD->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+	if ( !MOD->useDigitalUpConverter )
+	{
+		RKWaveformDownConvert( waveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
+	}
+	RKWaveformDecimate ( waveform, MOD->ddcDecimation );
+	RKSetWaveform ( MOD->radar, waveform );
+
+	RKWaveformFree ( waveform );
+	return 0;
 }
 
 //
@@ -2592,7 +2629,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
             pulsewidth = 0.5;
         }
         makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
-        RKLog ( "%s Waveform '%s' --> %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
+        RKLog ( "%s Waveform '%s' --> Frequency Hopping %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
@@ -2607,7 +2644,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strncpy ( bb, name + 1, 3 );            // [WWW]
         pulsewidth = atof ( bb );
         makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
-        RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
+        RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
@@ -2625,7 +2662,8 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		{
 			pulsewidth = 1.0;
 		}
-		RKLog ( "%s Waveform '%s' --> %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
+		makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
+		RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
 		sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
 		strcpy ( MOD->waveform, name );
 		RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
@@ -2635,16 +2673,28 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		char file [ 256 ];
 		sprintf( file, "waveforms/%s.rkwav", name );
 		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
-		loadWaveform ( MOD, fileWaveform );
-		RKWaveformDownConvert( fileWaveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
-		RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
-		RKSetWaveform ( MOD->radar, fileWaveform );
-		RKWaveformFree( fileWaveform );
-		pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
-		RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
-		sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-		strcpy ( MOD->waveform, name );
-		RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+		if ( fileWaveform )
+		{
+			loadWaveform ( MOD, fileWaveform );
+			if ( !MOD->useDigitalUpConverter )
+			{
+				RKWaveformDownConvert( fileWaveform, 2.0 * M_PI * MOD->intermediateFrequencyHz / MOD->p716xGlobalParams.clockBFreq );
+			}
+			RKWaveformDecimate ( fileWaveform, MOD->ddcDecimation );
+			RKSetWaveform ( MOD->radar, fileWaveform );
+			RKWaveformFree( fileWaveform );
+			pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
+			RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
+			sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+			strcpy ( MOD->waveform, name );
+			RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+		}
+		else
+		{
+			RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
+			sprintf ( MOD->response, "NAK. Waveform '%s' not found.\n", MOD->name, name );
+			return;
+		}
 	}
     txInitWithRetry ( MOD );
     rxInit ( MOD );
