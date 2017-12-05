@@ -433,27 +433,29 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			}
 			disableTransmitTrigger(MOD);
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-            RKMeasureNoise(radar);
-            config = RKGetLatestConfig(radar);
-            u32 = 0;
-            while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
-                usleep(10000);
-                RKMeasureNoise(radar);
-                config = RKGetLatestConfig(radar);
-            }
-			if (MOD->useCPITWT) {
-				radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
+			if (!strncmp(MOD->response, "ACK", 3)) {
+				RKMeasureNoise(radar);
+				config = RKGetLatestConfig(radar);
+				u32 = 0;
+				while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
+					usleep(10000);
+					RKMeasureNoise(radar);
+					config = RKGetLatestConfig(radar);
 				}
-				m++;
+				if (MOD->useCPITWT) {
+					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+					if (!strncmp(MOD->response, "ACK", 3)) {
+						k++;
+					}
+					m++;
+				}
+				enableTransmitTrigger(MOD);
+				if (k == m) {
+					sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
+					break;
+				}
 			}
-			enableTransmitTrigger(MOD);
-            if (k == m) {
-                sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
-            } else {
-                sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
-            }
+			sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
             break;
             
         case 'x':
@@ -533,8 +535,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
     if (feedback != NULL) {
         strcpy(feedback, MOD->response);
-		RKStripTail(feedback);
-		RKLog("%s %s\n", MOD->name, feedback);
+		RKStripTail(MOD->response);
+		RKLog("%s %s\n", MOD->name, MOD->response);
     }
     return 0;
 }

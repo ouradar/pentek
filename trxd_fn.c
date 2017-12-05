@@ -2576,8 +2576,8 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         stopModule ( MOD );
     }
 
-    if (name [ 0 ] == 'h') {
-
+    if (name [ 0 ] == 'h')
+	{
         // Hop type
         strncpy( bb, name + 1, 2 );          // [BB]
         strncpy( hh, name + 3, 2 );          // [HH]
@@ -2596,12 +2596,10 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
-
     }
     else if ( name [ 0 ] == 'w' )
     {
         // Windowed LFM
-
     }
     else if ( name [ 0 ] == 's' )
     {
@@ -2610,10 +2608,28 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         pulsewidth = atof ( bb );
         makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
         RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
-        sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
+	else if ( name [ 0 ] == 'q' )
+	{
+		// Linear frequency modulation
+		strncpy( bb, name + 1, 2 );            // [BB]
+		bandwidth = atof ( bb );               // bandwidth
+		if ( name [ 3 ] != '\0' )
+		{
+			pulsewidth = atof ( name + 3 );    // pulsewidth
+		}
+		else
+		{
+			pulsewidth = 1.0;
+		}
+		RKLog ( "%s Waveform '%s' --> %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
+		sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+		strcpy ( MOD->waveform, name );
+		RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+	}
 	else
 	{
 		char file [ 256 ];
