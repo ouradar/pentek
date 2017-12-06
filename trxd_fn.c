@@ -1033,8 +1033,6 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     // Other parameters to default. They all get can be modified before moduleInit()
     strncpy ( MOD->name, name, 63 );
-    MOD->useLoopback = false;
-    MOD->useInternalClock = false;
     MOD->showSemaphoreTic = false;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
@@ -1284,7 +1282,7 @@ int moduleInit ( MODULE_RESRC *MOD )
 	MOD->p716xGlobalParams.clockAFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // ADC's maximum input rate is 200 MHz
 	MOD->p716xGlobalParams.clockBFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // DAC's maximum input rate is 250 MHz
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;                 // Always enable to VCXO
-    if ( MOD->useInternalClock )                                                                           // Internal clock
+    if ( MOD->systemPreferences.useInternalClock )                                                         // Internal clock
     {
         MOD->p716xGlobalParams.extRefClkFreq               = 0.0;
         MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
@@ -1345,7 +1343,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     }
 
     // Wait for clocks to lock
-    if ( ! MOD->useInternalClock )
+    if ( ! MOD->systemPreferences.useInternalClock )
     {
         RKLog ( "%s Waiting for reference clock to lock ...\n", MOD->name );
         k = 0;
@@ -1588,9 +1586,9 @@ int moduleInit ( MODULE_RESRC *MOD )
 
     // -------------------------------------------------- ADC / DDC parameters --------------------------------------------------
 
-    if ( MOD->systemPreferences.verbose && MOD->useLoopback )
+    if ( MOD->systemPreferences.verbose && MOD->systemPreferences.useLoopback )
     {
-		RKLog( "%s Use loopback = %s\n", MOD->name, MOD->useLoopback ? "True" : "False" );
+		RKLog( "%s Use loopback = %s\n", MOD->name, MOD->systemPreferences.useLoopback ? "True" : "False" );
     }
 
     for ( i = 0; i < NUM_RX; i++ )
@@ -1605,7 +1603,7 @@ int moduleInit ( MODULE_RESRC *MOD )
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
 		MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences.ddcDecimation;
-        MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
+        MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->systemPreferences.useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
         MOD->p716xDdcParams [ i ].freqLdMode          = P716x_DDC_CH_CTRL1_FREQ_LOAD_ON_SYNC;

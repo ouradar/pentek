@@ -4,6 +4,13 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 //
+// 1.3   - Coordinated TX triggers to include HPA, LNA and RX
+//       - Incorporated LFM waveforms generation using qBBNN convention
+//       - Incorporated RadarKit LFM digital conversion for match filter
+//       - Incorporated system preferences into MOD structure
+//       - Improved noise measurements
+//       - General bug fixes
+//
 // 1.2   - Added support for PX-1000
 //       - Warn when no 10-MHz clock is present
 //       - User changeable FPGA board frequency
@@ -43,7 +50,7 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.2"
+#define TRXD_VERSION                "1.3"
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)

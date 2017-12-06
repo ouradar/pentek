@@ -120,14 +120,6 @@ typedef struct MODULE_RESRC
     TRIG_REG_ADDR          trig;
     void                  *nextDev;
 
-	// Board Parameters: Clocks (only used during initialization)
-//	double                 boardFrequencyHz;
-//	double                 intermediateFrequencyHz;
-//	bool                   useDigitalUpConverter;
-//	bool                   useLEDButton;
-//	bool                   useCPITWT;
-//	bool                   useXLNPowerSupply;
-
     // Board Parameters: Transmit Parameters
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
     DAC5688_PARAMS         dac5688Params;
@@ -170,8 +162,6 @@ typedef struct MODULE_RESRC
     unsigned int           rxTxGateCount;     // Transmit sample count after DDC (include decimation)
     unsigned int           rxGateCount;       // Receive sample count of each pulse
     unsigned int           maxRxGateCount;
-    bool                   useLoopback;
-    bool                   useInternalClock;
     bool                   showSemaphoreTic;
     bool                   expectPulses;
     int                    exitCode;
