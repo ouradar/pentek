@@ -55,6 +55,44 @@ enum ModuleState {
     ModuleStatePulseMonitorActive      = (1 << 12)
 };
 
+// User parameters in a struct
+typedef struct system_preferences {
+	RKRadarDesc    desc;
+	char           pedzyHost[RKNameLength];
+	char           tweetaHost[RKNameLength];
+	float          noise[2][RKMaxFilterCount];
+	float          calibrationZ[2][RKMaxFilterCount];
+	float          calibrationD[RKMaxFilterCount];
+	float          calibrationP[RKMaxFilterCount];
+	float          SNRThreshold;
+	float          IFtoRFPowerOffsetdB;
+	float          maximumDutyCycle;
+	bool           useLEDButton;
+	bool           useCPITWT;
+	bool           useXLNPowerSupply;
+	bool           useDigitalUpConverter;
+	float          intermediateFrequencyMHz;
+	float          FPGAFrequencyMHz;
+	unsigned int   ddcDecimation;
+	unsigned int   triggerDelay[TRIG_COUNT];
+	unsigned int   triggerPadding[TRIG_COUNT];
+	unsigned int   triggerRXSwitchMask;
+	unsigned int   triggerHPASwitchMask;
+	unsigned int   triggerLNASwitchMask;
+	char           defaultWaveform[RKNameLength];
+	char           defaultPedestalMode[RKNameLength];
+	RKControl      controls[RKControlCount];
+	int            coresForPulseCompression;
+	int            coresForProductGenerator;
+	int            prf;
+	int            fs;
+	int            gateCount;
+	int            verbose;
+	bool           doNotWrite;
+	bool           useLoopback;
+	bool           useInternalClock;
+	bool           recordRawData;
+} SystemPreferences;
 
 // Some notes for convenient reference:
 // MODULE_RESOURCES - structure type defination; contains module ID, BAR addresses, etc., as follows:
@@ -83,12 +121,12 @@ typedef struct MODULE_RESRC
     void                  *nextDev;
 
 	// Board Parameters: Clocks (only used during initialization)
-	double                 boardFrequencyHz;
-	double                 intermediateFrequencyHz;
-	bool                   useDigitalUpConverter;
-	bool                   useLEDButton;
-	bool                   useCPITWT;
-	bool                   useXLNPowerSupply;
+//	double                 boardFrequencyHz;
+//	double                 intermediateFrequencyHz;
+//	bool                   useDigitalUpConverter;
+//	bool                   useLEDButton;
+//	bool                   useCPITWT;
+//	bool                   useXLNPowerSupply;
 
     // Board Parameters: Transmit Parameters
     P716x_DAC_CHAN_PARAMS  p716xDacParams;
@@ -117,15 +155,15 @@ typedef struct MODULE_RESRC
 
     // Board Parameters: Health
     P716x_SYS_MON_VALUES   sysMonValues;
-    
+
+	// System preference
+	SystemPreferences      systemPreferences;
+
     // User Space
-    int                    verb;
     double                 fs_adc;
     double                 fs_dac;
     double                 prt_1;
     double                 prt_2;
-    double                 powerOffset;
-    double                 maximumDutyCycle;
     double                 measuredPRF;
     int                    operate;
     unsigned int           txGateCount;       // Transmit sample count in DAC clock
@@ -158,7 +196,6 @@ typedef struct MODULE_RESRC
     pthread_mutex_t        mutex;
     FILE                  *fid;
     RKRadar               *radar;
-    void                  *userResource;
 } MODULE_RESRC;
 
 enum TRXD_EXIT_CODE {

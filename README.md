@@ -1,7 +1,7 @@
 PX-10k Transceiver Software
 ===========================
 
-The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA.
+The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific.
 
 ### Key Specifications ###
 - Three 200-MHz 16-bit ADC (Min. x2 decimation, Max. BW = 100 MHz)

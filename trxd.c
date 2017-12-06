@@ -19,7 +19,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-    SystemPreference *systemPreferences = (SystemPreference *)input;
+	// Just copy over the system preference.
+	memcpy(&MOD->systemPreferences, input, sizeof(SystemPreferences));
 
     // Default parameters
     double prt = 0.001;
@@ -27,55 +28,37 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     int gateCount = capacity;
 
     // Parse out input parameters
-    if (systemPreferences->prf) {
-        prt = 1.0 / systemPreferences->prf;
+    if (MOD->systemPreferences.prf > 0) {
+        prt = 1.0 / MOD->systemPreferences.prf;
         if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
             RKLog(">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString((long)(1.0f / prt)));
         }
     }
-    if (systemPreferences->useLoopback) {
-        MOD->useLoopback = true;
-        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-            RKLog(">loopback = true\n");
-        }
+    if (MOD->systemPreferences.useLoopback && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+		RKLog(">loopback = true\n");
     }
-    if (systemPreferences->useInternalClock) {
-        MOD->useInternalClock = true;
-        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-            RKLog(">internalClock = true\n");
-        }
+    if (MOD->systemPreferences.useInternalClock && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
+		RKLog(">internalClock = true\n");
     }
-    MOD->verb = systemPreferences->verbose;
-    if (systemPreferences->gateCount) {
-        gateCount = systemPreferences->gateCount;
+    if (MOD->systemPreferences.gateCount) {
+        gateCount = MOD->systemPreferences.gateCount;
         if (gateCount > capacity) {
             RKLog("Warning. gateCount %s is clamped to the capacity %s",
                   RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
             gateCount = capacity;
+			MOD->systemPreferences.gateCount = capacity;
         }
     }
 
     // Change other values of MOD from default. Radar has default parameters in preference
     MOD->radar = radar;
-	MOD->maxRxGateCount = capacity;
-    MOD->ddcDecimation = systemPreferences->ddcDecimation;
-	MOD->boardFrequencyHz = 1.0e6 * systemPreferences->FPGAFrequencyMHz;
-	MOD->intermediateFrequencyHz = 1.0e6 * systemPreferences->intermediateFrequencyMHz;
-	MOD->useDigitalUpConverter = systemPreferences->useDigitalUpConverter;
-	MOD->useLEDButton = systemPreferences->useLEDButton;
-	MOD->useCPITWT = systemPreferences->useCPITWT;
-	MOD->useXLNPowerSupply = systemPreferences->useXLNPowerSupply;
+	MOD->maxRxGateCount = gateCount;
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
-        MOD->trig->port[j].delay = systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
-        MOD->triggerPadding[j] = systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
+        MOD->trig->port[j].delay = MOD->systemPreferences.triggerDelay[j];   // This is actual registers on the Gate array
+        MOD->triggerPadding[j] = MOD->systemPreferences.triggerPadding[j];   // This is for later adjustments of the width
     }
-
-    MOD->powerOffset = systemPreferences->IFtoRFPowerOffsetdB;
-    MOD->maximumDutyCycle = systemPreferences->maximumDutyCycle;
-
-    MOD->userResource = systemPreferences;
 
     // Initialize the board module
     if (moduleInit(MOD)) {
@@ -91,7 +74,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     waitForSamples(MOD, 250);
     
-	transmitWaveform(MOD, systemPreferences->defaultWaveform);
+	transmitWaveform(MOD, MOD->systemPreferences.defaultWaveform);
 
     waitForSamples(MOD, 250);
 
@@ -110,7 +93,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         return -1;
     }
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
-    if (MOD->verb > 1) {
+    if (MOD->systemPreferences.verbose > 1) {
         RKLog("%s received '%s'", MOD->name, input);
     }
     int k, m;
@@ -131,7 +114,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     }
 
     RKRadar *radar = MOD->radar;
-    SystemPreference *pref = (SystemPreference *)MOD->userResource;
 
 	sprintf(MOD->response, "ACK. No op" RKEOL);
 
@@ -196,7 +178,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'n':
-			if (MOD->useCPITWT) {
+			if (MOD->systemPreferences.useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 			}
 			k = isTransmitTriggerEnabled(MOD);
@@ -430,7 +412,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Waveform
             k = 0;
 			m = 0;
-			if (MOD->useCPITWT) {
+			if (MOD->systemPreferences.useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;
@@ -448,7 +430,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 					RKMeasureNoise(radar);
 					config = RKGetLatestConfig(radar);
 				}
-				if (MOD->useCPITWT) {
+				if (MOD->systemPreferences.useCPITWT) {
 					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
 					if (!strncmp(MOD->response, "ACK", 3)) {
 						k++;
@@ -474,26 +456,26 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'y':
             k = 0;
 			m = 2;
-            //printf("pedestalMode = '%s'\n", pref->pedestalMode);
-            radar->pedestalExec(radar->pedestal, pref->defaultPedestalMode, MOD->response);
+            //printf("pedestalMode = '%s'\n", MOD->systemPreferences.defaultPedestalMode);
+            radar->pedestalExec(radar->pedestal, MOD->systemPreferences.defaultPedestalMode, MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-			if (MOD->useCPITWT) {
+			if (MOD->systemPreferences.useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;
 				}
 				m++;
 			}
-			if (MOD->useLEDButton) {
+			if (MOD->systemPreferences.useLEDButton) {
 				radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;
 				}
 				m++;
 			}
-			sprintf(MOD->command, "w %s" RKEOL, pref->defaultWaveform);
+			sprintf(MOD->command, "w %s" RKEOL, MOD->systemPreferences.defaultWaveform);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
@@ -511,14 +493,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-			if (MOD->useCPITWT) {
+			if (MOD->systemPreferences.useCPITWT) {
 				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;
 				}
 				m++;
 			}
-			if (MOD->useLEDButton) {
+			if (MOD->systemPreferences.useLEDButton) {
 				radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
 					k++;

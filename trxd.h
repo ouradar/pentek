@@ -10,42 +10,6 @@
 
 #define MAX_NOISE_POW 100.0f
 
-// User parameters in a struct
-typedef struct system_preference {
-	RKRadarDesc    desc;
-    char           pedzyHost[RKNameLength];
-    char           tweetaHost[RKNameLength];
-    float          noise[2][RKMaxFilterCount];
-    float          calibrationZ[2][RKMaxFilterCount];
-    float          calibrationD[RKMaxFilterCount];
-    float          calibrationP[RKMaxFilterCount];
-    float          SNRThreshold;
-    float          IFtoRFPowerOffsetdB;
-    float          maximumDutyCycle;
-    bool           useLEDButton;
-    bool           useCPITWT;
-    bool           useXLNPowerSupply;
-    bool           useDigitalUpConverter;
-    float          intermediateFrequencyMHz;
-    float          FPGAFrequencyMHz;
-	unsigned int   ddcDecimation;
-    unsigned int   triggerDelay[TRIG_COUNT];
-    unsigned int   triggerPadding[TRIG_COUNT];
-    char           defaultWaveform[RKNameLength];
-    char           defaultPedestalMode[RKNameLength];
-    RKControl      controls[RKControlCount];
-    int            coresForPulseCompression;
-    int            coresForProductGenerator;
-    int            prf;
-    int            fs;
-    int            gateCount;
-    int            verbose;
-    bool           doNotWrite;
-    bool           useLoopback;
-    bool           useInternalClock;
-    bool           recordRawData;
-} SystemPreference;
-
 RKTransceiver pentekTransceiverInit(RKRadar *, void *);
 int pentekTransceiverExec(RKTransceiver, const char *, char *);
 int pentekTransceiverFree(RKTransceiver);

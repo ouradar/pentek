@@ -84,58 +84,61 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
 
 #define processStringInput(u, v, c, p)  processParameterInput(u, v, c, p, ParameterTypeString, sizeof(p))
 
-void processInput(SystemPreference *systemPreference, int argc, const char **argv) {
+void processInput(SystemPreferences *systemPreferences, int argc, const char **argv) {
     int k;
     double values[4];
     char keyword[RKNameLength];
-	int verb = systemPreference->verbose;
+	int verb = systemPreferences->verbose;
 
     // Read in preference configuration
     RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
 
-    processStringInput(userPreference, verb, "Name",       systemPreference->desc.name);
-    processStringInput(userPreference, verb, "FilePrefix", systemPreference->desc.filePrefix);
-    processStringInput(userPreference, verb, "DataPath",   systemPreference->desc.dataPath);
-    processStringInput(userPreference, verb, "PedzyHost",  systemPreference->pedzyHost);
-    processStringInput(userPreference, verb, "TweetaHost", systemPreference->tweetaHost);
-    processParameterInput(userPreference, verb, "Wavelength", &systemPreference->desc.wavelength, ParameterTypeFloat, 1);
+    processStringInput(userPreference, verb, "Name",       systemPreferences->desc.name);
+    processStringInput(userPreference, verb, "FilePrefix", systemPreferences->desc.filePrefix);
+    processStringInput(userPreference, verb, "DataPath",   systemPreferences->desc.dataPath);
+    processStringInput(userPreference, verb, "PedzyHost",  systemPreferences->pedzyHost);
+    processStringInput(userPreference, verb, "TweetaHost", systemPreferences->tweetaHost);
+    processParameterInput(userPreference, verb, "Wavelength", &systemPreferences->desc.wavelength, ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
-    systemPreference->noise[0][0] = values[0];
-    systemPreference->noise[1][0] = values[1];
+    systemPreferences->noise[0][0] = values[0];
+    systemPreferences->noise[1][0] = values[1];
     processParameterInput(userPreference, verb, "CalibrationZ", values, ParameterTypeDouble, 2);
-    systemPreference->calibrationZ[0][0] = values[0];
-    systemPreference->calibrationZ[1][0] = values[1];
-    processParameterInput(userPreference, verb, "CalibrationD",             systemPreference->calibrationD,                ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "CalibrationP",             systemPreference->calibrationP,                ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreference->SNRThreshold,               ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreference->IFtoRFPowerOffsetdB,        ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreference->maximumDutyCycle,           ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreference->useLEDButton,               ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreference->useCPITWT,                  ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreference->useXLNPowerSupply,          ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreference->useDigitalUpConverter,      ParameterTypeBool,  1);
-	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreference->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
-	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreference->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreference->ddcDecimation,              ParameterTypeUInt,  1);
-    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreference->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
-    processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreference->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,  1);
+    systemPreferences->calibrationZ[0][0] = values[0];
+    systemPreferences->calibrationZ[1][0] = values[1];
+    processParameterInput(userPreference, verb, "CalibrationD",             systemPreferences->calibrationD,                ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "CalibrationP",             systemPreferences->calibrationP,                ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreferences->useLEDButton,               ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,  1);
+	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
+	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,  1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
-        processParameterInput(userPreference, verb, keyword, &systemPreference->triggerDelay[k], ParameterTypeUInt, 1);
+        processParameterInput(userPreference, verb, keyword, &systemPreferences->triggerDelay[k], ParameterTypeUInt, 1);
     }
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerPadding%d", k);
-        processParameterInput(userPreference, verb, keyword, &systemPreference->triggerPadding[k], ParameterTypeUInt, 1);
+        processParameterInput(userPreference, verb, keyword, &systemPreferences->triggerPadding[k], ParameterTypeUInt, 1);
     }
-    processStringInput(userPreference, verb, "DefaultWaveform",     systemPreference->defaultWaveform);
-    processStringInput(userPreference, verb, "DefaultPedestalMode", systemPreference->defaultPedestalMode);
+	processParameterInput(userPreference, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask, ParameterTypeUInt, 1);
+	processParameterInput(userPreference, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, ParameterTypeUInt, 1);
+	processParameterInput(userPreference, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, ParameterTypeUInt, 1);
+    processStringInput(userPreference, verb, "DefaultWaveform",      systemPreferences->defaultWaveform);
+    processStringInput(userPreference, verb, "DefaultPedestalMode",  systemPreferences->defaultPedestalMode);
 
     k = 0;
     sprintf(keyword, "Shortcut");
     while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-        RKParseQuotedStrings(object->valueString, systemPreference->controls[k].label, systemPreference->controls[k].command, NULL);
+        RKParseQuotedStrings(object->valueString, systemPreferences->controls[k].label, systemPreferences->controls[k].command, NULL);
         k++;
     }
 
@@ -191,33 +194,33 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 RKSetWantColor(false);
                 break;
             case 'D':
-                systemPreference->fs = 5000000;
-                systemPreference->prf = 6;
-                systemPreference->coresForPulseCompression = 2;
-                systemPreference->coresForProductGenerator = 2;
+                systemPreferences->fs = 5000000;
+                systemPreferences->prf = 6;
+                systemPreferences->coresForPulseCompression = 2;
+                systemPreferences->coresForProductGenerator = 2;
                 break;
             case 'b':
             case 'F':
-                systemPreference->fs = atof(optarg);
+                systemPreferences->fs = atof(optarg);
                 break;
             case 'H':
-                systemPreference->fs = 50000000;
-                systemPreference->prf = 5000;
-                systemPreference->coresForPulseCompression = 10;
-                systemPreference->coresForProductGenerator = 4;
+                systemPreferences->fs = 50000000;
+                systemPreferences->prf = 5000;
+                systemPreferences->coresForPulseCompression = 10;
+                systemPreferences->coresForProductGenerator = 4;
                 break;
             case 'L':
-                systemPreference->fs = 5000000;
-                systemPreference->prf = 2000;
-                systemPreference->coresForPulseCompression = 2;
-                systemPreference->coresForProductGenerator = 2;
-				systemPreference->gateCount = 8000;
+                systemPreferences->fs = 5000000;
+                systemPreferences->prf = 2000;
+                systemPreferences->coresForPulseCompression = 2;
+                systemPreferences->coresForProductGenerator = 2;
+				systemPreferences->gateCount = 8000;
                 break;
             case 'M':
-                systemPreference->fs = 25000000;
-                systemPreference->prf = 5000;
-                systemPreference->coresForPulseCompression = 6;
-                systemPreference->coresForProductGenerator = 4;
+                systemPreferences->fs = 25000000;
+                systemPreferences->prf = 5000;
+                systemPreferences->coresForPulseCompression = 6;
+                systemPreferences->coresForProductGenerator = 4;
                 break;
             case 'S':
                 // SIMD Tests
@@ -226,26 +229,26 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                     if (atoi(optarg) > 1) {
                         k |= RKTestSIMDFlagPerformanceTestAll;
                     } else {
-                        systemPreference->verbose = MAX(1, systemPreference->verbose);
+                        systemPreferences->verbose = MAX(1, systemPreferences->verbose);
                     }
                 }
-                if (systemPreference->verbose) {
+                if (systemPreferences->verbose) {
                     k |= RKTestSIMDFlagShowNumbers;
                 }
                 RKTestSIMD(k);
                 exit(EXIT_SUCCESS);
                 break;
 			case 'T':
-				systemPreference->desc.initFlags |= RKInitFlagShowClockOffset;
+				systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
 				break;
             case 'U':
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
                 break;
 			case 'X':
-				systemPreference->verbose = 1;
-				processInput(systemPreference, argc, argv);
-				free(systemPreference);
+				systemPreferences->verbose = 1;
+				processInput(systemPreferences, argc, argv);
+				free(systemPreferences);
 				exit(EXIT_SUCCESS);
 				break;
             case 'V':
@@ -253,23 +256,23 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 exit(EXIT_SUCCESS);
                 break;
             case 'c':
-                sscanf(optarg, "%d,%d", &systemPreference->coresForPulseCompression, &systemPreference->coresForProductGenerator);
+                sscanf(optarg, "%d,%d", &systemPreferences->coresForPulseCompression, &systemPreferences->coresForProductGenerator);
                 break;
             case 'f':
-                systemPreference->prf = (int)atof(optarg);
+                systemPreferences->prf = (int)atof(optarg);
                 break;
             case 'g':
-                systemPreference->gateCount = (int)atof(optarg);
+                systemPreferences->gateCount = (int)atof(optarg);
                 break;
             case 'h':
                 showHelp();
                 exit(EXIT_SUCCESS);
                 break;
             case 'i':
-                systemPreference->useInternalClock = true;
+                systemPreferences->useInternalClock = true;
                 break;
             case 'l':
-                systemPreference->useLoopback = true;
+                systemPreferences->useLoopback = true;
                 break;
             case 'm':
                 // Modulo-math test
@@ -277,22 +280,22 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 exit(EXIT_SUCCESS);
                 break;
             case 'p':
-                strncpy(systemPreference->pedzyHost, optarg, sizeof(systemPreference->pedzyHost));
+                strncpy(systemPreferences->pedzyHost, optarg, sizeof(systemPreferences->pedzyHost));
                 break;
             case 'q':
-                systemPreference->verbose = MAX(systemPreference->verbose - 1, 0);
+                systemPreferences->verbose = MAX(systemPreferences->verbose - 1, 0);
                 break;
             case 'r':
-                systemPreference->recordRawData = true;
+                systemPreferences->recordRawData = true;
                 break;
             case 't':
-                strncpy(systemPreference->tweetaHost, optarg, sizeof(systemPreference->tweetaHost));
+                strncpy(systemPreferences->tweetaHost, optarg, sizeof(systemPreferences->tweetaHost));
                 break;
             case 'v':
-                systemPreference->verbose++;
+                systemPreferences->verbose++;
                 break;
             case 'w':
-                systemPreference->doNotWrite = true;
+                systemPreferences->doNotWrite = true;
                 break;
             case 'y':
                 RKTestCacheWrite();
@@ -303,8 +306,8 @@ void processInput(SystemPreference *systemPreference, int argc, const char **arg
                 break;
         }
     }
-    if (systemPreference->gateCount == 0 && systemPreference->fs > 0) {
-        systemPreference->gateCount = 30000;
+    if (systemPreferences->gateCount == 0 && systemPreferences->fs > 0) {
+        systemPreferences->gateCount = 30000;
     }
 
     return;
@@ -330,7 +333,7 @@ void *monitorTWT(void *in) {
     int hv0, hv1 = RKStatusEnumInvalid;
     int tx0, tx1 = RKStatusEnumInvalid;
 
-	SystemPreference *systemPreferences = (SystemPreference *)in;
+	SystemPreferences *systemPreferences = (SystemPreferences *)in;
     
     // Turn on TWT
     char response[256];
@@ -420,10 +423,10 @@ int main(int argc, const char **argv) {
 	RKSetWantScreenOutput(true);
 
 	// Allocate a system preference struct
-    SystemPreference *systemPreferences = (SystemPreference *)malloc(sizeof(SystemPreference));
-    memset(systemPreferences, 0, sizeof(SystemPreference));
+    SystemPreferences *systemPreferences = (SystemPreferences *)malloc(sizeof(SystemPreferences));
+    memset(systemPreferences, 0, sizeof(SystemPreferences));
 
-	// Set some initial values
+	// Set some initial default values
     systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
     systemPreferences->desc.pulseToRayRatio = 10;
     systemPreferences->desc.pulseBufferDepth = 10000;
