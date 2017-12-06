@@ -2442,19 +2442,38 @@ void stopPulsing ( MODULE_RESRC *MOD )
     trigModuleStop ( MOD->trig );
 }
 
-void disableTransmitTrigger ( MODULE_RESRC *MOD )
+void disableTransmitTriggers ( MODULE_RESRC *MOD )
 {
-	trigModuleDisablePort ( MOD->trig, TRIG_PORT_TX );
+	unsigned int mask = ( 1 << TRIG_PORT_TX )
+	| MOD->systemPreferences.triggerLNASwitchMask
+	| MOD->systemPreferences.triggerHPASwitchMask
+	| MOD->systemPreferences.triggerRXSwitchMask;
+	trigModuleMaskedDisable ( MOD->trig, mask );
 }
 
-void enableTransmitTrigger ( MODULE_RESRC *MOD )
+void enableTransmitTriggers ( MODULE_RESRC *MOD )
+{
+	unsigned int mask = TRIG_ENABLE_ALL;
+	trigModuleMaskedEnable ( MOD->trig, mask );
+}
+
+void toggleTransmitTriggers ( MODULE_RESRC *MOD )
+{
+	unsigned int mask = ( 1 << TRIG_PORT_TX )
+	| MOD->systemPreferences.triggerLNASwitchMask
+	| MOD->systemPreferences.triggerHPASwitchMask
+	| MOD->systemPreferences.triggerRXSwitchMask;
+	trigModuleMaskedToggle ( MOD->trig, mask );
+}
+
+void enableDAC ( MODULE_RESRC *MOD )
 {
 	trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );
 }
 
-void toggleTransmitTrigger ( MODULE_RESRC *MOD )
+void disableDAC ( MODULE_RESRC *MOD )
 {
-	trigModuleToggle ( MOD->trig, (1 << TRIG_PORT_TX) );
+	trigModuleDisablePort ( MOD->trig, TRIG_PORT_TX );
 }
 
 bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD )
