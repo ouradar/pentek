@@ -666,7 +666,7 @@ void *boardMonitor ( void *input )
                  RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
                  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences.IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences.IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
-                 rhoMax, rhoMax > 0.8f ? RKStatusEnumNormal : RKStatusEnumHigh,
+                 rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],

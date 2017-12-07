@@ -463,6 +463,7 @@ int main(int argc, const char **argv) {
     processInput(systemPreferences, argc, argv);
 
 	// Set the root folder for raw data, moment, health log, etc.
+	RKSetUseDailyLog(true);
 	RKSetRootFolder(systemPreferences->desc.dataPath);
 	RKLog("Version %s\n", TRXD_VERSION);
 
