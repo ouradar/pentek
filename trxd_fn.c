@@ -505,7 +505,7 @@ void *boardMonitor ( void *input )
 
         rhoMax = 0.0f;
         rhoIdx = -1;
-        
+
         for ( n = 0; n < radar->pulseCompressionEngine->filterGroupCount; n++ )
         {
             k = k0;                                                                          // Always restore to pulse index to inspect
@@ -529,12 +529,14 @@ void *boardMonitor ( void *input )
                     c.q += ( x.q * w->i - x.i * w->q );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
-//                    if (j < 2) {
-//                        printf("%2d %2d %2d / %2d %2d  x = %d %d -> %.2f %.2fi  w = %.2f %.2fi  c = %.2f  %d\n",
-//                               n, j, i, k, p,
-//                               u->i, u->q,
-//                               x.i, x.q, w->i, w->q, sqrtf(c.i*c.i + c.q*c.q) / (RKFloat)(m + 1), m);
-//                    }
+					#ifdef DEBUG_LEAP_EVAL
+                    if (j < 2) {
+                        printf("%2d %2d %2d / %2d %2d  x = %d %d -> %.2f %.2fi  w = %.2f %.2fi  c = %.2f  %d\n",
+                               n, j, i, k, p,
+                               u->i, u->q,
+                               x.i, x.q, w->i, w->q, sqrtf(c.i*c.i + c.q*c.q) / (RKFloat)(m + 1), m);
+                    }
+					#endif
                     m++;
                     u++;
                     w++;
@@ -542,7 +544,11 @@ void *boardMonitor ( void *input )
                 k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
                 p = RKNextModuloS ( p, radar->pulseCompressionEngine->filterGroupCount );
             }
-            rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
+			if ( normW - ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount > 1.0e-2 )
+			{
+				RKLog ( "WARNING. The filter has a noise gain %.2f >> 1.0\n", normW / ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount );
+			}
+			rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
             if ( rhoMax < rho )
             {
                 rhoMax = rho;
@@ -551,13 +557,13 @@ void *boardMonitor ( void *input )
             p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
         }
 
-        if ( rhoMax > 0.7f && rhoIdx > 0 )
+		// If there is transmit waveform, say even at amplitude 1000 for one sample, normX ~ 1.0e6
+		if ( normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount && rhoIdx > 0 )
         {
             MOD->triggerCounterOffset += rhoIdx;
             MOD->sampleCounter += rhoIdx;
             RKLog ( "%s Leap pulse detected.\n", MOD->name );
         }
-
 
         // The pulse index to inspect
         k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
@@ -660,7 +666,7 @@ void *boardMonitor ( void *input )
                  RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
                  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences.IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences.IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
-                 rhoMax, rhoMax > 0.8f ? 0 : 1,
+                 rhoMax, rhoMax > 0.8f ? RKStatusEnumNormal : RKStatusEnumHigh,
                  MOD->waveform,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],

@@ -118,7 +118,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,  1);
 	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
-	processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
+	processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,  1);
@@ -403,12 +403,6 @@ void *monitorTWT(void *in) {
         
         usleep(500000);
     }
-
-    // Turn off TWT
-    myRadar->healthRelayExec(myRadar->healthRelay, "hv off", NULL);
-    if (systemPreferences->useLEDButton) {
-        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
-    }
 }
 
 //
@@ -453,6 +447,7 @@ int main(int argc, const char **argv) {
     systemPreferences->calibrationZ[0][0] = -50.0f;
     systemPreferences->calibrationZ[1][0] = -50.0f;
 	systemPreferences->FPGAFrequencyMHz = 200.0f;
+	systemPreferences->loopbackOffsetNs = 90.0f;
 	systemPreferences->ddcDecimation = 4;
 	systemPreferences->intermediateFrequencyMHz = 250.0f;
 	systemPreferences->useDigitalUpConverter = true;
@@ -476,6 +471,14 @@ int main(int argc, const char **argv) {
 		RKLog("Error. Effective fs = %.2f MHz > 50.0 MHz.\n", systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation);
 		free(systemPreferences);
 		return EXIT_FAILURE;
+	}
+
+	// Adjust RX trigger delay when we are in loopback mode
+	if (systemPreferences->useLoopback) {
+		systemPreferences->triggerDelay[TRIG_PORT_RX] -= (unsigned int)((float)systemPreferences->FPGAFrequencyMHz * systemPreferences->loopbackOffsetNs * 1.0e-3f);
+		if (systemPreferences->verbose) {
+			RKLog("RX Trigger adjusted by -%.2f ns to %d for loopback mode.\n", systemPreferences->loopbackOffsetNs, systemPreferences->triggerDelay[TRIG_PORT_RX]);
+		}
 	}
 
     // Condition / derive some other variables in RadarDesc

@@ -74,6 +74,7 @@ typedef struct system_preferences {
 	bool           useDigitalUpConverter;
 	float          intermediateFrequencyMHz;
 	float          FPGAFrequencyMHz;
+	float          loopbackOffsetNs;
 	unsigned int   ddcDecimation;
 	unsigned int   triggerDelay[TRIG_COUNT];
 	unsigned int   triggerPadding[TRIG_COUNT];
