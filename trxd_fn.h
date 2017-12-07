@@ -60,6 +60,7 @@ typedef struct system_preferences {
 	RKRadarDesc    desc;
 	char           pedzyHost[RKNameLength];
 	char           tweetaHost[RKNameLength];
+	char           momentMethod[RKNameLength];
 	float          noise[2][RKMaxFilterCount];
 	float          calibrationZ[2][RKMaxFilterCount];
 	float          calibrationD[RKMaxFilterCount];

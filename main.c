@@ -94,11 +94,12 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
 
-    processStringInput(userPreference, verb, "Name",       systemPreferences->desc.name);
-    processStringInput(userPreference, verb, "FilePrefix", systemPreferences->desc.filePrefix);
-    processStringInput(userPreference, verb, "DataPath",   systemPreferences->desc.dataPath);
-    processStringInput(userPreference, verb, "PedzyHost",  systemPreferences->pedzyHost);
-    processStringInput(userPreference, verb, "TweetaHost", systemPreferences->tweetaHost);
+    processStringInput(userPreference, verb, "Name",        systemPreferences->desc.name);
+    processStringInput(userPreference, verb, "FilePrefix",  systemPreferences->desc.filePrefix);
+    processStringInput(userPreference, verb, "DataPath",    systemPreferences->desc.dataPath);
+    processStringInput(userPreference, verb, "PedzyHost",   systemPreferences->pedzyHost);
+    processStringInput(userPreference, verb, "TweetaHost",  systemPreferences->tweetaHost);
+	processStringInput(userPreference, verb, "MomentMethod", systemPreferences->momentMethod);
     processParameterInput(userPreference, verb, "Wavelength", &systemPreferences->desc.wavelength, ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreferences->noise[0][0] = values[0];
@@ -518,6 +519,19 @@ int main(int argc, const char **argv) {
     }
 
     RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
+
+	if (!strcasecmp(systemPreferences->momentMethod, "MultiLag")) {
+		int lagChoice = atoi(systemPreferences->momentMethod + 8);
+		RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
+		if (systemPreferences->verbose) {
+			RKLog("Moment Processor = Multilag %d\n", lagChoice);
+		}
+	} else {
+		RKSetMomentProcessorToPulsePairHop(myRadar);
+		if (systemPreferences->verbose) {
+			RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
+		}
+	}
 
     RKLog("Radar started.\n");
     
