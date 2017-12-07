@@ -451,9 +451,9 @@ int main(int argc, const char **argv) {
     systemPreferences->noise[1][0] = 1.0f;
     systemPreferences->calibrationZ[0][0] = -50.0f;
     systemPreferences->calibrationZ[1][0] = -50.0f;
-	systemPreferences->FPGAFrequencyMHz = 200.0;
-	systemPreferences->ddcDecimation = 2;
-	systemPreferences->intermediateFrequencyMHz = 250.0;
+	systemPreferences->FPGAFrequencyMHz = 200.0f;
+	systemPreferences->ddcDecimation = 4;
+	systemPreferences->intermediateFrequencyMHz = 250.0f;
 	systemPreferences->useDigitalUpConverter = true;
 	sprintf(systemPreferences->defaultWaveform, "s01");
 	j = sprintf(systemPreferences->defaultPedestalMode, "vol");
@@ -469,6 +469,13 @@ int main(int argc, const char **argv) {
 	// Set the root folder for raw data, moment, health log, etc.
 	RKSetRootFolder(systemPreferences->desc.dataPath);
 	RKLog("Version %s\n", TRXD_VERSION);
+
+	// Do certain condition check to ensure successful operations
+	if (systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation > 80.0f) {
+		RKLog("Error. Effective fs = %.2f MHz > 50.0 MHz.\n", systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation);
+		free(systemPreferences);
+		return EXIT_FAILURE;
+	}
 
     // Condition / derive some other variables in RadarDesc
     systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);

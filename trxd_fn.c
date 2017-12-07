@@ -1287,6 +1287,7 @@ int moduleInit ( MODULE_RESRC *MOD )
         MOD->p716xGlobalParams.extRefClkFreq               = 0.0;
         MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
         MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_NO_REF;
+		RKLog ( "%s Using internal clock\n", MOD->name );
     }
     else
     {
