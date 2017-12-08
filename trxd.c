@@ -185,7 +185,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			if (k) {
 				disableTransmitTriggers(MOD);
 			}
-			// Wait for another 200 pulses to come in
+			// Wait for another chunk of pulses to come in
             tic = MOD->tic + RKPulseCountForNoiseMeasurement;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
@@ -423,14 +423,26 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			disableTransmitTriggers(MOD);
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
 			if (!strncmp(MOD->response, "ACK", 3)) {
+				// Wait for another chunk of pulses to come in
+				tic = MOD->tic + RKPulseCountForNoiseMeasurement;
+				u32 = 0;
+				while (MOD->tic < tic && u32++ < 1000) {
+					usleep(10000);
+				}
+				if (u32 >= 1000){
+					sprintf(MOD->response, "NAK. Something wrong." RKEOL);
+					break;
+				}
 				RKMeasureNoise(radar);
 				config = RKGetLatestConfig(radar);
 				u32 = 0;
+				// Measure again (up to 5 times) if it exceeds our expected maximum noise
 				while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
 					usleep(10000);
 					RKMeasureNoise(radar);
 					config = RKGetLatestConfig(radar);
 				}
+				// Turn on the TWT now for certain systems
 				if (MOD->systemPreferences.useCPITWT) {
 					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
 					if (!strncmp(MOD->response, "ACK", 3)) {
@@ -449,7 +461,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             
         case 'x':
             // Experiments for developer
-            //trigModuleStop(MOD->trig);
             MOD->rxBurstCount++;
             sprintf(MOD->response, "ACK. Experiment going." RKEOL);
             break;
@@ -462,13 +473,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-			if (MOD->systemPreferences.useCPITWT) {
-				radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
-				}
-				m++;
-			}
 			if (MOD->systemPreferences.useLEDButton) {
 				radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
 				if (!strncmp(MOD->response, "ACK", 3)) {
