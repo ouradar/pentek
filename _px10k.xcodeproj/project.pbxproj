@@ -32,7 +32,6 @@
 		B57087631E84338E0048C90D /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
 		B57641D11FD98D9F00E92B3E /* pref.px1000.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.px1000.conf; sourceTree = "<group>"; };
 		B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.raxpol.conf; sourceTree = "<group>"; };
-		B5782F8C1FA37E8E00986596 /* pref.conf.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.conf.example; sourceTree = "<group>"; };
 		B588FFEA1E4B6F9C008FF8FA /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
 		B5A25C951D50DEE600C3C70D /* trxd_trig.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_trig.c; sourceTree = "<group>"; };
 		B5A25C961D50DEE600C3C70D /* trxd_trig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_trig.h; sourceTree = "<group>"; };
@@ -60,7 +59,6 @@
 			children = (
 				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
 				B5C62AA81B7E79180050ADD2 /* README.md */,
-				B5782F8C1FA37E8E00986596 /* pref.conf.example */,
 				B57641D11FD98D9F00E92B3E /* pref.px1000.conf */,
 				B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */,
 				B5E986B21B828E2B00E9B158 /* devinfo.h */,

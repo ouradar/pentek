@@ -419,10 +419,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 					k++;
 				}
 				m++;
-			}
-			disableTransmitTriggers(MOD);
+			} else {
+    			disableTransmitTriggers(MOD);
+            }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-			if (!strncmp(MOD->response, "ACK", 3)) {
+			if (m == k) {
 				// Wait for another chunk of pulses to come in
 				tic = MOD->tic + RKPulseCountForNoiseMeasurement;
 				u32 = 0;
@@ -444,13 +445,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				// Turn on the TWT now for certain systems
 				if (MOD->systemPreferences.useCPITWT) {
+					tic = 0;
+					while (tic < 20 && MOD->state & ModuleStateActive ) {
+						usleep(100000);
+						tic++;
+					}
 					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+					RKLog("Talia: %s\n", MOD->response);
 					if (!strncmp(MOD->response, "ACK", 3)) {
 						k++;
 					}
 					m++;
-				}
-				enableTransmitTriggers(MOD);
+				} else {
+    				enableTransmitTriggers(MOD);
+                }
 				if (k == m) {
 					sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
 					break;
