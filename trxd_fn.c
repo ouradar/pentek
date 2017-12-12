@@ -2471,6 +2471,14 @@ void toggleTransmitTriggers ( MODULE_RESRC *MOD )
 	trigModuleMaskedToggle ( MOD->trig, mask );
 }
 
+void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD )
+{
+    unsigned int mask = ( 1 << TRIG_PORT_TX )
+    | MOD->systemPreferences.triggerLNASwitchMask
+    | MOD->systemPreferences.triggerRXSwitchMask;
+    trigModuleMaskedToggle ( MOD->trig, mask );
+}
+
 void enableDAC ( MODULE_RESRC *MOD )
 {
 	trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );

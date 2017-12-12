@@ -419,6 +419,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 					k++;
 				}
 				m++;
+                disableTransmitTriggersExceptHPA(MOD);
 			} else {
     			disableTransmitTriggers(MOD);
             }
@@ -451,14 +452,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 						tic++;
 					}
 					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-					RKLog("Talia: %s\n", MOD->response);
 					if (!strncmp(MOD->response, "ACK", 3)) {
 						k++;
 					}
 					m++;
-				} else {
-    				enableTransmitTriggers(MOD);
                 }
+                enableTransmitTriggers(MOD);
 				if (k == m) {
 					sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
 					break;

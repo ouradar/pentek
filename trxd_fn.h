@@ -253,6 +253,9 @@ void stopPulsing ( MODULE_RESRC *MOD );
 void disableTransmitTrigger ( MODULE_RESRC *MOD );
 void enableTransmitTrigger ( MODULE_RESRC *MOD );
 void toggleTransmitTrigger ( MODULE_RESRC *MOD );
+void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD );
+void enableDAC ( MODULE_RESRC *MOD );
+void disableDAC ( MODULE_RESRC *MOD );
 bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD );
 
 // Waveforms
