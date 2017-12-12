@@ -454,7 +454,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 					config = RKGetLatestConfig(radar);
 				}
                 // Turn on the TWT back now if it was on (value RKStatusEnumActive from "High Voltage")
-                if (MOD->systemPreferences.useCPITWT && value == RKStatusEnumActive) {
+                if (MOD->systemPreferences.useCPITWT) {
                     tic = 0;
                     while (tic < 5 && MOD->state & ModuleStateActive ) {
                         usleep(100000);
@@ -528,7 +528,6 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 				}
 				m++;
 			}
-			transmitWaveform(MOD, "s01");
 			disableTransmitTriggers(MOD);
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything stops." RKEOL);
