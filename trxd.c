@@ -206,6 +206,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             }
 			if (k) {
 				enableTransmitTriggers(MOD);
+                if (MOD->systemPreferences.useCPITWT) {
+                    radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+                }
 			}
             sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2" RKEOL, config->noise[0], config->noise[1]);
             break;
