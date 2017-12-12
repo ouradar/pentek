@@ -19,8 +19,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         exit(EXIT_FAILURE);
     }
 
-	// Just copy over the system preference.
-	memcpy(&MOD->systemPreferences, input, sizeof(SystemPreferences));
+    // Just copy over the system preference.
+    memcpy(&MOD->systemPreferences, input, sizeof(SystemPreferences));
 
     // Default parameters
     double prt = 0.001;
@@ -35,10 +35,10 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         }
     }
     if (MOD->systemPreferences.useLoopback && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-		RKLog(">loopback = true\n");
+        RKLog(">loopback = true\n");
     }
     if (MOD->systemPreferences.useInternalClock && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-		RKLog(">internalClock = true\n");
+        RKLog(">internalClock = true\n");
     }
     if (MOD->systemPreferences.gateCount) {
         gateCount = MOD->systemPreferences.gateCount;
@@ -46,13 +46,13 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
             RKLog("Warning. gateCount %s is clamped to the capacity %s",
                   RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
             gateCount = capacity;
-			MOD->systemPreferences.gateCount = capacity;
+            MOD->systemPreferences.gateCount = capacity;
         }
     }
 
     // Change other values of MOD from default. Radar has default parameters in preference
     MOD->radar = radar;
-	MOD->maxRxGateCount = gateCount;
+    MOD->maxRxGateCount = gateCount;
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
@@ -179,7 +179,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'n':
 			if (MOD->systemPreferences.useCPITWT) {
-				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+                value = RKGetEnumFromLatestHealth(radar, "High Voltage");
+                if (value == RKStatusEnumActive) {
+                    radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+                }
 			}
 			k = isTransmitTriggerEnabled(MOD);
 			if (k) {
@@ -206,10 +209,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             }
 			if (k) {
 				enableTransmitTriggers(MOD);
-                if (MOD->systemPreferences.useCPITWT) {
-                    radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-                }
 			}
+            if (MOD->systemPreferences.useCPITWT && value == RKStatusEnumActive) {
+                radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+            }
             sprintf(MOD->response, "ACK. Noise measured to be %.2f %.2f ADU^2" RKEOL, config->noise[0], config->noise[1]);
             break;
 
@@ -417,11 +420,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             k = 0;
 			m = 0;
 			if (MOD->systemPreferences.useCPITWT) {
-				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
-				}
-				m++;
+                value = RKGetEnumFromLatestHealth(radar, "High Voltage");
+                if (value == RKStatusEnumActive) {
+                    radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+                    if (!strncmp(MOD->response, "ACK", 3)) {
+                        k++;
+                    }
+                    m++;
+                }
                 disableTransmitTriggersExceptHPA(MOD);
 			} else {
     			disableTransmitTriggers(MOD);
@@ -447,18 +453,18 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 					RKMeasureNoise(radar);
 					config = RKGetLatestConfig(radar);
 				}
-				// Turn on the TWT now for certain systems
-				if (MOD->systemPreferences.useCPITWT) {
-					tic = 0;
-					while (tic < 20 && MOD->state & ModuleStateActive ) {
-						usleep(100000);
-						tic++;
-					}
-					radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
-					if (!strncmp(MOD->response, "ACK", 3)) {
-						k++;
-					}
-					m++;
+                // Turn on the TWT back now if it was on (value RKStatusEnumActive from "High Voltage")
+                if (MOD->systemPreferences.useCPITWT && value == RKStatusEnumActive) {
+                    tic = 0;
+                    while (tic < 5 && MOD->state & ModuleStateActive ) {
+                        usleep(100000);
+                        tic++;
+                    }
+                    radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
+                    if (!strncmp(MOD->response, "ACK", 3)) {
+                        k++;
+                    }
+                    m++;
                 }
                 enableTransmitTriggers(MOD);
 				if (k == m) {
