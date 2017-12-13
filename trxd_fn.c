@@ -196,8 +196,6 @@ void *dataCollector ( void *input )
     MOD->triggerCounterOffset = 0;
     MOD->tic = 0;
 
-    RKClockReset(radar->pulseClock);
-
     // Initialize the conditions of triggerNumber. See below about triggerNumber.
     for ( k = 0; k < NUM_RX; k++ )
     {
