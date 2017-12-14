@@ -239,9 +239,9 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 RKTestSIMD(k);
                 exit(EXIT_SUCCESS);
                 break;
-			case 'T':
-				systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
-				break;
+            case 'T':
+                systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
+                break;
             case 'U':
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
