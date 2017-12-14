@@ -88,7 +88,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     int k;
     double values[4];
     char keyword[RKNameLength];
-	int verb = systemPreferences->verbose;
+    int verb = systemPreferences->verbose;
 
     // Read in preference configuration
     RKPreference *userPreference = RKPreferenceInit();
@@ -99,7 +99,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processStringInput(userPreference, verb, "DataPath",    systemPreferences->desc.dataPath);
     processStringInput(userPreference, verb, "PedzyHost",   systemPreferences->pedzyHost);
     processStringInput(userPreference, verb, "TweetaHost",  systemPreferences->tweetaHost);
-	processStringInput(userPreference, verb, "MomentMethod", systemPreferences->momentMethod);
+    processStringInput(userPreference, verb, "MomentMethod", systemPreferences->momentMethod);
     processParameterInput(userPreference, verb, "Wavelength", &systemPreferences->desc.wavelength, ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreferences->noise[0][0] = values[0];
@@ -116,9 +116,9 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,  1);
-	processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
-	processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,  1);
@@ -130,9 +130,9 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         sprintf(keyword, "TriggerPadding%d", k);
         processParameterInput(userPreference, verb, keyword, &systemPreferences->triggerPadding[k], ParameterTypeUInt, 1);
     }
-	processParameterInput(userPreference, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask, ParameterTypeUInt, 1);
-	processParameterInput(userPreference, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, ParameterTypeUInt, 1);
-	processParameterInput(userPreference, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, ParameterTypeUInt, 1);
+    processParameterInput(userPreference, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask, ParameterTypeUInt, 1);
+    processParameterInput(userPreference, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, ParameterTypeUInt, 1);
+    processParameterInput(userPreference, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, ParameterTypeUInt, 1);
     processStringInput(userPreference, verb, "DefaultWaveform",      systemPreferences->defaultWaveform);
     processStringInput(userPreference, verb, "DefaultPedestalMode",  systemPreferences->defaultPedestalMode);
 
@@ -158,7 +158,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         {"test-simd"             , optional_argument, NULL, 'S'},
         {"timing-check"          , no_argument      , NULL, 'T'},
         {"test-parse-values"     , no_argument      , NULL, 'U'},
-		{"show-preferences"      , no_argument      , NULL, 'X'},
+        {"show-preferences"      , no_argument      , NULL, 'X'},
         {"azimuth"               , required_argument, NULL, 'a'}, // ASCII 97 - 122 : a - z
         {"bandwidth"             , required_argument, NULL, 'b'},
         {"core"                  , required_argument, NULL, 'c'},
@@ -215,7 +215,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->prf = 2000;
                 systemPreferences->coresForPulseCompression = 2;
                 systemPreferences->coresForProductGenerator = 2;
-				systemPreferences->gateCount = 8000;
+                systemPreferences->gateCount = 8000;
                 break;
             case 'M':
                 systemPreferences->fs = 25000000;
@@ -246,12 +246,12 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
                 break;
-			case 'X':
-				systemPreferences->verbose = 1;
-				processInput(systemPreferences, argc, argv);
-				free(systemPreferences);
-				exit(EXIT_SUCCESS);
-				break;
+            case 'X':
+                systemPreferences->verbose = 1;
+                processInput(systemPreferences, argc, argv);
+                free(systemPreferences);
+                exit(EXIT_SUCCESS);
+                break;
             case 'V':
                 printf("%s\n", TRXD_VERSION);
                 exit(EXIT_SUCCESS);
@@ -334,14 +334,14 @@ void *monitorTWT(void *in) {
     int hv0, hv1 = RKStatusEnumInvalid;
     int tx0, tx1 = RKStatusEnumInvalid;
 
-	SystemPreferences *systemPreferences = (SystemPreferences *)in;
+    SystemPreferences *systemPreferences = (SystemPreferences *)in;
     
     // Turn on TWT
     char response[256];
     myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
-	if (systemPreferences->useLEDButton) {
-		myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
-	}
+    if (systemPreferences->useLEDButton) {
+        myRadar->healthRelayExec(myRadar->healthRelay, "updateled off", response);
+    }
     myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
 
     while (myRadar->active) {
@@ -366,13 +366,13 @@ void *monitorTWT(void *in) {
                 if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                     RKLog("TWT Warmed Up state change: %s -> %s\n", TWT_STATE(wu1), TWT_STATE(wu0));
                 }
-				if (systemPreferences->useLEDButton) {
-					if (wu0 == RKStatusEnumNormal) {
-						myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
-					} else {
-						myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
-					}
-				}
+                if (systemPreferences->useLEDButton) {
+                    if (wu0 == RKStatusEnumNormal) {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
+                    } else {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
+                    }
+                }
             }
         } else {
             if (hv1 != hv0 || tx1 != tx0) {
@@ -385,14 +385,14 @@ void *monitorTWT(void *in) {
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                         RKLog("TWT High Voltage state change: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
                     }
-					if (systemPreferences->useLEDButton) {
-						if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
-							myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
-						} else {
-							// Either no high voltage or no pulse, we are not transmitting
-							myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
-						}
-					}
+                    if (systemPreferences->useLEDButton) {
+                        if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
+                            myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
+                        } else {
+                            // Either no high voltage or no pulse, we are not transmitting
+                            myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
+                        }
+                    }
                 }
             }
         }
@@ -410,26 +410,26 @@ void *monitorTWT(void *in) {
 //
 int main(int argc, const char **argv) {
 
-	int j;
+    int j;
     int k;
 
-	// Logging parameters
-	RKSetProgramName("trxd");
-	RKSetWantScreenOutput(true);
+    // Logging parameters
+    RKSetProgramName("trxd");
+    RKSetWantScreenOutput(true);
 
-	// Allocate a system preference struct
+    // Allocate a system preference struct
     SystemPreferences *systemPreferences = (SystemPreferences *)malloc(sizeof(SystemPreferences));
     memset(systemPreferences, 0, sizeof(SystemPreferences));
 
-	// Set some initial default values
+    // Set some initial default values
     systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
     systemPreferences->desc.pulseToRayRatio = 10;
     systemPreferences->desc.pulseBufferDepth = 10000;
     systemPreferences->desc.rayBufferDepth = 3600;
-	systemPreferences->desc.latitude = 35.181251;
-	systemPreferences->desc.longitude = -97.436752;
-	systemPreferences->desc.radarHeight = 2.5f;
-	systemPreferences->desc.wavelength = 0.03f;
+    systemPreferences->desc.latitude = 35.181251;
+    systemPreferences->desc.longitude = -97.436752;
+    systemPreferences->desc.radarHeight = 2.5f;
+    systemPreferences->desc.wavelength = 0.03f;
 
     // External IO pins to have default delay
     for (k = 0; k < 8; k++) {
@@ -446,46 +446,46 @@ int main(int argc, const char **argv) {
     systemPreferences->noise[1][0] = 1.0f;
     systemPreferences->calibrationZ[0][0] = -50.0f;
     systemPreferences->calibrationZ[1][0] = -50.0f;
-	systemPreferences->FPGAFrequencyMHz = 200.0f;
-	systemPreferences->loopbackOffsetNs = 90.0f;
-	systemPreferences->ddcDecimation = 4;
-	systemPreferences->intermediateFrequencyMHz = 250.0f;
-	systemPreferences->useDigitalUpConverter = true;
-	sprintf(systemPreferences->defaultWaveform, "s01");
-	j = sprintf(systemPreferences->defaultPedestalMode, "vol");
-	for (k = 0; k < 11; k++) {
-		j += sprintf(systemPreferences->defaultPedestalMode + j, "p %d 20 180/", k * 2);
-	}
-	// Erase the last '/'
-	systemPreferences->defaultPedestalMode[j] = '\0';
+    systemPreferences->FPGAFrequencyMHz = 200.0f;
+    systemPreferences->loopbackOffsetNs = 90.0f;
+    systemPreferences->ddcDecimation = 4;
+    systemPreferences->intermediateFrequencyMHz = 250.0f;
+    systemPreferences->useDigitalUpConverter = true;
+    sprintf(systemPreferences->defaultWaveform, "s01");
+    j = sprintf(systemPreferences->defaultPedestalMode, "vol");
+    for (k = 0; k < 11; k++) {
+        j += sprintf(systemPreferences->defaultPedestalMode + j, "p %d 20 180/", k * 2);
+    }
+    // Erase the last '/'
+    systemPreferences->defaultPedestalMode[j] = '\0';
 
-	// Override with command line input arguments
+    // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
 
-	// Set the root folder for raw data, moment, health log, etc.
-	RKSetUseDailyLog(true);
-	RKSetRootFolder(systemPreferences->desc.dataPath);
-	RKLog("Version %s\n", TRXD_VERSION);
+    // Set the root folder for raw data, moment, health log, etc.
+    RKSetUseDailyLog(true);
+    RKSetRootFolder(systemPreferences->desc.dataPath);
+    RKLog("Version %s\n", TRXD_VERSION);
 
-	// Do certain condition check to ensure successful operations
-	if (systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation > 80.0f) {
-		RKLog("Error. Effective fs = %.2f MHz > 50.0 MHz.\n", systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation);
-		free(systemPreferences);
-		return EXIT_FAILURE;
-	}
+    // Do certain condition check to ensure successful operations
+    if (systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation > 80.0f) {
+        RKLog("Error. Effective fs = %.2f MHz > 50.0 MHz.\n", systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation);
+        free(systemPreferences);
+        return EXIT_FAILURE;
+    }
 
-	// Adjust RX trigger delay when we are in loopback mode
-	if (systemPreferences->useLoopback) {
-		systemPreferences->triggerDelay[TRIG_PORT_RX] -= (unsigned int)((float)systemPreferences->FPGAFrequencyMHz * systemPreferences->loopbackOffsetNs * 1.0e-3f);
-		if (systemPreferences->verbose) {
-			RKLog("RX Trigger adjusted by -%.2f ns to %d for loopback mode.\n", systemPreferences->loopbackOffsetNs, systemPreferences->triggerDelay[TRIG_PORT_RX]);
-		}
-	}
+    // Adjust RX trigger delay when we are in loopback mode
+    if (systemPreferences->useLoopback) {
+        systemPreferences->triggerDelay[TRIG_PORT_RX] -= (unsigned int)((float)systemPreferences->FPGAFrequencyMHz * systemPreferences->loopbackOffsetNs * 1.0e-3f);
+        if (systemPreferences->verbose) {
+            RKLog("RX Trigger adjusted by -%.2f ns to %d for loopback mode.\n", systemPreferences->loopbackOffsetNs, systemPreferences->triggerDelay[TRIG_PORT_RX]);
+        }
+    }
 
     // Condition / derive some other variables in RadarDesc
     systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
 
-	// Initialize a radar
+    // Initialize a radar
     myRadar = RKInitWithDesc(systemPreferences->desc);
     if (myRadar == NULL) {
         RKLog("Error. Could not allocate radar.\n");
@@ -524,18 +524,18 @@ int main(int argc, const char **argv) {
 
     RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
 
-	if (!strcasecmp(systemPreferences->momentMethod, "MultiLag")) {
-		int lagChoice = atoi(systemPreferences->momentMethod + 8);
-		RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
-		if (systemPreferences->verbose) {
-			RKLog("Moment Processor = Multilag %d\n", lagChoice);
-		}
-	} else {
-		RKSetMomentProcessorToPulsePairHop(myRadar);
-		if (systemPreferences->verbose) {
-			RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
-		}
-	}
+    if (!strcasecmp(systemPreferences->momentMethod, "MultiLag")) {
+        int lagChoice = atoi(systemPreferences->momentMethod + 8);
+        RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
+        if (systemPreferences->verbose) {
+            RKLog("Moment Processor = Multilag %d\n", lagChoice);
+        }
+    } else {
+        RKSetMomentProcessorToPulsePairHop(myRadar);
+        if (systemPreferences->verbose) {
+            RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
+        }
+    }
 
     RKLog("Radar started.\n");
     
@@ -582,17 +582,17 @@ int main(int argc, const char **argv) {
         usleep(10000);
     }
 
-	pthread_t tid;
+    pthread_t tid;
 
-	if (systemPreferences->useCPITWT) {
-		pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
-	}
+    if (systemPreferences->useCPITWT) {
+        pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
+    }
 
     RKWaitWhileActive(myRadar);
 
-	if (systemPreferences->useCPITWT) {
-		pthread_join(tid, NULL);
-	}
+    if (systemPreferences->useCPITWT) {
+        pthread_join(tid, NULL);
+    }
 
     RKCommandCenterRemoveRadar(center, myRadar);
     RKCommandCenterStop(center);
