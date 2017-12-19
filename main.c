@@ -148,7 +148,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     // A structure unit that encapsulates command line user->doubleValues
     static struct option long_options[] = {
         {"alarm"                 , no_argument      , NULL, 'A'}, // ASCII 65 - 90 : A - Z
-        {"no-color"              , no_argument      , NULL, 'C'},
+        {"clock"                 , no_argument      , NULL, 'C'},
         {"debug-demo"            , no_argument      , NULL, 'D'},
         {"fs"                    , required_argument, NULL, 'F'},
         {"hp-system"             , no_argument      , NULL, 'H'},
@@ -192,7 +192,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
         switch (opt) {
             case 'C':
-                RKSetWantColor(false);
+				systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
             case 'D':
                 systemPreferences->fs = 5000000;
