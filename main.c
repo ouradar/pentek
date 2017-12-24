@@ -94,13 +94,18 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     RKPreference *userPreference = RKPreferenceInit();
     RKPreferenceObject *object;
 
-    processStringInput(userPreference, verb, "Name",        systemPreferences->desc.name);
-    processStringInput(userPreference, verb, "FilePrefix",  systemPreferences->desc.filePrefix);
-    processStringInput(userPreference, verb, "DataPath",    systemPreferences->desc.dataPath);
-    processStringInput(userPreference, verb, "PedzyHost",   systemPreferences->pedzyHost);
-    processStringInput(userPreference, verb, "TweetaHost",  systemPreferences->tweetaHost);
-    processStringInput(userPreference, verb, "MomentMethod", systemPreferences->momentMethod);
-    processParameterInput(userPreference, verb, "Wavelength", &systemPreferences->desc.wavelength, ParameterTypeFloat, 1);
+    processStringInput(userPreference, verb, "Name",          systemPreferences->desc.name);
+    processStringInput(userPreference, verb, "FilePrefix",    systemPreferences->desc.filePrefix);
+    processStringInput(userPreference, verb, "DataPath",      systemPreferences->desc.dataPath);
+    processStringInput(userPreference, verb, "PedzyHost",     systemPreferences->pedzyHost);
+    processStringInput(userPreference, verb, "TweetaHost",    systemPreferences->tweetaHost);
+    processStringInput(userPreference, verb, "MomentMethod",  systemPreferences->momentMethod);
+
+    processParameterInput(userPreference, verb, "Latitude",                 &systemPreferences->desc.latitude,              ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "Longitude",                &systemPreferences->desc.longitude,             ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "Heading",                  &systemPreferences->desc.heading,               ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "Wavelength",               &systemPreferences->desc.wavelength,            ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreferences->noise[0][0] = values[0];
     systemPreferences->noise[1][0] = values[1];
@@ -110,13 +115,14 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "CalibrationD",             systemPreferences->calibrationD,                ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "CalibrationP",             systemPreferences->calibrationP,                ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               ParameterTypeFloat, 1);
-    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,  1);
+    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreferences->useLEDButton,               ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat, 1);
+    processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->useXLNPowerSupply,          ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->useXLNPowerSupply,          ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,  1);
@@ -421,7 +427,7 @@ int main(int argc, const char **argv) {
     SystemPreferences *systemPreferences = (SystemPreferences *)malloc(sizeof(SystemPreferences));
     memset(systemPreferences, 0, sizeof(SystemPreferences));
 
-    // Set some initial default values
+    // Set some initial values that aren't 0 or False
     systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
     systemPreferences->desc.pulseToRayRatio = 10;
     systemPreferences->desc.pulseBufferDepth = 10000;
@@ -430,14 +436,6 @@ int main(int argc, const char **argv) {
     systemPreferences->desc.longitude = -97.436752;
     systemPreferences->desc.radarHeight = 2.5f;
     systemPreferences->desc.wavelength = 0.03f;
-
-    // External IO pins to have default delay
-    for (k = 0; k < 8; k++) {
-        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
-        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
-    }
-    systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
-    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     systemPreferences->fs = 50000000;
     systemPreferences->prf = 5000;
     systemPreferences->coresForPulseCompression = 6;
@@ -446,11 +444,20 @@ int main(int argc, const char **argv) {
     systemPreferences->noise[1][0] = 1.0f;
     systemPreferences->calibrationZ[0][0] = -50.0f;
     systemPreferences->calibrationZ[1][0] = -50.0f;
-    systemPreferences->FPGAFrequencyMHz = 200.0f;
-    systemPreferences->loopbackOffsetNs = 90.0f;
-    systemPreferences->ddcDecimation = 4;
-    systemPreferences->intermediateFrequencyMHz = 250.0f;
     systemPreferences->useDigitalUpConverter = true;
+    systemPreferences->intermediateFrequencyMHz = 250.0f;
+    systemPreferences->maximumDutyCycle = 0.01;
+    systemPreferences->FPGAFrequencyMHz = 200.0f;
+    systemPreferences->ddcDecimation = 4;
+    systemPreferences->loopbackOffsetNs = 90.0f;
+    // Trigger Ports; external IO pins to have default delay
+    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
+    for (k = 0; k < 8; k++) {
+        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
+        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+    }
+    systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
+    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     sprintf(systemPreferences->defaultWaveform, "s01");
     j = sprintf(systemPreferences->defaultPedestalMode, "vol");
     for (k = 0; k < 11; k++) {
