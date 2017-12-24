@@ -1,7 +1,7 @@
 PX-10k Transceiver Software
 ===========================
 
-The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific.
+The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific. In order to use the trigger module, a custom FPGA bit stream [p71621-mod] must be loaded to the main board (using the Pentek supplied flash load utility).
 
 ### Key Specifications ###
 - Three 200-MHz 16-bit ADC (Min. x2 decimation, Max. BW = 100 MHz)
@@ -9,8 +9,8 @@ The main program to operate the Pentek 78621 digital transceiver board. This a P
 - One DUC (digial upconversion)
 - Reference clock at 5 MHz or 10 MHz
 - PCI Express Gen. 1 & 2
-- Self triggering / gating (custom FPGA)
-- 8 external synchronized triggers (custom FPGA)
+- Self triggering / gating ([p71621-mod])
+- 8 external synchronized triggers ([p71621-mod])
 
 This program uses the Pentek API to set up the nesessary operating parameters for the ADC and DAC. Once the raw I/Q data is collected, it is delivered to RadarKit for all subsequent processing for radar products.
 
@@ -29,8 +29,10 @@ The main program is a command line tool.
 trxd [OPTIONS]
 
 -v   increases verbosity
--r   records raw IQ data
-``````
+-L   lean system, like the PX-1000
+-M   medium system, like the RaXPol (default)
+-C   shows clock assignment
+```
 
 
 Programming Space
@@ -46,9 +48,10 @@ Dependencies
 ============
 
 - [RadarKit]
+- [p71621-mod]
 
 [RadarKit]:https://git.arrc.ou.edu/cheo4524/radarkit
-
+[p71621-mod]: https://git.arrc.ou.edu/cheo4524/p71621-user-app-container.git
 
 Compilation
 ===========
