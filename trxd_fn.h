@@ -85,7 +85,7 @@ typedef struct system_preferences {
 	unsigned int   triggerLNASwitchMask;
 	char           defaultWaveform[RKNameLength];
 	char           defaultPedestalMode[RKNameLength];
-	RKControl      controls[RKControlCount];
+	RKControl      controls[RKMaxControlCount];
 	int            coresForPulseCompression;
 	int            coresForProductGenerator;
 	int            prf;
