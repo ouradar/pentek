@@ -28,7 +28,7 @@ void stopBoardMonitor ( MODULE_RESRC *MOD );
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Local Functions
 
-int healthToEnum ( double x, double lowLevel, double warningLevel, double criticalLevel)
+static int healthToEnum ( double x, double lowLevel, double warningLevel, double criticalLevel)
 {
     if (x < lowLevel)
     {
@@ -49,7 +49,40 @@ int healthToEnum ( double x, double lowLevel, double warningLevel, double critic
     return RKStatusEnumInvalid;
 }
 
-int checkGateCount ( MODULE_RESRC *MOD )
+static int healthToEnumWithCritical ( double x, double criticallyLow, double tooLow, double normalLow, double normalHigh, double tooHigh, double criticallyHigh )
+{
+	if ( x <= criticallyLow )
+	{
+		return RKStatusEnumCritical;
+	}
+	else if ( x <= tooLow)
+	{
+		return RKStatusEnumTooLow;
+	}
+	else if ( x <= normalLow )
+	{
+		return RKStatusEnumLow;
+	}
+	else if ( x > normalLow && x <= normalHigh)
+	{
+		return RKStatusEnumNormal;
+	}
+	else if ( x > normalHigh )
+	{
+		return RKStatusEnumHigh;
+	}
+	else if ( x > tooHigh )
+	{
+		return RKStatusEnumTooHigh;
+	}
+	else if ( x > criticallyHigh )
+	{
+		return RKStatusEnumCritical;
+	}
+	return RKStatusEnumInvalid;
+}
+
+static int checkGateCount ( MODULE_RESRC *MOD )
 {
     if ( MOD->rxGateCount > MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences.ddcDecimation * MOD->prt_1 )
     {
@@ -656,7 +689,8 @@ void *boardMonitor ( void *input )
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? RKStatusEnumNormal : RKStatusEnumFault,
-                 MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
+                 //MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
+				 MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
