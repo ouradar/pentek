@@ -70,19 +70,19 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     transmitWaveform(MOD, "s1");
 
-	disableTransmitTriggers(MOD);
+    disableTransmitTriggers(MOD);
 
     waitForSamples(MOD, 250);
     
-	transmitWaveform(MOD, MOD->systemPreferences.defaultWaveform);
+    transmitWaveform(MOD, MOD->systemPreferences.defaultWaveform);
 
     waitForSamples(MOD, 250);
 
-	enableTransmitTriggers(MOD);
+    enableTransmitTriggers(MOD);
 
-	startBoardMonitor(MOD);
+    startBoardMonitor(MOD);
 
-	startPulseMonitor(MOD);
+    startPulseMonitor(MOD);
 
     return (RKTransceiver *)MOD;
 }
@@ -115,11 +115,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
     RKRadar *radar = MOD->radar;
 
-	RKPreference *userPreferences = NULL;
-	RKPreferenceObject *object;
-	char keyword[RKNameLength];
+    RKPreference *userPreferences = NULL;
+    RKPreferenceObject *object;
+    char keyword[RKNameLength];
 
-	sprintf(MOD->response, "ACK. No op" RKEOL);
+    sprintf(MOD->response, "ACK. No op" RKEOL);
 
     switch (input[0]) {
         case 'a':
@@ -128,55 +128,55 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             sprintf(MOD->response, "ACK. Registers dumped." RKEOL);
             break;
 
-		case 'c':
-			// Read the config file
-			userPreferences = RKPreferenceInit();
-			// Read in calibration values
-			if ((object = RKPreferenceFindKeyword(userPreferences, "IFtoRFPowerOffsetdB")) != NULL) {
-				MOD->systemPreferences.IFtoRFPowerOffsetdB = object->doubleValues[0];
-			}
-			if ((object = RKPreferenceFindKeyword(userPreferences, "Noise")) != NULL) {
-				MOD->systemPreferences.noise[0][0] = object->doubleValues[0];
-				MOD->systemPreferences.noise[1][0] = object->doubleValues[0];
-			}
-			if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationZ")) != NULL) {
-				MOD->systemPreferences.calibrationZ[0][0] = object->doubleValues[0];
-				MOD->systemPreferences.calibrationZ[1][0] = object->doubleValues[1];
-			}
-			if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationD")) != NULL) {
-				MOD->systemPreferences.calibrationD[0] = object->doubleValues[0];
-			}
-			if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationP")) != NULL) {
-				MOD->systemPreferences.calibrationP[0] = object->doubleValues[0];
-			}
-			if ((object = RKPreferenceFindKeyword(userPreferences, "SNRThreshold")) != NULL) {
-				MOD->systemPreferences.SNRThreshold = object->doubleValues[0];
-			}
-			// UPdate calibration values
-			RKAddConfig(radar,
-						RKConfigKeyNoise, MOD->systemPreferences.noise[0][0], MOD->systemPreferences.noise[1][0],
-						RKConfigKeyZCal, MOD->systemPreferences.calibrationZ[0][0], MOD->systemPreferences.calibrationZ[1][0],
-						RKConfigKeyDCal, MOD->systemPreferences.calibrationD[0],
-						RKConfigKeyPCal, MOD->systemPreferences.calibrationP[0] * M_PI / 180.0f,
-						RKConfigKeySNRThreshold, MOD->systemPreferences.SNRThreshold,
-						RKConfigKeyNull);
-			// Read in and update shortcuts
-			k = 0;
-			RKClearControls(MOD->radar);
-			sprintf(keyword, "Shortcut");
-			while ((object = RKPreferenceFindKeyword(userPreferences, keyword)) != NULL) {
-				RKParseQuotedStrings(object->valueString, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command, NULL);
-				if (MOD->systemPreferences.verbose > 1) {
-					printf("Label:'%s'  Command:'%s'\n", MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
-				}
-				RKAddControl(radar, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
-				k++;
-			}
-			RKConcludeControls(MOD->radar);
-			// We are done with the preference object
-			RKPreferenceFree(userPreferences);
-			sprintf(MOD->response, "ACK. Configuration updated." RKEOL);
-			break;
+        case 'c':
+            // Read the config file
+            userPreferences = RKPreferenceInit();
+            // Read in calibration values
+            if ((object = RKPreferenceFindKeyword(userPreferences, "IFtoRFPowerOffsetdB")) != NULL) {
+                MOD->systemPreferences.IFtoRFPowerOffsetdB = object->doubleValues[0];
+            }
+            if ((object = RKPreferenceFindKeyword(userPreferences, "Noise")) != NULL) {
+                MOD->systemPreferences.noise[0][0] = object->doubleValues[0];
+                MOD->systemPreferences.noise[1][0] = object->doubleValues[0];
+            }
+            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationZ")) != NULL) {
+                MOD->systemPreferences.calibrationZ[0][0] = object->doubleValues[0];
+                MOD->systemPreferences.calibrationZ[1][0] = object->doubleValues[1];
+            }
+            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationD")) != NULL) {
+                MOD->systemPreferences.calibrationD[0] = object->doubleValues[0];
+            }
+            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationP")) != NULL) {
+                MOD->systemPreferences.calibrationP[0] = object->doubleValues[0];
+            }
+            if ((object = RKPreferenceFindKeyword(userPreferences, "SNRThreshold")) != NULL) {
+                MOD->systemPreferences.SNRThreshold = object->doubleValues[0];
+            }
+            // UPdate calibration values
+            RKAddConfig(radar,
+                        RKConfigKeyNoise, MOD->systemPreferences.noise[0][0], MOD->systemPreferences.noise[1][0],
+                        RKConfigKeyZCal, MOD->systemPreferences.calibrationZ[0][0], MOD->systemPreferences.calibrationZ[1][0],
+                        RKConfigKeyDCal, MOD->systemPreferences.calibrationD[0],
+                        RKConfigKeyPCal, MOD->systemPreferences.calibrationP[0] * M_PI / 180.0f,
+                        RKConfigKeySNRThreshold, MOD->systemPreferences.SNRThreshold,
+                        RKConfigKeyNull);
+            // Read in and update shortcuts
+            k = 0;
+            RKClearControls(MOD->radar);
+            sprintf(keyword, "Shortcut");
+            while ((object = RKPreferenceFindKeyword(userPreferences, keyword)) != NULL) {
+                RKParseQuotedStrings(object->valueString, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command, NULL);
+                if (MOD->systemPreferences.verbose > 1) {
+                    printf("Label:'%s'  Command:'%s'\n", MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
+                }
+                RKAddControl(radar, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
+                k++;
+            }
+            RKConcludeControls(MOD->radar);
+            // We are done with the preference object
+            RKPreferenceFree(userPreferences);
+            sprintf(MOD->response, "ACK. Configuration updated." RKEOL);
+            break;
 
         case 'b':
             // Button event
@@ -194,7 +194,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'd':
             // Required to process "disconnect"
             if (!strcmp(input, "disconnect")) {
-				RKLog("%s pentekTransceiverExec / disconnect.\n", MOD->name);
+                RKLog("%s pentekTransceiverExec / disconnect.\n", MOD->name);
                 stopModule(MOD);
                 stopBoardMonitor(MOD);
                 stopPulseMonitor(MOD);
@@ -207,13 +207,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 return -1;
             }
             k = sprintf(MOD->response,
+                        UNDERLINE("b") " - sets the push button event.\n"
+                        UNDERLINE("c") " - reloads the configuration preference file.\n"
+                        UNDERLINE("n") " - performs a noise measurement.\n"
                         UNDERLINE("o") " - sets the DDC offset.\n"
-                        UNDERLINE("r") " - gets receive counters.\n"
                         UNDERLINE("prt") " [VALUE] - sets PRT to VALUE in seconds.\n"
                         UNDERLINE("prf") " [VALUE] - sets PRF to Value in Hz.\n"
+                        UNDERLINE("r") " - gets receive counters.\n"
+                        UNDERLINE("td") " [PORT] [VALUE] - sets the trigger delay of PORT to VALUE clock cycles.\n"
                         UNDERLINE("tr") " [VALUE] - sets the RX trigger delay to VALUE clock cycles.\n"
                         UNDERLINE("tt") " [VALUE] - sets the TX trigger delay to VALUE clock cycles.\n"
-                        UNDERLINE("td") " [PORT] [VALUE] - sets the trigger delay of PORT to VALUE clock cycles.\n"
                         UNDERLINE("tw") " [VALUE] - sets the trigger width to VALUE in clock cycles.\n"
                         UNDERLINE("ty") " - starts the trigger module.\n"
                         UNDERLINE("tz") " - stops the trigger module.\n"
@@ -238,17 +241,17 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'n':
-			if (MOD->systemPreferences.useCPITWT) {
+            if (MOD->systemPreferences.useCPITWT) {
                 value = RKGetEnumFromLatestHealth(radar, "High Voltage");
                 if (value == RKStatusEnumActive) {
                     radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
                 }
-			}
-			k = isTransmitTriggerEnabled(MOD);
-			if (k) {
-				disableTransmitTriggers(MOD);
-			}
-			// Wait for another chunk of pulses to come in
+            }
+            k = isTransmitTriggerEnabled(MOD);
+            if (k) {
+                disableTransmitTriggers(MOD);
+            }
+            // Wait for another chunk of pulses to come in
             tic = MOD->tic + RKPulseCountForNoiseMeasurement;
             u32 = 0;
             while (MOD->tic < tic && u32++ < 1000) {
@@ -261,15 +264,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKMeasureNoise(radar);
             config = RKGetLatestConfig(radar);
             u32 = 0;
-			// Measure again (up to 5 times) if it exceeds our expected maximum noise
+            // Measure again (up to 5 times) if it exceeds our expected maximum noise
             while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
                 usleep(10000);
                 RKMeasureNoise(radar);
                 config = RKGetLatestConfig(radar);
             }
-			if (k) {
-				enableTransmitTriggers(MOD);
-			}
+            if (k) {
+                enableTransmitTriggers(MOD);
+            }
             if (MOD->systemPreferences.useCPITWT && value == RKStatusEnumActive) {
                 radar->healthRelayExec(radar->healthRelay, "hv on", MOD->response);
             }
@@ -452,12 +455,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     }
                     break;
 
-				case 'x':
-					toggleTransmitTriggers(MOD);
-					sprintf(MOD->response, "ACK. TX trigger toggled." RKEOL);
-					break;
+                case 'x':
+                    toggleTransmitTriggers(MOD);
+                    sprintf(MOD->response, "ACK. TX trigger toggled." RKEOL);
+                    break;
 
-				case 'y':
+                case 'y':
                     startModule(MOD);
                     sprintf(MOD->response, "ACK. Transceiver started." RKEOL);
                     break;
@@ -478,8 +481,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'w':
             // Waveform
             k = 0;
-			m = 0;
-			if (MOD->systemPreferences.useCPITWT) {
+            m = 0;
+            if (MOD->systemPreferences.useCPITWT) {
                 value = RKGetEnumFromLatestHealth(radar, "High Voltage");
                 if (value == RKStatusEnumActive) {
                     radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
@@ -489,30 +492,30 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     m++;
                 }
                 disableTransmitTriggersExceptHPA(MOD);
-			} else {
-    			disableTransmitTriggers(MOD);
+            } else {
+                disableTransmitTriggers(MOD);
             }
             transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
-			if (m == k) {
-				// Wait for another chunk of pulses to come in
-				tic = MOD->tic + RKPulseCountForNoiseMeasurement;
-				u32 = 0;
-				while (MOD->tic < tic && u32++ < 1000) {
-					usleep(10000);
-				}
-				if (u32 >= 1000){
-					sprintf(MOD->response, "NAK. Something wrong." RKEOL);
-					break;
-				}
-				RKMeasureNoise(radar);
-				config = RKGetLatestConfig(radar);
-				u32 = 0;
-				// Measure again (up to 5 times) if it exceeds our expected maximum noise
-				while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
-					usleep(10000);
-					RKMeasureNoise(radar);
-					config = RKGetLatestConfig(radar);
-				}
+            if (m == k) {
+                // Wait for another chunk of pulses to come in
+                tic = MOD->tic + RKPulseCountForNoiseMeasurement;
+                u32 = 0;
+                while (MOD->tic < tic && u32++ < 1000) {
+                    usleep(10000);
+                }
+                if (u32 >= 1000){
+                    sprintf(MOD->response, "NAK. Something wrong." RKEOL);
+                    break;
+                }
+                RKMeasureNoise(radar);
+                config = RKGetLatestConfig(radar);
+                u32 = 0;
+                // Measure again (up to 5 times) if it exceeds our expected maximum noise
+                while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
+                    usleep(10000);
+                    RKMeasureNoise(radar);
+                    config = RKGetLatestConfig(radar);
+                }
                 // Turn on the TWT back now if it was on (value RKStatusEnumActive from "High Voltage")
                 if (MOD->systemPreferences.useCPITWT) {
                     tic = 0;
@@ -527,12 +530,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     m++;
                 }
                 enableTransmitTriggers(MOD);
-				if (k == m) {
-					sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
-					break;
-				}
-			}
-			sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
+                if (k == m) {
+                    sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);
+                    break;
+                }
+            }
+            sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
             break;
             
         case 'x':
@@ -543,20 +546,20 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'y':
             k = 0;
-			m = 2;
+            m = 2;
             //printf("pedestalMode = '%s'\n", MOD->systemPreferences.defaultPedestalMode);
             radar->pedestalExec(radar->pedestal, MOD->systemPreferences.defaultPedestalMode, MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-			if (MOD->systemPreferences.useLEDButton) {
-				radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
-				}
-				m++;
-			}
-			sprintf(MOD->command, "w %s" RKEOL, MOD->systemPreferences.defaultWaveform);
+            if (MOD->systemPreferences.useLEDButton) {
+                radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
+                if (!strncmp(MOD->response, "ACK", 3)) {
+                    k++;
+                }
+                m++;
+            }
+            sprintf(MOD->command, "w %s" RKEOL, MOD->systemPreferences.defaultWaveform);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
@@ -569,26 +572,26 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'z':
             k = 0;
-			m = 1;
+            m = 1;
             radar->pedestalExec(radar->pedestal, "stop", MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-			if (MOD->systemPreferences.useCPITWT) {
-				radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
-				}
-				m++;
-			}
-			if (MOD->systemPreferences.useLEDButton) {
-				radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
-				if (!strncmp(MOD->response, "ACK", 3)) {
-					k++;
-				}
-				m++;
-			}
-			disableTransmitTriggers(MOD);
+            if (MOD->systemPreferences.useCPITWT) {
+                radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+                if (!strncmp(MOD->response, "ACK", 3)) {
+                    k++;
+                }
+                m++;
+            }
+            if (MOD->systemPreferences.useLEDButton) {
+                radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
+                if (!strncmp(MOD->response, "ACK", 3)) {
+                    k++;
+                }
+                m++;
+            }
+            disableTransmitTriggers(MOD);
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything stops." RKEOL);
             } else {
@@ -603,15 +606,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
     if (feedback != NULL) {
         strcpy(feedback, MOD->response);
-		RKStripTail(MOD->response);
-		RKLog("%s %s\n", MOD->name, MOD->response);
+        RKStripTail(MOD->response);
+        RKLog("%s %s\n", MOD->name, MOD->response);
     }
     return 0;
 }
 
 int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
-	RKLog("%s pentekTransceiverFree()\n", MOD->name);
+    RKLog("%s pentekTransceiverFree()\n", MOD->name);
     stopModule(MOD);
     return moduleFree(MOD);
 }
