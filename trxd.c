@@ -175,6 +175,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 			RKConcludeControls(MOD->radar);
 			// We are done with the preference object
 			RKPreferenceFree(userPreferences);
+			sprintf(MOD->response, "ACK. Configuration updated." RKEOL);
 			break;
 
         case 'b':
