@@ -71,12 +71,8 @@ typedef struct system_preferences {
     float          maximumDutyCycle;
     bool           useLEDButton;
     bool           useCPITWT;
-    unsigned int   pulseTicsPerSecond;
-    unsigned int   positionTicsPerSecond;
     char           momentMethod[RKNameLength];
     bool           useXLNPowerSupply;
-    unsigned int   pulseTicsPerSecond;
-    unsigned int   positionTicsPerSecond;
     float          FPGAFrequencyMHz;
     float          loopbackOffsetNs;
     unsigned int   ddcDecimation;
