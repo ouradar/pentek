@@ -3,7 +3,11 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.3.2 - Preference update on the fly with command 'c'
+//
+// 1.3.2 - 1/9/2018
+//       - Preference update on the fly with command 'c'
+//       - Pulse and position clock parameters
+//       - Example configuration file updated
 //
 // 1.3.1 - New clock tracking from RadarKit
 //
