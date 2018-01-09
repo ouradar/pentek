@@ -121,8 +121,8 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreferences->useLEDButton,               ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  ParameterTypeBool,  1);
     processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          ParameterTypeBool,  1);
-    processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->useXLNPowerSupply,          ParameterTypeUInt,  1);
-    processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->useXLNPowerSupply,          ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->pulseTicsPerSecond,         ParameterTypeUInt,  1);
+    processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->positionTicsPerSecond,      ParameterTypeUInt,  1);
     processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat, 1);
     processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,  1);

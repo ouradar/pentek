@@ -57,45 +57,47 @@ enum ModuleState {
 
 // User parameters in a struct
 typedef struct system_preferences {
-	RKRadarDesc    desc;
-	char           pedzyHost[RKNameLength];
-	char           tweetaHost[RKNameLength];
+    RKRadarDesc    desc;
+    char           pedzyHost[RKNameLength];
+    char           tweetaHost[RKNameLength];
     float          IFtoRFPowerOffsetdB;
-	float          noise[2][RKMaxFilterCount];
-	float          calibrationZ[2][RKMaxFilterCount];
-	float          calibrationD[RKMaxFilterCount];
-	float          calibrationP[RKMaxFilterCount];
-	float          SNRThreshold;
+    float          noise[2][RKMaxFilterCount];
+    float          calibrationZ[2][RKMaxFilterCount];
+    float          calibrationD[RKMaxFilterCount];
+    float          calibrationP[RKMaxFilterCount];
+    float          SNRThreshold;
     bool           useDigitalUpConverter;
     float          intermediateFrequencyMHz;
-	float          maximumDutyCycle;
-	bool           useLEDButton;
-	bool           useCPITWT;
+    float          maximumDutyCycle;
+    bool           useLEDButton;
+    bool           useCPITWT;
     unsigned int   pulseTicsPerSecond;
     unsigned int   positionTicsPerSecond;
     char           momentMethod[RKNameLength];
-	bool           useXLNPowerSupply;
-	float          FPGAFrequencyMHz;
-	float          loopbackOffsetNs;
-	unsigned int   ddcDecimation;
-	unsigned int   triggerDelay[TRIG_COUNT];
-	unsigned int   triggerPadding[TRIG_COUNT];
-	unsigned int   triggerRXSwitchMask;
-	unsigned int   triggerHPASwitchMask;
-	unsigned int   triggerLNASwitchMask;
-	char           defaultWaveform[RKNameLength];
-	char           defaultPedestalMode[RKNameLength];
-	RKControl      controls[RKMaxControlCount];
-	int            coresForPulseCompression;
-	int            coresForProductGenerator;
-	int            prf;
-	int            fs;
-	int            gateCount;
-	int            verbose;
-	bool           doNotWrite;
-	bool           useLoopback;
-	bool           useInternalClock;
-	bool           recordRawData;
+    bool           useXLNPowerSupply;
+    unsigned int   pulseTicsPerSecond;
+    unsigned int   positionTicsPerSecond;
+    float          FPGAFrequencyMHz;
+    float          loopbackOffsetNs;
+    unsigned int   ddcDecimation;
+    unsigned int   triggerDelay[TRIG_COUNT];
+    unsigned int   triggerPadding[TRIG_COUNT];
+    unsigned int   triggerRXSwitchMask;
+    unsigned int   triggerHPASwitchMask;
+    unsigned int   triggerLNASwitchMask;
+    char           defaultWaveform[RKNameLength];
+    char           defaultPedestalMode[RKNameLength];
+    RKControl      controls[RKMaxControlCount];
+    int            coresForPulseCompression;
+    int            coresForProductGenerator;
+    int            prf;
+    int            fs;
+    int            gateCount;
+    int            verbose;
+    bool           doNotWrite;
+    bool           useLoopback;
+    bool           useInternalClock;
+    bool           recordRawData;
 } SystemPreferences;
 
 // Some notes for convenient reference:
@@ -152,8 +154,8 @@ typedef struct MODULE_RESRC
     // Board Parameters: Health
     P716x_SYS_MON_VALUES   sysMonValues;
 
-	// System preference
-	SystemPreferences      systemPreferences;
+    // System preference
+    SystemPreferences      systemPreferences;
 
     // User Space
     double                 fs_adc;
@@ -172,7 +174,7 @@ typedef struct MODULE_RESRC
     sem_t                  semHead;
     sem_t                  *semRx;
     unsigned int           triggerPadding [ TRIG_COUNT ];
-	char                   command [ RKMaximumStringLength ];
+    char                   command [ RKMaximumStringLength ];
     char                   response [ RKMaximumStringLength ];
     char                   waveform [ RKNameLength ];
     pthread_mutex_t        rxMutex [ NUM_RX ];
@@ -197,7 +199,7 @@ enum TRXD_EXIT_CODE {
     TRXD_EXIT_CODE_INVALID_PREPROCESSOR,
     TRXD_EXIT_CODE_DMA_DATA_ALLOCATION,
     TRXD_EXIT_CODE_CDC_CALC,
-	TRXD_EXIT_CODE_NO_CLOCKS,
+    TRXD_EXIT_CODE_NO_CLOCKS,
     TRXD_EXIT_CODE_ERROR_OPENING_DMA_CHANNEL,
     TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC,
     TRXD_EXIT_CODE_ERROR_ENABLING_INTERRUPT,
