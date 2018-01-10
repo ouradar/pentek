@@ -18,8 +18,6 @@
 
 #define SEMAPHORE_NAME "rk-trx"
 
-void startModule ( MODULE_RESRC *MOD );
-void stopModule ( MODULE_RESRC *MOD );
 void startPulseMonitor ( MODULE_RESRC *MOD );
 void stopPulseMonitor ( MODULE_RESRC *MOD );
 void startBoardMonitor ( MODULE_RESRC *MOD );
@@ -950,6 +948,74 @@ int startDMAs ( MODULE_RESRC *MOD )
 
 // -------------------------------------------------------------------------------------------------
 
+int verifyModule ( MODULE_RESRC *MOD, const int verb )
+{
+	DWORD FPGAType;
+	DWORD codeRev;
+	DWORD num;
+	char str[32];
+	struct tm t;
+	double delta;
+
+	// Minimum date: Aug 6 2016
+	memset(&t, 0, sizeof(struct tm));
+	t.tm_year = 16 + 100;
+	t.tm_mon = 8 - 1;
+	t.tm_mday = 6 - 1;
+	const time_t requiredTime = mktime ( &t );
+
+	if ( MOD->family == PTK_MOD_TYPE_ONYX )
+	{
+		RKLog( "%s Error. Onyx boards are not supported yet.\n", MOD->name );
+		return 1;
+	}
+	FPGAType = P716xGetDaughterBoardFPGAType ( MOD->p716xRegs.daughterBoardId );
+	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T )
+	{
+		RKLog( "%s Error. FPGAs other than the LX240T are not supported yet (%lx).\n", MOD->name, FPGAType );
+		return 1;
+	}
+	else if ( verb )
+	{
+		RKLog ( "%s FPGA Type: %s\n", MOD->name,
+			  FPGAType == P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T ? "LX240T" : "Unknown" );
+	}
+	codeRev = P716xGetFPGACodeRevision ( MOD->p716xRegs.FPGACodeRevision );
+	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T && codeRev < 5 )
+	{
+		RKLog ( "%s Error. Code revision %d needs update.\n", MOD->name, codeRev );
+		return 1;
+	}
+	else if ( verb )
+	{
+		RKLog ( "%s FPGA Code: Rev %d.\n", MOD->name, codeRev );
+	}
+	memset(&t, 0, sizeof(struct tm));
+	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_MONTH ) );
+	t.tm_mon = atoi ( str ) - 1;
+	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_DAY ) );
+	t.tm_mday = atoi ( str );
+	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_YEAR ) );
+	t.tm_year = atoi ( str ) + 100;
+
+	time_t boardTime = mktime ( &t );
+
+	delta = difftime ( boardTime, requiredTime );
+
+	if ( delta < 0 ) {
+		RKLog ( "%s FPGA Code Needs Update.\n", MOD->name );
+		return 1;
+	}
+
+	if ( verb )
+	{
+		strftime ( str, 32, "%Y-%m-%d", &t );
+		RKLog ( "%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
+	}
+
+	return 0;
+}
+
 //
 // NOTE: This function will be called by PTKHLL_DeviceFindAndOpen()
 //
@@ -1069,9 +1135,13 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Copy over the ifc, etc.
     MOD->exitCode = TRXD_EXIT_CODE_NO_ERROR;
 
-    // Other parameters to default. They all get can be modified before moduleInit()
+    // Copy the name first
     strncpy ( MOD->name, name, 63 );
-    MOD->showSemaphoreTic = false;
+
+	verifyModule ( MOD, 1 );
+
+	// Other parameters to default. They all get can be modified before moduleInit()
+	MOD->showSemaphoreTic = false;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
     MOD->maxRxGateCount = TRXD_MAX_RX_SAMPLES;
@@ -1119,7 +1189,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
               MOD->name, MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     }
 
-    if ( MOD->systemPreferences.verbose )
+    if ( verb )
     {
         RKLog ( ">%s Allocating DMA data buffers ...", MOD->name );
     }
@@ -1135,7 +1205,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
             RKLog ( "%s ERROR. Unable to open ADC DMA [%d].", MOD->name, i );
             return moduleFree ( MOD );
         }
-        if ( MOD->systemPreferences.verbose )
+        if ( verb )
         {
             RKLog ( ">%s RX DMA [%d] opened.", MOD->name, i );
         }
@@ -1151,7 +1221,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( "%s ERROR. Failed to allocate receive ADC DMA buf [%d][%d]", MOD->name, i, k );
                 return moduleFree ( MOD );
             }
-            if ( MOD->systemPreferences.verbose > 2 )
+            if ( verb > 2 )
             {
                 RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
             }
@@ -1165,7 +1235,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( "ERROR. Failed to allocate metadata ADC DMA buf [%d][%d].", i, k );
                 return moduleFree ( MOD );
             }
-            if ( MOD->systemPreferences.verbose > 2 )
+            if ( verb > 2 )
             {
                 RKLog ( ">%s -  md [%d] @ %p", MOD->name, i, &MOD->mdDmaBuf [ i ] );
             }

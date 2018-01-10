@@ -227,8 +227,9 @@ void *dataCollector ( void *input );
 void *boardBusMonitor ( void *input );
 
 // Transceiver module
-int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc );
-int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb );
+int PTKHLL_DeviceInit ( MODULE_RESRC * );
+int verifyModule ( MODULE_RESRC *, const int );
+int moduleAllocVerbose ( MODULE_RESRC **, const int );
 int moduleAlloc ( MODULE_RESRC **MOD );
 int moduleInit ( MODULE_RESRC *MOD );
 int moduleFree ( MODULE_RESRC *moduleResrc );
@@ -238,9 +239,9 @@ int txInit ( MODULE_RESRC *MOD );
 int upload ( MODULE_RESRC *MOD );
 int txInitWithRetry ( MODULE_RESRC *MOD );
 
-void startModule( MODULE_RESRC *MOD );
-void stopModule( MODULE_RESRC *MOD );
-void waitUntilModuleEnded( MODULE_RESRC *MOD );
+void startModule ( MODULE_RESRC *MOD );
+void stopModule ( MODULE_RESRC *MOD );
+void waitUntilModuleEnded ( MODULE_RESRC *MOD );
 
 // Debugging
 void regDump ( MODULE_RESRC *MOD );
