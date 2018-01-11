@@ -475,6 +475,7 @@ int main(int argc, const char **argv) {
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
     RKSetRootFolder(systemPreferences->desc.dataPath);
+	printf("\n");
     RKLog("Version %s\n", TRXD_VERSION);
 
     // Do certain condition check to ensure successful operations
@@ -579,7 +580,11 @@ int main(int argc, const char **argv) {
                      RKHealthRelayTweetaExec,
                      RKHealthRelayTweetaFree);
 
-    RKGoLive(myRadar);
+    k = RKGoLive(myRadar);
+	if (k != RKResultSuccess) {
+		RKFree(myRadar);
+		return EXIT_FAILURE;
+	}
 
     RKCommandCenter *center = RKCommandCenterInit();
     RKCommandCenterSetVerbose(center, systemPreferences->verbose);

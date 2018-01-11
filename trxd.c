@@ -15,8 +15,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
 
     // Allocate and initialize the transceiver board
     if (moduleAlloc(&MOD)) {
-        RKLog("Error. Unbable to allocate transceiver.\n");
-        exit(EXIT_FAILURE);
+        RKLog("Error. Unable to allocate transceiver.\n");
+        return NULL;
     }
 
     // Just copy over the system preference.

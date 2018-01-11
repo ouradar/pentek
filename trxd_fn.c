@@ -959,21 +959,21 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 
 	// Minimum date: Aug 6 2016
 	memset(&t, 0, sizeof(struct tm));
-	t.tm_year = 16 + 100;
 	t.tm_mon = 8 - 1;
 	t.tm_mday = 6 - 1;
+	t.tm_year = 16 + 100;
 	const time_t requiredTime = mktime ( &t );
 
 	if ( MOD->family == PTK_MOD_TYPE_ONYX )
 	{
 		RKLog( "%s Error. Onyx boards are not supported yet.\n", MOD->name );
-		return 1;
+		return TRXD_EXIT_CODE_BOARD_NOT_SUPPORTED;
 	}
 	FPGAType = P716xGetDaughterBoardFPGAType ( MOD->p716xRegs.daughterBoardId );
 	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T )
 	{
 		RKLog( "%s Error. FPGAs other than the LX240T are not supported yet (%lx).\n", MOD->name, FPGAType );
-		return 1;
+		return TRXD_EXIT_CODE_FPGA_NOT_SUPPORTED;
 	}
 	else if ( verb )
 	{
@@ -984,7 +984,7 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T && codeRev < 5 )
 	{
 		RKLog ( "%s Error. Code revision %d needs update.\n", MOD->name, codeRev );
-		return 1;
+		return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
 	}
 	else if ( verb )
 	{
@@ -1003,8 +1003,8 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 	delta = difftime ( boardTime, requiredTime );
 
 	if ( delta < 0 ) {
-		RKLog ( "%s FPGA Code Needs Update.\n", MOD->name );
-		return 1;
+		RKLog ( "%s Error. FPGA Code Needs Update.\n", MOD->name );
+		return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
 	}
 
 	if ( verb )
@@ -1013,7 +1013,7 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 		RKLog ( "%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
 	}
 
-	return 0;
+	return TRXD_EXIT_CODE_NO_ERROR;
 }
 
 //
@@ -1118,6 +1118,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     {
         // No module found
         RKLog ( "%s Error. Could not find any transceiver modules.", name );
+		PTK716X_LibUninit ();
         return EXIT_FAILURE;
     }
     else if ( status > 1 )
@@ -1129,6 +1130,8 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     if ( MOD->moduleId == P71641_MODULE_ID || MOD->moduleId == P71741_MODULE_ID )
     {
         RKLog ( "%s Error: I should have incorporated some codes for 641 or 741\n", name );
+		PTKHLL_DeviceClose ( MOD );
+		PTK716X_LibUninit ();
         return EXIT_FAILURE;
     }
 
@@ -1138,7 +1141,13 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Copy the name first
     strncpy ( MOD->name, name, 63 );
 
-	verifyModule ( MOD, 1 );
+	k = verifyModule ( MOD, 1 );
+	if ( k != TRXD_EXIT_CODE_NO_ERROR )
+	{
+		PTKHLL_DeviceClose ( MOD );
+		PTK716X_LibUninit ();
+		return EXIT_FAILURE;
+	}
 
 	// Other parameters to default. They all get can be modified before moduleInit()
 	MOD->showSemaphoreTic = false;
@@ -1282,6 +1291,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Assign the output pointer for return
     *modRes = MOD;
 
+	// From now on, exit should be handled by moduleFree ()
     return 0;
 }
 
@@ -1352,7 +1362,7 @@ int moduleFree ( MODULE_RESRC *MOD )
             RKLog("%p / %p\n", MOD, MOD->nextDev );
         }
     }
-     // Close the devices
+    // Close the devices
     PTKHLL_DeviceClose ( MOD );
     
     // Library was initialized, uninit now
