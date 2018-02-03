@@ -208,6 +208,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->prf = 6;
                 systemPreferences->coresForPulseCompression = 2;
                 systemPreferences->coresForProductGenerator = 2;
+                systemPreferences->desc.pulseToRayRatio = 1;
                 break;
             case 'b':
             case 'F':
@@ -218,6 +219,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->prf = 5000;
                 systemPreferences->coresForPulseCompression = 10;
                 systemPreferences->coresForProductGenerator = 4;
+                systemPreferences->desc.pulseToRayRatio = 10;
                 break;
             case 'L':
                 systemPreferences->fs = 5000000;
@@ -225,12 +227,14 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->coresForPulseCompression = 2;
                 systemPreferences->coresForProductGenerator = 2;
                 systemPreferences->gateCount = 8000;
+                systemPreferences->desc.pulseToRayRatio = 2;
                 break;
             case 'M':
                 systemPreferences->fs = 25000000;
                 systemPreferences->prf = 5000;
                 systemPreferences->coresForPulseCompression = 6;
                 systemPreferences->coresForProductGenerator = 4;
+                systemPreferences->desc.pulseToRayRatio = 4;
                 break;
             case 'S':
                 // SIMD Tests
