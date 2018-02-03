@@ -227,7 +227,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->coresForPulseCompression = 2;
                 systemPreferences->coresForProductGenerator = 2;
                 systemPreferences->gateCount = 8000;
-                systemPreferences->desc.pulseToRayRatio = 2;
+                systemPreferences->desc.pulseToRayRatio = 4;
                 break;
             case 'M':
                 systemPreferences->fs = 25000000;
