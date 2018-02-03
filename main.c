@@ -64,7 +64,7 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
                     break;
                 case ParameterTypeDouble:
                     ((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-                    k += snprintf(string + k, RKNameLength - k, " %.4f", ((double *)parameter)[i]);
+                    k += snprintf(string + k, RKNameLength - k, " %.7f", ((double *)parameter)[i]);
                     break;
                 case ParameterTypeString:
                     // For string type, count is used as the maximum length, i = count ensure there is only 1 iteration
@@ -105,11 +105,11 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "Longitude",                &systemPreferences->desc.longitude,             ParameterTypeDouble, 1);
     processParameterInput(userPreference, verb, "Heading",                  &systemPreferences->desc.heading,               ParameterTypeFloat,  1);
     processParameterInput(userPreference, verb, "Wavelength",               &systemPreferences->desc.wavelength,            ParameterTypeFloat,  1);
-	processParameterInput(userPreference, verb, "PulseSmoothFactor",        &systemPreferences->desc.pulseSmoothFactor,     ParameterTypeUInt,   1);
-	processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->desc.pulseTicsPerSecond,    ParameterTypeUInt,   1);
-	processParameterInput(userPreference, verb, "PositionSmoothFactor",     &systemPreferences->desc.positionSmoothFactor,  ParameterTypeUInt,   1);
-	processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->desc.positionTicsPerSecond, ParameterTypeUInt,   1);
-	processParameterInput(userPreference, verb, "PositionLatency",          &systemPreferences->desc.positionLatency,       ParameterTypeDouble, 1);
+    processParameterInput(userPreference, verb, "PulseSmoothFactor",        &systemPreferences->desc.pulseSmoothFactor,     ParameterTypeUInt,   1);
+    processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->desc.pulseTicsPerSecond,    ParameterTypeUInt,   1);
+    processParameterInput(userPreference, verb, "PositionSmoothFactor",     &systemPreferences->desc.positionSmoothFactor,  ParameterTypeUInt,   1);
+    processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->desc.positionTicsPerSecond, ParameterTypeUInt,   1);
+    processParameterInput(userPreference, verb, "PositionLatency",          &systemPreferences->desc.positionLatency,       ParameterTypeDouble, 1);
     processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        ParameterTypeFloat,  1);
     processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
     systemPreferences->noise[0][0] = values[0];
@@ -201,7 +201,7 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
         switch (opt) {
             case 'C':
-				systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
+                systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
             case 'D':
                 systemPreferences->fs = 5000000;
@@ -475,11 +475,11 @@ int main(int argc, const char **argv) {
 
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
-
+    
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
     RKSetRootFolder(systemPreferences->desc.dataPath);
-	printf("\n");
+    printf("\n");
     RKLog("Version %s\n", TRXD_VERSION);
 
     // Do certain condition check to ensure successful operations
@@ -585,10 +585,10 @@ int main(int argc, const char **argv) {
                      RKHealthRelayTweetaFree);
 
     k = RKGoLive(myRadar);
-	if (k != RKResultSuccess) {
-		RKFree(myRadar);
-		return EXIT_FAILURE;
-	}
+    if (k != RKResultSuccess) {
+        RKFree(myRadar);
+        return EXIT_FAILURE;
+    }
 
     RKCommandCenter *center = RKCommandCenterInit();
     RKCommandCenterSetVerbose(center, systemPreferences->verbose);

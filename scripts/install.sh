@@ -13,8 +13,8 @@ cmd="cp -p trxd ${target_directory}/trxd-${version}"
 echo $cmd
 eval $cmd
 
-cp -p scripts/start.sh ${target_directory}/scripts
-cp -p scripts/stop.sh ${target_directory}/scripts
+# cp -p scripts/start.sh ${target_directory}/scripts
+# cp -p scripts/stop.sh ${target_directory}/scripts
 
 cd ${target_directory}
 ln -s trxd-${version} trxd
@@ -28,4 +28,3 @@ if [ ! -L start.sh ]; then
     ln -s summary.sh s
 fi
 cd -
-
