@@ -20,7 +20,11 @@ cd ${target_directory}
 ln -s trxd-${version} trxd
 cd -
 
-cd ${HOME}/bin
+bin_directory="/root/bin";
+if [ ! -d ${bin_directory} ]; then
+    mkdir -p ${bin_directory} 
+fi
+cd ${bin_directory}
 if [ ! -L start.sh ]; then
     ln -s ${target_directory}/scripts/start.sh .
     ln -s ${target_directory}/scripts/stop.sh .

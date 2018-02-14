@@ -1,6 +1,6 @@
 #!/bin/bash
 
-. /root/boonlib-sh/boonlib.sh
+. /root/blib-sh/blib.sh
 
 clear
 check_process rktest trxd tweeta tweeto pedzy | textout "Processes" green
