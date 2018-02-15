@@ -1,6 +1,6 @@
 #!/bin/bash
 
-. ${HOME}/boonlib-sh/boonlib.sh
+. ${HOME}/blib-sh/blib.sh
 
 #LOGFILE=${HOME}/handlefiles.log
 LOGFILE=/data/log/handlefiles-$(date +'%Y%m%d').log
