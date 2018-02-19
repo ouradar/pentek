@@ -55,6 +55,11 @@ enum ModuleState {
     ModuleStatePulseMonitorActive      = (1 << 12)
 };
 
+typedef struct WaveformCal {
+	char    name[RKNameLength];
+	RKFloat zcal[2];
+} WaveformCal;
+
 // User parameters in a struct
 typedef struct system_preferences {
     RKRadarDesc    desc;
@@ -66,6 +71,7 @@ typedef struct system_preferences {
     float          calibrationD[RKMaxFilterCount];
     float          calibrationP[RKMaxFilterCount];
     float          SNRThreshold;
+	WaveformCal    waveformCal[16];
     bool           useDigitalUpConverter;
     float          intermediateFrequencyMHz;
     float          maximumDutyCycle;

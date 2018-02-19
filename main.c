@@ -44,38 +44,38 @@ static void processParameterInput(RKPreference *userPreference, int verb, char *
     if (object != NULL) {
         char string[RKNameLength];
         int k = snprintf(string, RKNameLength, "Preference.%s", keyword);
-        for (int i = 0; i < count; i++) {
-            switch (ParameterType) {
-                case ParameterTypeInt:
-                    ((int *)parameter)[i] =  (int)MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-                    k += snprintf(string + k, RKNameLength - k, " %u", ((int *)parameter)[i]);
-                    break;
-                case ParameterTypeUInt:
-                    ((unsigned int *)parameter)[i] =  (unsigned int)MIN(MAX(object->doubleValues[i], 0.0), 1.0e9);
-                    k += snprintf(string + k, RKNameLength - k, " %u", ((unsigned int *)parameter)[i]);
-                    break;
-                case ParameterTypeBool:
-                    ((bool *)parameter)[i] =  object->boolValues[i];
-                    k += snprintf(string + k, RKNameLength - k, " %s", ((bool *)parameter)[i] ? "True" : "False");
-                    break;
-                case ParameterTypeFloat:
-                    ((float *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-                    k += snprintf(string + k, RKNameLength - k, " %.4f", ((float *)parameter)[i]);
-                    break;
-                case ParameterTypeDouble:
-                    ((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-                    k += snprintf(string + k, RKNameLength - k, " %.7f", ((double *)parameter)[i]);
-                    break;
-                case ParameterTypeString:
-                    // For string type, count is used as the maximum length, i = count ensure there is only 1 iteration
-                    strncpy((char *)parameter, object->valueString, count);
-                    k += snprintf(string + k, RKNameLength - k, " %s", (char *)parameter);
-                    i = count;
-                    break;
-                default:
-                    break;
-            }
-        }
+		for (int i = 0; i < count; i++) {
+			switch (ParameterType) {
+				case ParameterTypeInt:
+					((int *)parameter)[i] =  (int)MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+					k += snprintf(string + k, RKNameLength - k, " %u", ((int *)parameter)[i]);
+					break;
+				case ParameterTypeUInt:
+					((unsigned int *)parameter)[i] =  (unsigned int)MIN(MAX(object->doubleValues[i], 0.0), 1.0e9);
+					k += snprintf(string + k, RKNameLength - k, " %u", ((unsigned int *)parameter)[i]);
+					break;
+				case ParameterTypeBool:
+					((bool *)parameter)[i] =  object->boolValues[i];
+					k += snprintf(string + k, RKNameLength - k, " %s", ((bool *)parameter)[i] ? "True" : "False");
+					break;
+				case ParameterTypeFloat:
+					((float *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+					k += snprintf(string + k, RKNameLength - k, " %.4f", ((float *)parameter)[i]);
+					break;
+				case ParameterTypeDouble:
+					((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
+					k += snprintf(string + k, RKNameLength - k, " %.7f", ((double *)parameter)[i]);
+					break;
+				case ParameterTypeString:
+					// For string type, count is used as the maximum length, i = count ensure there is only 1 iteration
+					strncpy((char *)parameter, object->valueString, count);
+					k += snprintf(string + k, RKNameLength - k, " %s", (char *)parameter);
+					i = count;
+					break;
+				default:
+					break;
+			}
+		}
         if (verb) {
             RKLog(">%s\n", string);
         }
@@ -99,8 +99,9 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processStringInput(userPreference, verb, "DataPath",      systemPreferences->desc.dataPath);
     processStringInput(userPreference, verb, "PedzyHost",     systemPreferences->pedzyHost);
     processStringInput(userPreference, verb, "TweetaHost",    systemPreferences->tweetaHost);
-    processStringInput(userPreference, verb, "MomentMethod",  systemPreferences->momentMethod);
+	processStringInput(userPreference, verb, "MomentMethod",  systemPreferences->momentMethod);
 
+	processParameterInput(userPreference, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       ParameterTypeUInt,   1);
     processParameterInput(userPreference, verb, "Latitude",                 &systemPreferences->desc.latitude,              ParameterTypeDouble, 1);
     processParameterInput(userPreference, verb, "Longitude",                &systemPreferences->desc.longitude,             ParameterTypeDouble, 1);
     processParameterInput(userPreference, verb, "Heading",                  &systemPreferences->desc.heading,               ParameterTypeFloat,  1);
@@ -120,6 +121,17 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     processParameterInput(userPreference, verb, "CalibrationD",             systemPreferences->calibrationD,                ParameterTypeFloat,  1);
     processParameterInput(userPreference, verb, "CalibrationP",             systemPreferences->calibrationP,                ParameterTypeFloat,  1);
     processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               ParameterTypeFloat,  1);
+
+	k = 0;
+	sprintf(keyword, "WaveformZCal");
+	while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
+		sscanf(object->valueString, "%s %f %f", systemPreferences->waveformCal[k].name, &systemPreferences->waveformCal[k].zcal[0], &systemPreferences->waveformCal[k].zcal[1]);
+		if (verb) {
+			RKLog(">Preference.WaveformZCal %s %.2f %.2f\n", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].zcal[0], systemPreferences->waveformCal[k].zcal[1]);
+		}
+		k++;
+	}
+
     processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,   1);
     processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat,  1);
     processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           ParameterTypeFloat,  1);
