@@ -1306,6 +1306,7 @@ int moduleFree ( MODULE_RESRC *MOD )
     DWORD status;
     
     // Free the DAC DMA buffer
+    RKLog ( "%s Freeing DMA memory ...", MOD->name );
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
     {
         if ( MOD->txDmaBuf [ k ].usrBuf != NULL )
@@ -2343,6 +2344,7 @@ void stopModule ( MODULE_RESRC *MOD )
 
     if ( MOD->state & ModuleStateActive )
     {
+        RKLog ( "%s Stopping module ...\n", MOD->name );
         MOD->state ^= ModuleStateActive;
 
         // Post semaphore for dataCollector() to get out of sem_wait()
@@ -2694,7 +2696,8 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 	// Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
 	if ( !MOD->systemPreferences.useDigitalUpConverter )
 	{
-		RKWaveformDownConvert( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
+		//RKWaveformDownConvert ( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
+        RKWaveformDownConvert ( waveform );
 	}
     RKWaveformDecimate ( waveform, MOD->systemPreferences.ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
@@ -2705,7 +2708,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
 int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
 {
-	const int pwn = pulsewidth * MOD->fs_dac;
+	//const int pwn = pulsewidth * MOD->fs_dac;
 
 	RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
 
@@ -2724,7 +2727,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
 	// Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
 	if ( !MOD->systemPreferences.useDigitalUpConverter )
 	{
-		RKWaveformDownConvert( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
+		RKWaveformDownConvert ( waveform );
 	}
 	RKWaveformDecimate ( waveform, MOD->systemPreferences.ddcDecimation );
 	RKSetWaveform ( MOD->radar, waveform );
@@ -2823,7 +2826,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 			loadWaveform ( MOD, fileWaveform );
 			if ( !MOD->systemPreferences.useDigitalUpConverter )
 			{
-				RKWaveformDownConvert( fileWaveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
+				RKWaveformDownConvert ( fileWaveform );
 			}
 			RKWaveformDecimate ( fileWaveform, MOD->systemPreferences.ddcDecimation );
 			RKSetWaveform ( MOD->radar, fileWaveform );
