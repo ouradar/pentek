@@ -1124,7 +1124,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     
     char                name [64];
 
-    sprintf ( name, "%s<Transceiver>%s",
+    sprintf ( name, "%s<DigiTransceiver>%s",
             rkGlobalParameters.showColor ? RKGetBackgroundColorOfIndex(12) : "", rkGlobalParameters.showColor ? RKNoColor : "");
 
     // Initialize OS-dependent Resources: a mutex and 10 semaphores.
@@ -1533,7 +1533,8 @@ static void *moduleInitInBackground ( void *in )
         if ( ! ( MOD->state & ModuleStateWantActive ) )
         {
             RKLog ( "%s Clocks have not locked but terminating ...\n", MOD->name );
-            moduleFree ( MOD );
+            MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
+            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
@@ -1545,7 +1546,7 @@ static void *moduleInitInBackground ( void *in )
         {
 			RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
 			MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
-            moduleFree ( MOD );
+            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
 		else
@@ -1577,7 +1578,7 @@ static void *moduleInitInBackground ( void *in )
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC;
-        moduleFree ( MOD );
+        MOD->state ^= ModuleStateDeactivating;
         return NULL;
     }
 
@@ -1603,7 +1604,7 @@ static void *moduleInitInBackground ( void *in )
     } while ( MOD->state & ModuleStateWantActive && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
     if ( ! ( MOD->state & ModuleStateWantActive ) )
     {
-        moduleFree ( MOD );
+        MOD->state ^= ModuleStateDeactivating;
         return NULL;
     }
     if ( status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
@@ -1734,7 +1735,7 @@ static void *moduleInitInBackground ( void *in )
         } while ( MOD->state & ModuleStateWantActive && ! ret );
         if ( ! ( MOD->state & ModuleStateWantActive ) )
         {
-            moduleFree ( MOD );
+            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
         if ( ret )
@@ -1884,6 +1885,7 @@ static void *moduleInitInBackground ( void *in )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
             RKLog ( "%s Error setting stage 1 DDC filter.", MOD->name );
+            MOD->state ^= ModuleStateDeactivating;
             return (void *)1;
         }
         else if ( MOD->systemPreferences.verbose > 1 )
@@ -1898,6 +1900,7 @@ static void *moduleInitInBackground ( void *in )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
                 RKLog ( "Error setting stage 2 DDC filter." );
+                MOD->state ^= ModuleStateDeactivating;
                 return (void *)2;
             }
             else if ( MOD->systemPreferences.verbose > 1 )
@@ -1931,6 +1934,11 @@ static void *moduleInitInBackground ( void *in )
     startBoardMonitor ( MOD );
 
     startPulseMonitor ( MOD );
+
+    if ( MOD->state & ModuleStateDeactivating )
+    {
+        MOD->state ^= ModuleStateDeactivating;
+    }
 
     return (void *)0;
 }
@@ -2453,12 +2461,13 @@ void stopModule ( MODULE_RESRC *MOD )
     if ( MOD->state & ModuleStateWantActive )
     {
         MOD->state ^= ModuleStateWantActive;
-        pthread_mutex_lock ( &MOD->mutex );
+        MOD->state |= ModuleStateDeactivating;
+        pthread_mutex_unlock ( &MOD->mutex );
     }
     else
     {
         RKLog ( "%s Module is being deactivated ...\n", MOD->name );
-        pthread_mutex_lock ( &MOD->mutex );
+        pthread_mutex_unlock ( &MOD->mutex );
         return;
     }
 
@@ -2492,10 +2501,16 @@ void stopModule ( MODULE_RESRC *MOD )
             pthread_mutex_destroy ( &MOD->rxMutex [ k ] );
         }
     }
-    else if ( MOD->systemPreferences.verbose )
+    else if ( MOD->systemPreferences.verbose > 1 )
     {
         RKLog( "%s Module already stopped.\n", MOD->name );
     }
+
+    k = 0;
+    do {
+        usleep(50000);
+    }
+    while (MOD->state & ModuleStateDeactivating && k < 20);
 
     // Flush the data in the FIFOs between PCI and memory
     for ( k = 0; k < NUM_RX; k++ )
@@ -2508,7 +2523,27 @@ void stopModule ( MODULE_RESRC *MOD )
     }
     BaseboardDelayuS ( 100 );
 
-    stopPulsing ( MOD );
+    if ( MOD->state & ModuleStatePulsing )
+    {
+        stopPulsing ( MOD );
+    }
+
+    if ( MOD->state & ModuleStateBoardMonitorActive )
+    {
+        if ( MOD->systemPreferences.verbose > 1 )
+        {
+            RKLog ( "%s Stopping board monitor ...\n", MOD->name );
+        }
+        stopBoardMonitor(MOD);
+    }
+    if ( MOD->state & ModuleStatePulseMonitorActive )
+    {
+        if ( MOD->systemPreferences.verbose > 1 )
+        {
+            RKLog("%s Stopping pulse monitor ...\n", MOD->name);
+        }
+        stopPulseMonitor(MOD);
+    }
 }
 
 void startPulseMonitor ( MODULE_RESRC *MOD )
@@ -2525,6 +2560,7 @@ void stopPulseMonitor ( MODULE_RESRC *MOD )
 {
     if ( MOD->state & ModuleStatePulseMonitorActive )
     {
+        RKLog ( "%s Stopping pulse monitor ...\n", MOD->name );
         MOD->state ^= ModuleStatePulseMonitorActive;
 
         if ( pthread_join ( MOD->tidPulseMonitor, NULL ) )
@@ -2561,6 +2597,7 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
 {
     if ( MOD->state & ModuleStateBoardMonitorActive )
     {
+        RKLog ( "%s Stopping board monitor ...\n", MOD->name );
         MOD->state ^= ModuleStateBoardMonitorActive;
 
         if ( pthread_join ( MOD->tidBoardMonitor, NULL ) )
@@ -2639,13 +2676,15 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
 void startPulsing ( MODULE_RESRC *MOD )
 {
     trigModuleStart ( MOD->trig );
+    MOD->state |= ModuleStatePulsing;
     MOD->expectPulses = true;
 }
 
 void stopPulsing ( MODULE_RESRC *MOD )
 {
-    MOD->expectPulses = false;
     trigModuleStop ( MOD->trig );
+    MOD->state &= ~ModuleStatePulsing;
+    MOD->expectPulses = false;
 }
 
 void disableTransmitTriggers ( MODULE_RESRC *MOD )

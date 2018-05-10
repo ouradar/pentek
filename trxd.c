@@ -65,7 +65,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     }
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
     if (MOD->systemPreferences.verbose > 1) {
-        RKLog("%s received '%s'", MOD->name, input);
+        RKLog("%s Received '%s'", MOD->name, input);
     }
     int k, m;
     uint32_t u32;
@@ -164,13 +164,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'd':
             // Required to process "disconnect"
-            RKLog("%s Getting 'd' to transceiver %s ...\n", MOD->name, input);
+            //RKLog("%s Getting 'd' to transceiver %s ...\n", MOD->name, input);
             if (!strcmp(input, "disconnect")) {
-                RKLog("%s pentekTransceiverExec / disconnect.\n", MOD->name);
+                RKLog("%s Stopping module ...\n", MOD->name);
                 stopModule(MOD);
-                stopBoardMonitor(MOD);
-                stopPulseMonitor(MOD);
-                RKLog("%s stopped.\n", MOD->name);
+                RKLog("%s Stopped.\n", MOD->name);
             }
             break;
 
@@ -579,7 +577,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     if (feedback != NULL) {
         strcpy(feedback, MOD->response);
         RKStripTail(MOD->response);
-        RKLog("%s %s\n", MOD->name, MOD->response);
+        if (MOD->systemPreferences.verbose > 1) {
+            RKLog("%s %s\n", MOD->name, MOD->response);
+        }
     }
     return 0;
 }
