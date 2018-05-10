@@ -1240,7 +1240,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         RKLog ( ">%s Allocating DMA data buffers ...", MOD->name );
     }
     
-    // Open a DMA channel for each input
+    // Open a DMA channel for each receive channel (ADC input)
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Use a different channel than the previous
@@ -1288,7 +1288,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         }
     }
 
-    // Open a DMA channel for output
+    // Open a DMA channel for transmit (DAC)
 
     status = PTK716X_DMAOpen ( MOD->hDev, 4, &MOD->txDmaHandle );
     if ( status != PTK716X_STATUS_OK )
@@ -1318,6 +1318,8 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         }
     }
 
+    MOD->state |= ModuleStateDMAAllocated;
+
     // Trigger module
     MOD->trig = trigModuleAlloc ( MOD->BAR2Base );
     MOD->state |= ModuleStateTriggerInitialized;
@@ -1342,48 +1344,55 @@ int moduleFree ( MODULE_RESRC *MOD )
     int i, k;
 
     // Free the DAC DMA buffer
-    RKLog ( "%s Freeing DMA memory ...", MOD->name );
-    for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
+    if ( MOD->state & ModuleStateDMAAllocated )
     {
-        if ( MOD->txDmaBuf [ k ].usrBuf != NULL )
+        if ( MOD->systemPreferences.verbose )
         {
-            PTK716X_DMAFreeMem ( MOD->txDmaHandle, &MOD->txDmaBuf [ k ] );
+            RKLog ( "%s Freeing DMA memory ...", MOD->name );
         }
-    }
-    if ( MOD->systemPreferences.verbose > 1 )
-    {
-        RKLog ( "%s Closing DAC DMA ...", MOD->name );
-    }
-    PTK716X_DMAClose ( MOD->hDev, MOD->txDmaHandle );
-    
-    // Free the ADC DMA buffers
-    for ( i = 0; i < NUM_RX; i++ )
-    {
-        for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+        for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
         {
-            if ( MOD->rxDmaBuf [ i ][ k ].usrBuf != NULL )
+            if ( MOD->txDmaBuf [ k ].usrBuf != NULL )
             {
-                if ( MOD->systemPreferences.verbose > 2 )
-                {
-                    RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
-                }
-                PTK716X_DMAFreeMem ( MOD->rxDmaHandle [ i ], &MOD->rxDmaBuf [ i ][ k ] );
-            }
-            if ( MOD->mdDmaBuf [ i ][ k ].usrBuf != NULL ) {
-                if ( MOD->systemPreferences.verbose > 2 )
-                {
-                    RKLog ( ">%s -  md [%d][%d] @ %p", MOD->name, i, k, &MOD->mdDmaBuf [ i ][ k ] );
-                }
-                PTK716X_DMAFreeMem ( MOD->rxDmaHandle [ i ], &MOD->mdDmaBuf [ i ][ k ] );
+                //PTK716X_DMAFreeMem ( MOD->txDmaHandle, &MOD->txDmaBuf [ k ] );
+                printf("k = %d  <-\n", k);
             }
         }
-        if ( MOD->systemPreferences.verbose > 1 )
+        if ( MOD->systemPreferences.verbose )
         {
-            RKLog ( ">%s Closing ADC [%d] DMA ...", MOD->name, i );
+            RKLog ( "%s Closing DAC DMA ...", MOD->name );
         }
-        PTK716X_DMAClose ( MOD->hDev, MOD->rxDmaHandle [ i ] );
+        PTK716X_DMAClose ( MOD->hDev, MOD->txDmaHandle );
+
+        // Free the ADC DMA buffers
+        for ( i = 0; i < NUM_RX; i++ )
+        {
+            for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
+            {
+                if ( MOD->rxDmaBuf [ i ][ k ].usrBuf != NULL )
+                {
+                    if ( MOD->systemPreferences.verbose > 2 )
+                    {
+                        RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
+                    }
+                    PTK716X_DMAFreeMem ( MOD->rxDmaHandle [ i ], &MOD->rxDmaBuf [ i ][ k ] );
+                }
+                if ( MOD->mdDmaBuf [ i ][ k ].usrBuf != NULL ) {
+                    if ( MOD->systemPreferences.verbose > 2 )
+                    {
+                        RKLog ( ">%s -  md [%d][%d] @ %p", MOD->name, i, k, &MOD->mdDmaBuf [ i ][ k ] );
+                    }
+                    PTK716X_DMAFreeMem ( MOD->rxDmaHandle [ i ], &MOD->mdDmaBuf [ i ][ k ] );
+                }
+            }
+            if ( MOD->systemPreferences.verbose > 1 )
+            {
+                RKLog ( ">%s Closing ADC [%d] DMA ...", MOD->name, i );
+            }
+            PTK716X_DMAClose ( MOD->hDev, MOD->rxDmaHandle [ i ] );
+        }
     }
-    
+
     if ( MOD->systemPreferences.verbose )
     {
         RKLog ( "%s Closing device ...", MOD->name );
@@ -1427,6 +1436,8 @@ static void *moduleInitInBackground ( void *in )
         moduleFree ( MOD );
         return NULL;
     }
+
+    MOD->state = ModuleStateInitializing | ModuleStateWantActive;
 
     // -------------------------------------------------- clock / sync --------------------------------------------------
     //    P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF            input = VCXO            ref. - external clock
@@ -1521,6 +1532,7 @@ static void *moduleInitInBackground ( void *in )
                   ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
         if ( ! ( MOD->state & ModuleStateWantActive ) )
         {
+            RKLog ( "%s Clocks have not locked but terminating ...\n", MOD->name );
             moduleFree ( MOD );
             return NULL;
         }
@@ -1925,12 +1937,14 @@ static void *moduleInitInBackground ( void *in )
 
 int moduleInit ( MODULE_RESRC *MOD )
 {
-    MOD->state = ModuleStateInitializing | ModuleStateWantActive;
-
     // Initialize the board module in back so we can immediately return
     if (pthread_create(&MOD->tidInit, NULL, moduleInitInBackground, MOD)) {
         RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
         exit(EXIT_FAILURE);
+    }
+
+    while ( ! ( MOD->state & ModuleStateWantActive ) ) {
+        usleep(10000);
     }
 
     return 0;
