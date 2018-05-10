@@ -98,6 +98,39 @@ static void restartModule ( void *input )
     startModule ( MOD );
 }
 
+static void waitForReceiveSamples ( MODULE_RESRC *MOD, const int count )
+{
+    int j = 0;
+    int k = 0;
+    while ( ( j == 0 || MOD->rxTic [ 0 ] [ j ]  <= count / INTR_GROUP || MOD->rxTic [ 1 ] [ j ] <= count / INTR_GROUP ) && k++ < 30 )
+    {
+        j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+        usleep ( 100000 );
+    }
+
+    j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
+    if ( MOD->rxTic [ 0 ] [ j ] == 0 || MOD->rxTic [ 1 ] [ j ] == 0 )
+    {
+        RKLog ( "%s rxTic = {%s, %s} (x%d) (j = %d, k = %d)\n",
+               MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
+        RKLog ( "%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name );
+        // Option 1: Send a message to client for shutdown or something
+        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
+    }
+    else
+    {
+        RKLog( "%s Checked. rxTic = {%s, %s} (x %d) (j = %d, k = %d)\n",
+              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
+        //        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
+        //        RKFloat noise [ 2 ];
+        //        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
+        //        {
+        //            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
+        //        }
+        RKMeasureNoise ( MOD->radar );
+    }
+}
+
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Interrupt Handlers
 
@@ -256,7 +289,7 @@ void *dataCollector ( void *input )
     }
 
     // Getting busy
-    while ( MOD->state & ModuleStateActive )
+    while ( MOD->state & ModuleStateWantActive )
     {
         // Wait until an interrupt has been generated and received by adcDmaIntHandler(); or a sem_post() by stopModule()
         status = sem_wait( MOD->semRx );
@@ -273,7 +306,7 @@ void *dataCollector ( void *input )
             }
         }
 
-        if ( ! ( MOD->state & ModuleStateActive ) )
+        if ( ! ( MOD->state & ModuleStateWantActive ) )
         {
             break;
         }
@@ -317,7 +350,7 @@ void *dataCollector ( void *input )
                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 }
                 i = 0;
-                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive && i < 10 )
+                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateWantActive && i < 10 )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
@@ -327,6 +360,10 @@ void *dataCollector ( void *input )
                                MOD->name, i, expectedTriggerNumber, metaData->triggerNumber, diff, MOD->state );
                     }
                     i++;
+                }
+                if ( ! ( MOD->state & ModuleStateWantActive) )
+                {
+                    continue;
                 }
             }
             else
@@ -395,7 +432,7 @@ void *dataCollector ( void *input )
         {
             MOD->triggerCounterOffset += 65536;
         }
-    }
+    } // while ( MOD->state & ModuleStateWantActive ) ...
 
     // Unset the flag
     pthread_mutex_lock ( &MOD->mutex );
@@ -1303,8 +1340,7 @@ int moduleAlloc ( MODULE_RESRC **MOD )
 int moduleFree ( MODULE_RESRC *MOD )
 {
     int i, k;
-    DWORD status;
-    
+
     // Free the DAC DMA buffer
     RKLog ( "%s Freeing DMA memory ...", MOD->name );
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
@@ -1376,8 +1412,10 @@ int moduleFree ( MODULE_RESRC *MOD )
 //
 // 716xInitXXXXRegs() − applies parameter table to registers
 //
-int moduleInit ( MODULE_RESRC *MOD )
+static void *moduleInitInBackground ( void *in )
 {
+    MODULE_RESRC *MOD = ( MODULE_RESRC * )in;
+
     int i, k;
     DWORD status;
     unsigned int ret;
@@ -1386,7 +1424,8 @@ int moduleInit ( MODULE_RESRC *MOD )
     {
         MOD->exitCode = TRXD_EXIT_CODE_INVALID_PREPROCESSOR;
         RKLog ( "I am not programmed to execute single-descriptor operations." );
-        return moduleFree ( MOD );
+        moduleFree ( MOD );
+        return NULL;
     }
 
     // -------------------------------------------------- clock / sync --------------------------------------------------
@@ -1421,7 +1460,8 @@ int moduleInit ( MODULE_RESRC *MOD )
         {
             MOD->exitCode = TRXD_EXIT_CODE_BAD_CDC_PARAMS_FOR_REF_CLK;
             RKLog ( "%s Unable to derive CDC parameters for the reference clock.  status = 0x%x", MOD->name, status );
-            return moduleFree ( MOD );
+            moduleFree ( MOD );
+            return NULL;
         }
     }
     if ( MOD->systemPreferences.verbose )
@@ -1467,8 +1507,6 @@ int moduleInit ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s Waiting for reference clock to lock ...\n", MOD->name );
         k = 0;
-		// Temporary set the module active for the following do-while loop.
-		MOD->state |= ModuleStateActive;
         do
         {
             P716x_REG_READ ( MOD->p716xRegs.clockControlStatus, status );
@@ -1479,12 +1517,13 @@ int moduleInit ( MODULE_RESRC *MOD )
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
             }
-        } while ( ( k < 590 ) && ( MOD->state & ModuleStateActive ) &&
+        } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantActive ) &&
                   ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
-		if ( MOD->state & ModuleStateActive )
-		{
-			MOD->state ^= ModuleStateActive;
-		}
+        if ( ! ( MOD->state & ModuleStateWantActive ) )
+        {
+            moduleFree ( MOD );
+            return NULL;
+        }
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
         if ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) && ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) )
         {
@@ -1493,9 +1532,9 @@ int moduleInit ( MODULE_RESRC *MOD )
         else if ( k >= 10000 )
         {
 			RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
-			//RKStop( MOD->radar );
 			MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
-			return moduleFree ( MOD );
+            moduleFree ( MOD );
+            return NULL;
         }
 		else
 		{
@@ -1526,7 +1565,8 @@ int moduleInit ( MODULE_RESRC *MOD )
     if ( status != PTK716X_STATUS_OK )
     {
         MOD->exitCode = TRXD_EXIT_CODE_ERROR_INITIALIZING_DAC;
-        return moduleFree ( MOD );
+        moduleFree ( MOD );
+        return NULL;
     }
 
     // Detect clock B
@@ -1548,7 +1588,12 @@ int moduleInit ( MODULE_RESRC *MOD )
             RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
             break;
         }
-    } while ( MOD->state & ModuleStateActive && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    } while ( MOD->state & ModuleStateWantActive && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    if ( ! ( MOD->state & ModuleStateWantActive ) )
+    {
+        moduleFree ( MOD );
+        return NULL;
+    }
     if ( status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
     {
         RKLog( "%s Error. FPGA Clock B not detected.\n", MOD->name );
@@ -1674,7 +1719,12 @@ int moduleInit ( MODULE_RESRC *MOD )
                 RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
                 break;
             }
-        } while ( MOD->state & ModuleStateActive && ! ret );
+        } while ( MOD->state & ModuleStateWantActive && ! ret );
+        if ( ! ( MOD->state & ModuleStateWantActive ) )
+        {
+            moduleFree ( MOD );
+            return NULL;
+        }
         if ( ret )
         {
             RKLog ( "%s PLL locked.", MOD->name );
@@ -1800,7 +1850,8 @@ int moduleInit ( MODULE_RESRC *MOD )
         {
             MOD->exitCode = TRXD_EXIT_CODE_ADC_PARAMS;
             RKLog ( "%s ERROR. Unable to apply ADC parameters for cahnnel %d.", MOD->name, i );
-            return moduleFree ( MOD );
+            moduleFree ( MOD );
+            return NULL;
         }
 
         if ( MOD->systemPreferences.verbose > 2 )
@@ -1821,7 +1872,7 @@ int moduleInit ( MODULE_RESRC *MOD )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE1;
             RKLog ( "%s Error setting stage 1 DDC filter.", MOD->name );
-            return 1;
+            return (void *)1;
         }
         else if ( MOD->systemPreferences.verbose > 1 )
         {
@@ -1835,13 +1886,51 @@ int moduleInit ( MODULE_RESRC *MOD )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_DDC_FILTER_STAGE2;
                 RKLog ( "Error setting stage 2 DDC filter." );
-                return 2;
+                return (void *)2;
             }
             else if ( MOD->systemPreferences.verbose > 1 )
             {
                 RKLog ( ">%s Stage 2 DDC [%d] filter set.", MOD->name, i );
             }
         }
+    }
+
+    if ( MOD->systemPreferences.prf > 0 ) {
+        if ( MOD->radar->desc.initFlags & RKInitFlagVeryVeryVerbose ) {
+            RKLog ( ">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString ( MOD->systemPreferences.prf ) );
+        }
+        setPRT ( MOD, 1.0 / MOD->systemPreferences.prf );
+    } else {
+        setPRT ( MOD, 0.01 );
+    }
+
+    transmitWaveform ( MOD, "s1" );
+
+    disableTransmitTriggers ( MOD );
+
+    waitForReceiveSamples ( MOD, 250 );
+
+    transmitWaveform ( MOD, MOD->systemPreferences.defaultWaveform );
+
+    waitForReceiveSamples ( MOD, 250 );
+
+    enableTransmitTriggers ( MOD );
+
+    startBoardMonitor ( MOD );
+
+    startPulseMonitor ( MOD );
+
+    return (void *)0;
+}
+
+int moduleInit ( MODULE_RESRC *MOD )
+{
+    MOD->state = ModuleStateInitializing | ModuleStateWantActive;
+
+    // Initialize the board module in back so we can immediately return
+    if (pthread_create(&MOD->tidInit, NULL, moduleInitInBackground, MOD)) {
+        RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
+        exit(EXIT_FAILURE);
     }
 
     return 0;
@@ -2248,7 +2337,9 @@ int txInit ( MODULE_RESRC *MOD )
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
 
-    MOD->state |= ModuleStateTransmitterInitialized;
+    MOD->state |= ModuleStateTransmitterInitialized | ModuleStateActive;
+
+    RKLog ( "%s MOD->state = %08x\n", MOD->name, MOD->state );
 
     return 0;
 }
@@ -2260,6 +2351,7 @@ void startModule ( MODULE_RESRC *MOD )
     if ( MOD->state & ModuleStateActive )
     {
         RKLog( "%s Error. Module active.\n", MOD->name );
+        return;
     }
 
     for ( k = 0; k < NUM_RX; k++ )
@@ -2341,6 +2433,20 @@ void stopModule ( MODULE_RESRC *MOD )
     fclose ( fid );
 
 #endif
+
+    pthread_mutex_lock ( &MOD->mutex );
+
+    if ( MOD->state & ModuleStateWantActive )
+    {
+        MOD->state ^= ModuleStateWantActive;
+        pthread_mutex_lock ( &MOD->mutex );
+    }
+    else
+    {
+        RKLog ( "%s Module is being deactivated ...\n", MOD->name );
+        pthread_mutex_lock ( &MOD->mutex );
+        return;
+    }
 
     if ( MOD->state & ModuleStateActive )
     {
@@ -2456,39 +2562,6 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
     else
     {
         RKLog( "%s Board monitor already stopped.\n", MOD->name );
-    }
-}
-
-void waitForSamples ( MODULE_RESRC *MOD, const int count )
-{
-    int j = 0;
-    int k = 0;
-    while ( ( j == 0 || MOD->rxTic [ 0 ] [ j ]  <= count / INTR_GROUP || MOD->rxTic [ 1 ] [ j ] <= count / INTR_GROUP ) && k++ < 30 )
-    {
-        j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
-        usleep ( 100000 );
-    }
-    
-    j = RKPreviousModuloS ( MIN ( MOD->dmaIndices [ 0 ], MOD->dmaIndices [ 1 ] ), NUM_RX_DMA_BUFS );
-    if ( MOD->rxTic [ 0 ] [ j ] == 0 || MOD->rxTic [ 1 ] [ j ] == 0 )
-    {
-        RKLog ( "%s rxTic = {%s, %s} (x%d) (j = %d, k = %d)\n",
-              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
-        RKLog ( "%s Error. Transmit-receive chain does not behave correctly.\n", MOD->name );
-        // Option 1: Send a message to client for shutdown or something
-        // Option 2: Send a delayed shutdown and have pedzy / talia wake me up later.
-    }
-    else
-    {
-        RKLog( "%s Checked. rxTic = {%s, %s} (x %d) (j = %d, k = %d)\n",
-              MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
-//        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
-//        RKFloat noise [ 2 ];
-//        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
-//        {
-//            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
-//        }
-        RKMeasureNoise ( MOD->radar );
     }
 }
 
@@ -2841,10 +2914,11 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 		{
 			RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
 			sprintf ( MOD->response, "NAK. Waveform '%s' not found.\n", MOD->name, name );
-			return;
+			return 0;
 		}
 	}
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );
+    return 0;
 }

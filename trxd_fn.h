@@ -42,17 +42,24 @@
 typedef uint32_t ModuleState;
 enum ModuleState {
     ModuleStateNull,
-    ModuleStateRefClockLocked          = 1,
-    ModuleStatePhaseLockLoopLocked     = (1 << 1),
-    ModuleStateTriggerInitialized      = (1 << 2),
-    ModuleStateReceiverInitialized     = (1 << 3),
-    ModuleStateTransmitterInitialized  = (1 << 4),
-    ModuleStateTransceiverReady        = 0x1F,
+    ModuleStateInitializing            = 1,
+    ModuleStateRefClockLocked          = (1 << 1),
+    ModuleStatePhaseLockLoopLocked     = (1 << 2),
+    ModuleStateTriggerInitialized      = (1 << 3),
+    ModuleStateReceiverInitialized     = (1 << 4),
+    ModuleStateTransmitterInitialized  = (1 << 5),
+    //ModuleStateTransceiverReady        = 0xFF,
     ModuleStateDataCollectorReady      = (1 << 8),
     ModuleStateBoardMonitorReady       = (1 << 9),
-    ModuleStateActive                  = (1 << 10),
-    ModuleStateBoardMonitorActive      = (1 << 11),
-    ModuleStatePulseMonitorActive      = (1 << 12)
+    ModuleStateBoardMonitorActive      = (1 << 10),
+    ModuleStatePulseMonitorActive      = (1 << 11),
+    ModuleStateTransceiverReady        = (ModuleStateDataCollectorReady |
+                                          ModuleStateBoardMonitorReady |
+                                          ModuleStateBoardMonitorActive |
+                                          ModuleStatePulseMonitorActive),
+    ModuleStatePulsing                 = (1 << 29),
+    ModuleStateWantActive              = (1 << 30),
+    ModuleStateActive                  = (1 << 31)
 };
 
 typedef struct WaveformCal {
@@ -188,6 +195,7 @@ typedef struct MODULE_RESRC
     unsigned long          sampleCounter;
     unsigned long          tic;
 
+    pthread_t              tidInit;
     pthread_t              tidPulseMonitor;
     pthread_t              tidBoardMonitor;
     pthread_t              tidDataCollector;
@@ -242,6 +250,7 @@ int moduleAllocVerbose ( MODULE_RESRC **, const int );
 int moduleAlloc ( MODULE_RESRC **MOD );
 int moduleInit ( MODULE_RESRC *MOD );
 int moduleFree ( MODULE_RESRC *moduleResrc );
+
 
 int rxInit ( MODULE_RESRC *MOD );
 int txInit ( MODULE_RESRC *MOD );

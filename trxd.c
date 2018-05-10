@@ -23,17 +23,10 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     memcpy(&MOD->systemPreferences, input, sizeof(SystemPreferences));
 
     // Default parameters
-    double prt = 0.001;
     int capacity = RKGetPulseCapacity(radar);
     int gateCount = capacity;
 
     // Parse out input parameters
-    if (MOD->systemPreferences.prf > 0) {
-        prt = 1.0 / MOD->systemPreferences.prf;
-        if (radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
-            RKLog(">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString((long)(1.0f / prt)));
-        }
-    }
     if (MOD->systemPreferences.useLoopback && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
         RKLog(">loopback = true\n");
     }
@@ -60,29 +53,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         MOD->triggerPadding[j] = MOD->systemPreferences.triggerPadding[j];   // This is for later adjustments of the width
     }
 
-    // Initialize the board module
-    if (moduleInit(MOD)) {
-        RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
-        exit(EXIT_FAILURE);
-    }
-
-    setPRT(MOD, prt);
-
-    transmitWaveform(MOD, "s1");
-
-    disableTransmitTriggers(MOD);
-
-    waitForSamples(MOD, 250);
-    
-    transmitWaveform(MOD, MOD->systemPreferences.defaultWaveform);
-
-    waitForSamples(MOD, 250);
-
-    enableTransmitTriggers(MOD);
-
-    startBoardMonitor(MOD);
-
-    startPulseMonitor(MOD);
+    moduleInit(MOD);
 
     return (RKTransceiver *)MOD;
 }
@@ -105,13 +76,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     unsigned long offset;
     RKConfig *config;
 
-    if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
-        RKLog("%s Not ready yet.\n", MOD->name);
-        if (feedback != NULL) {
-            sprintf(feedback, "NAK. Not ready yet." RKEOL);
-        }
-        return -1;
-    }
+//    if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
+//        RKLog("%s Not ready yet.\n", MOD->name);
+//        if (feedback != NULL) {
+//            sprintf(feedback, "NAK. Not ready yet." RKEOL);
+//        }
+//        return -1;
+//    }
 
     RKRadar *radar = MOD->radar;
 
@@ -193,6 +164,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'd':
             // Required to process "disconnect"
+            RKLog("%s Getting 'd' to transceiver %s ...\n", MOD->name, input);
             if (!strcmp(input, "disconnect")) {
                 RKLog("%s pentekTransceiverExec / disconnect.\n", MOD->name);
                 stopModule(MOD);
