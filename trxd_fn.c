@@ -289,7 +289,7 @@ void *dataCollector ( void *input )
     }
 
     // Getting busy
-    while ( MOD->state & ModuleStateWantInitializing )
+    while ( MOD->state & ModuleStateActive )
     {
         // Wait until an interrupt has been generated and received by adcDmaIntHandler(); or a sem_post() by stopModule()
         status = sem_wait( MOD->semRx );
@@ -306,7 +306,7 @@ void *dataCollector ( void *input )
             }
         }
 
-        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
+        if ( ! ( MOD->state & ModuleStateActive ) )
         {
             break;
         }
@@ -350,7 +350,7 @@ void *dataCollector ( void *input )
                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 }
                 i = 0;
-                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateWantInitializing && i < 10 )
+                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateActive && i < 10 )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
@@ -361,7 +361,7 @@ void *dataCollector ( void *input )
                     }
                     i++;
                 }
-                if ( ! ( MOD->state & ModuleStateWantInitializing) )
+                if ( ! ( MOD->state & ModuleStateActive) )
                 {
                     continue;
                 }
@@ -432,7 +432,7 @@ void *dataCollector ( void *input )
         {
             MOD->triggerCounterOffset += 65536;
         }
-    } // while ( MOD->state & ModuleStateWantInitializing ) ...
+    } // while ( MOD->state & ModuleStateWantInitialization ) ...
 
     // Unset the flag
     pthread_mutex_lock ( &MOD->mutex );
@@ -1442,7 +1442,7 @@ static void *moduleInitInBackground ( void *in )
         return NULL;
     }
 
-    MOD->state = ModuleStateWantInitializing | ModuleStateInitializing;
+    MOD->state = ModuleStateWantInitialization | ModuleStateInitializing;
 
     // -------------------------------------------------- clock / sync --------------------------------------------------
     //    P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF            input = VCXO            ref. - external clock
@@ -1533,13 +1533,12 @@ static void *moduleInitInBackground ( void *in )
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
             }
-        } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantInitializing ) &&
+        } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantInitialization ) &&
                   ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
-        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
+        if ( ! ( MOD->state & ModuleStateWantInitialization ) )
         {
             RKLog ( "%s Clocks have not locked but terminating ...\n", MOD->name );
             MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
-            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
@@ -1551,7 +1550,6 @@ static void *moduleInitInBackground ( void *in )
         {
 			RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
 			MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
-            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
 		else
@@ -1606,10 +1604,10 @@ static void *moduleInitInBackground ( void *in )
             RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
             break;
         }
-    } while ( MOD->state & ModuleStateWantInitializing && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-    if ( ! ( MOD->state & ModuleStateWantInitializing ) )
+    } while ( MOD->state & ModuleStateWantInitialization && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    if ( ! ( MOD->state & ModuleStateWantInitialization ) )
     {
-        MOD->state ^= ModuleStateDeactivating;
+        RKLog ( "%s Early return while waiting for DAC CLK.\n" );
         return NULL;
     }
     if ( status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
@@ -1737,10 +1735,9 @@ static void *moduleInitInBackground ( void *in )
                 RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
                 break;
             }
-        } while ( MOD->state & ModuleStateWantInitializing && ! ret );
-        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
+        } while ( MOD->state & ModuleStateWantInitialization && ! ret );
+        if ( ! ( MOD->state & ModuleStateWantInitialization ) )
         {
-            MOD->state ^= ModuleStateDeactivating;
             return NULL;
         }
         if ( ret )
@@ -1940,23 +1937,19 @@ static void *moduleInitInBackground ( void *in )
 
     startPulseMonitor ( MOD );
 
-    if ( MOD->state & ModuleStateDeactivating )
-    {
-        MOD->state ^= ModuleStateDeactivating;
-    }
-
     return (void *)0;
 }
 
 int moduleInit ( MODULE_RESRC *MOD )
 {
     // Initialize the board module in back so we can immediately return
+    MOD->state &= ~ModuleStateWantInitialization;
     if (pthread_create(&MOD->tidInit, NULL, moduleInitInBackground, MOD)) {
         RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
         exit(EXIT_FAILURE);
     }
 
-    while ( ! ( MOD->state & ModuleStateWantInitializing ) ) {
+    while ( ! ( MOD->state & ModuleStateWantInitialization ) ) {
         usleep(10000);
     }
 
@@ -2381,8 +2374,6 @@ void startModule ( MODULE_RESRC *MOD )
         return;
     }
 
-    MOD->state |= ModuleStateWantInitializing;
-
     for ( k = 0; k < NUM_RX; k++ )
     {
         pthread_mutex_init ( &MOD->rxMutex [ k ], NULL );
@@ -2465,9 +2456,9 @@ void stopModule ( MODULE_RESRC *MOD )
 
     pthread_mutex_lock ( &MOD->mutex );
 
-    if ( MOD->state & ModuleStateWantInitializing )
+    if ( MOD->state & ModuleStateActive )
     {
-        MOD->state ^= ModuleStateWantInitializing;
+        MOD->state ^= ModuleStateActive;
         MOD->state |= ModuleStateDeactivating;
         pthread_mutex_unlock ( &MOD->mutex );
     }

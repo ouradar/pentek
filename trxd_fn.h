@@ -60,7 +60,7 @@ enum ModuleState {
                                           ModuleStatePulseMonitorActive),
     ModuleStatePulsing                 = (1 << 15),
     ModuleStateDeactivating            = (1 << 29),
-    ModuleStateWantInitializing        = (1 << 30),
+    ModuleStateWantInitialization      = (1 << 30),
     ModuleStateActive                  = (1 << 31)
 };
 
