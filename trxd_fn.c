@@ -1348,6 +1348,10 @@ int moduleFree ( MODULE_RESRC *MOD )
 {
     int i, k;
 
+    stopPulseMonitor ( MOD );
+
+    stopBoardMonitor ( MOD );
+
     // Free the DAC DMA buffer
     if ( MOD->state & ModuleStateDMAAllocated )
     {
@@ -2374,6 +2378,12 @@ void startModule ( MODULE_RESRC *MOD )
         return;
     }
 
+    if ( MOD->state & ModuleStateStayDeactivated )
+    {
+        RKLog( "%s Warning. Module has been marked to stay deactivated.\n", MOD->name );
+        return;
+    }
+
     for ( k = 0; k < NUM_RX; k++ )
     {
         pthread_mutex_init ( &MOD->rxMutex [ k ], NULL );
@@ -2437,7 +2447,7 @@ void startModule ( MODULE_RESRC *MOD )
             PTK716X_DMASyncIo ( &MOD->mdDmaBuf[ k ] [ i ] );
         }
     }
-    BaseboardDelayuS( 500 );
+    BaseboardDelayuS ( 500 );
 
     startPulsing ( MOD );
 }
@@ -2458,13 +2468,19 @@ void stopModule ( MODULE_RESRC *MOD )
 
     if ( MOD->state & ModuleStateActive )
     {
-        MOD->state ^= ModuleStateActive;
         MOD->state |= ModuleStateDeactivating;
         pthread_mutex_unlock ( &MOD->mutex );
     }
-    else
+    else if ( MOD->state & ModuleStateInitializing && MOD->state & ModuleStateWantInitialization )
+    {
+        MOD->state ^= ModuleStateWantInitialization;
+        pthread_mutex_unlock ( &MOD->mutex );
+        return;
+    }
+    else if ( MOD->state & ModuleStateDeactivating )
     {
         RKLog ( "%s Module is being deactivated ...\n", MOD->name );
+        MOD->state |= ModuleStateStayDeactivated;
         pthread_mutex_unlock ( &MOD->mutex );
         return;
     }
@@ -2472,6 +2488,7 @@ void stopModule ( MODULE_RESRC *MOD )
     if ( MOD->state & ModuleStateActive )
     {
         RKLog ( "%s Stopping module ...\n", MOD->name );
+
         MOD->state ^= ModuleStateActive;
 
         // Post semaphore for dataCollector() to get out of sem_wait()
@@ -2498,10 +2515,12 @@ void stopModule ( MODULE_RESRC *MOD )
         {
             pthread_mutex_destroy ( &MOD->rxMutex [ k ] );
         }
+
+        RKLog("%s Stopped.\n", MOD->name);
     }
     else if ( MOD->systemPreferences.verbose > 1 )
     {
-        RKLog( "%s Module already stopped.\n", MOD->name );
+        RKLog( "%s Module is not running.\n", MOD->name );
     }
 
 //    k = 0;
@@ -2521,27 +2540,7 @@ void stopModule ( MODULE_RESRC *MOD )
     }
     BaseboardDelayuS ( 100 );
 
-    if ( MOD->state & ModuleStatePulsing )
-    {
-        stopPulsing ( MOD );
-    }
-
-    if ( MOD->state & ModuleStateBoardMonitorActive )
-    {
-        if ( MOD->systemPreferences.verbose > 1 )
-        {
-            RKLog ( "%s Stopping board monitor ...\n", MOD->name );
-        }
-        stopBoardMonitor(MOD);
-    }
-    if ( MOD->state & ModuleStatePulseMonitorActive )
-    {
-        if ( MOD->systemPreferences.verbose > 1 )
-        {
-            RKLog("%s Stopping pulse monitor ...\n", MOD->name);
-        }
-        stopPulseMonitor(MOD);
-    }
+    stopPulsing ( MOD );
 }
 
 void startPulseMonitor ( MODULE_RESRC *MOD )
@@ -2573,7 +2572,7 @@ void stopPulseMonitor ( MODULE_RESRC *MOD )
     }
     else
     {
-        RKLog( "%s Pulse monitor already stopped.\n", MOD->name );
+        RKLog( "%s Pulse monitor is not running.\n", MOD->name );
     }
 }
 
@@ -2610,7 +2609,7 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
     }
     else
     {
-        RKLog( "%s Board monitor already stopped.\n", MOD->name );
+        RKLog( "%s Board monitor is not running.\n", MOD->name );
     }
 }
 
@@ -2673,15 +2672,28 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
 
 void startPulsing ( MODULE_RESRC *MOD )
 {
+    if ( ! ( MOD->state & ModuleStatePulsing ) ) {
+        MOD->state |= ModuleStatePulsing;
+    }
+    else
+    {
+        RKLog( "%s Module is already pulsing.\n", MOD->name );
+    }
     trigModuleStart ( MOD->trig );
-    MOD->state |= ModuleStatePulsing;
     MOD->expectPulses = true;
 }
 
 void stopPulsing ( MODULE_RESRC *MOD )
 {
+    if ( MOD->state & ModuleStatePulsing )
+    {
+        MOD->state &= ~ModuleStatePulsing;
+    }
+    else
+    {
+        RKLog( "%s Module does not seem to be pulsing.\n", MOD->name );
+    }
     trigModuleStop ( MOD->trig );
-    MOD->state &= ~ModuleStatePulsing;
     MOD->expectPulses = false;
 }
 

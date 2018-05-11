@@ -166,9 +166,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Required to process "disconnect"
             //RKLog("%s Getting 'd' to transceiver %s ...\n", MOD->name, input);
             if (!strcmp(input, "disconnect")) {
-                RKLog("%s Stopping module ...\n", MOD->name);
                 stopModule(MOD);
-                RKLog("%s Stopped.\n", MOD->name);
             }
             break;
 
