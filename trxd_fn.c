@@ -289,7 +289,7 @@ void *dataCollector ( void *input )
     }
 
     // Getting busy
-    while ( MOD->state & ModuleStateWantActive )
+    while ( MOD->state & ModuleStateWantInitializing )
     {
         // Wait until an interrupt has been generated and received by adcDmaIntHandler(); or a sem_post() by stopModule()
         status = sem_wait( MOD->semRx );
@@ -306,7 +306,7 @@ void *dataCollector ( void *input )
             }
         }
 
-        if ( ! ( MOD->state & ModuleStateWantActive ) )
+        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
         {
             break;
         }
@@ -350,7 +350,7 @@ void *dataCollector ( void *input )
                           MOD->name, expectedTriggerNumber, metaData->triggerNumber, diff, dmaIndex, MOD->rxLost [ 0 ], MOD->rxLost [ 1 ] );
                 }
                 i = 0;
-                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateWantActive && i < 10 )
+                while ( metaData->triggerNumber != expectedTriggerNumber && MOD->state & ModuleStateWantInitializing && i < 10 )
                 {
                     BaseboardDelayuS( 50 );
                     diff = ( int ) expectedTriggerNumber - ( int ) metaData->triggerNumber;
@@ -361,7 +361,7 @@ void *dataCollector ( void *input )
                     }
                     i++;
                 }
-                if ( ! ( MOD->state & ModuleStateWantActive) )
+                if ( ! ( MOD->state & ModuleStateWantInitializing) )
                 {
                     continue;
                 }
@@ -432,7 +432,7 @@ void *dataCollector ( void *input )
         {
             MOD->triggerCounterOffset += 65536;
         }
-    } // while ( MOD->state & ModuleStateWantActive ) ...
+    } // while ( MOD->state & ModuleStateWantInitializing ) ...
 
     // Unset the flag
     pthread_mutex_lock ( &MOD->mutex );
@@ -1114,7 +1114,7 @@ int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
 
 #pragma mark -
 
-int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
+int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
 {
     int                  i, k;
     DWORD                status;
@@ -1196,11 +1196,11 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     MOD->triggerCounterOffset = 0;
     if ( pthread_mutex_init ( &MOD->mutex, NULL ) )
     {
-        RKLog( "%s Error. Failed to initialize a mutex.\n", MOD->name );
+        RKLog ( "%s Error. Failed to initialize a mutex.\n", MOD->name );
     }
 
     // Display some information
-    if ( MOD->systemPreferences.verbose > 1 )
+    if ( verb > 1 )
     {
         printf ( "\n" );
         
@@ -1237,7 +1237,12 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
     if ( verb )
     {
-        RKLog ( ">%s Allocating DMA data buffers ...", MOD->name );
+        RKLog ( "%s Allocating DMA data buffers ...", MOD->name );
+        RKLog ( ">%s txBufSize = %s B   rxBufSize = %s B\n",
+               MOD->name,
+               RKIntegerToCommaStyleString(MOD->txBufSize),
+               RKIntegerToCommaStyleString(MOD->rxBufSize));
+
     }
     
     // Open a DMA channel for each receive channel (ADC input)
@@ -1260,14 +1265,15 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
             // DDC data for input [ i ]
-            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], MOD->rxBufSize, &MOD->rxDmaBuf [ i ][ k ], P716x_FALSE );
+            //status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], MOD->rxBufSize, &MOD->rxDmaBuf [ i ][ k ], P716x_FALSE );
+            status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], MOD->rxBufSize, &MOD->rxDmaBuf [ i ][ k ], P716x_TRUE );
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_ADC0_DMA_ALLOCATION + i;
-                RKLog ( "%s ERROR. Failed to allocate receive ADC DMA buf [%d][%d]", MOD->name, i, k );
+                RKLog ( "%s Error. Failed to allocate receive ADC DMA buf [%d][%d]", MOD->name, i, k );
                 return moduleFree ( MOD );
             }
-            if ( verb > 2 )
+            if ( MOD->systemPreferences.verbose > 2 )
             {
                 RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
             }
@@ -1278,10 +1284,10 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
             if ( status != PTK716X_STATUS_OK )
             {
                 MOD->exitCode = TRXD_EXIT_CODE_ADC0_META_DATA_ALLOCATION + i;
-                RKLog ( "ERROR. Failed to allocate metadata ADC DMA buf [%d][%d].", i, k );
+                RKLog ( "%s Error. Failed to allocate metadata ADC DMA buf [%d][%d].", MOD->name, i, k );
                 return moduleFree ( MOD );
             }
-            if ( verb > 2 )
+            if ( MOD->systemPreferences.verbose > 2 )
             {
                 RKLog ( ">%s -  md [%d] @ %p", MOD->name, i, &MOD->mdDmaBuf [ i ] );
             }
@@ -1289,7 +1295,6 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     }
 
     // Open a DMA channel for transmit (DAC)
-
     status = PTK716X_DMAOpen ( MOD->hDev, 4, &MOD->txDmaHandle );
     if ( status != PTK716X_STATUS_OK )
     {
@@ -1297,7 +1302,7 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
         RKLog ( "%s Error opening TX DMA.", MOD->name );
         return moduleFree ( MOD );
     }
-    if ( MOD->systemPreferences.verbose )
+    if ( verb )
     {
         RKLog ( ">%s TX DMA opened.", MOD->name );
     }
@@ -1305,7 +1310,8 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
     {
-        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], P716x_FALSE );
+        //status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], P716x_FALSE );
+        status = PTK716X_DMAAllocMem ( MOD->txDmaHandle, MOD->txBufSize, &MOD->txDmaBuf [ k ], P716x_TRUE );
         if ( status != PTK716X_STATUS_OK )
         {
             MOD->exitCode = TRXD_EXIT_CODE_DMA_DATA_ALLOCATION;
@@ -1319,6 +1325,10 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
     }
 
     MOD->state |= ModuleStateDMAAllocated;
+    if ( verb )
+    {
+        RKLog ( "%s DMA buffers allocated.\n", MOD->name );
+    }
 
     // Trigger module
     MOD->trig = trigModuleAlloc ( MOD->BAR2Base );
@@ -1332,11 +1342,6 @@ int moduleAllocVerbose ( MODULE_RESRC **modRes, const int verb )
 
 	// From now on, exit should be handled by moduleFree ()
     return 0;
-}
-
-int moduleAlloc ( MODULE_RESRC **MOD )
-{
-    return moduleAllocVerbose ( MOD, 0 );
 }
 
 int moduleFree ( MODULE_RESRC *MOD )
@@ -1437,7 +1442,7 @@ static void *moduleInitInBackground ( void *in )
         return NULL;
     }
 
-    MOD->state = ModuleStateInitializing | ModuleStateWantActive;
+    MOD->state = ModuleStateWantInitializing | ModuleStateInitializing;
 
     // -------------------------------------------------- clock / sync --------------------------------------------------
     //    P716x_SBUS_CTRL1_CLK_SEL_VCXO_EXT_CLK_REF            input = VCXO            ref. - external clock
@@ -1528,9 +1533,9 @@ static void *moduleInitInBackground ( void *in )
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
 					   status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
             }
-        } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantActive ) &&
+        } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantInitializing ) &&
                   ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
-        if ( ! ( MOD->state & ModuleStateWantActive ) )
+        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
         {
             RKLog ( "%s Clocks have not locked but terminating ...\n", MOD->name );
             MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
@@ -1601,8 +1606,8 @@ static void *moduleInitInBackground ( void *in )
             RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
             break;
         }
-    } while ( MOD->state & ModuleStateWantActive && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
-    if ( ! ( MOD->state & ModuleStateWantActive ) )
+    } while ( MOD->state & ModuleStateWantInitializing && status & P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
+    if ( ! ( MOD->state & ModuleStateWantInitializing ) )
     {
         MOD->state ^= ModuleStateDeactivating;
         return NULL;
@@ -1732,8 +1737,8 @@ static void *moduleInitInBackground ( void *in )
                 RKLog( "%s Give up waiting  k = %d  (%.2f s)\n", MOD->name, k, k * 0.01f );
                 break;
             }
-        } while ( MOD->state & ModuleStateWantActive && ! ret );
-        if ( ! ( MOD->state & ModuleStateWantActive ) )
+        } while ( MOD->state & ModuleStateWantInitializing && ! ret );
+        if ( ! ( MOD->state & ModuleStateWantInitializing ) )
         {
             MOD->state ^= ModuleStateDeactivating;
             return NULL;
@@ -1951,7 +1956,7 @@ int moduleInit ( MODULE_RESRC *MOD )
         exit(EXIT_FAILURE);
     }
 
-    while ( ! ( MOD->state & ModuleStateWantActive ) ) {
+    while ( ! ( MOD->state & ModuleStateWantInitializing ) ) {
         usleep(10000);
     }
 
@@ -2359,7 +2364,7 @@ int txInit ( MODULE_RESRC *MOD )
 
     //P716xRegDump ( &MOD->p716xRegs, stderr );
 
-    MOD->state |= ModuleStateTransmitterInitialized | ModuleStateActive;
+    MOD->state |= ModuleStateTransmitterInitialized;
 
     RKLog ( "%s MOD->state = %08x\n", MOD->name, MOD->state );
 
@@ -2372,9 +2377,11 @@ void startModule ( MODULE_RESRC *MOD )
 
     if ( MOD->state & ModuleStateActive )
     {
-        RKLog( "%s Error. Module active.\n", MOD->name );
+        RKLog( "%s Warning. Module already active.\n", MOD->name );
         return;
     }
+
+    MOD->state |= ModuleStateWantInitializing;
 
     for ( k = 0; k < NUM_RX; k++ )
     {
@@ -2458,9 +2465,9 @@ void stopModule ( MODULE_RESRC *MOD )
 
     pthread_mutex_lock ( &MOD->mutex );
 
-    if ( MOD->state & ModuleStateWantActive )
+    if ( MOD->state & ModuleStateWantInitializing )
     {
-        MOD->state ^= ModuleStateWantActive;
+        MOD->state ^= ModuleStateWantInitializing;
         MOD->state |= ModuleStateDeactivating;
         pthread_mutex_unlock ( &MOD->mutex );
     }
@@ -2506,11 +2513,11 @@ void stopModule ( MODULE_RESRC *MOD )
         RKLog( "%s Module already stopped.\n", MOD->name );
     }
 
-    k = 0;
-    do {
-        usleep(50000);
-    }
-    while (MOD->state & ModuleStateDeactivating && k < 20);
+//    k = 0;
+//    do {
+//        usleep(50000);
+//    }
+//    while (MOD->state & ModuleStateDeactivating && k < 20);
 
     // Flush the data in the FIFOs between PCI and memory
     for ( k = 0; k < NUM_RX; k++ )
