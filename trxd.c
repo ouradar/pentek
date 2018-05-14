@@ -586,7 +586,6 @@ int pentekTransceiverFree(RKTransceiver transceiver) {
     MODULE_RESRC *MOD = (MODULE_RESRC *)transceiver;
     RKLog("%s pentekTransceiverFree()\n", MOD->name);
     stopModule(MOD);
-    RKLog("%s moduleFree()\n", MOD->name);
     return moduleFree(MOD);
 }
 

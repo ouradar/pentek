@@ -1348,6 +1348,11 @@ int moduleFree ( MODULE_RESRC *MOD )
 {
     int i, k;
 
+    if ( MOD->systemPreferences.verbose )
+    {
+        RKLog ( "%s Freeing ...", MOD->name );
+    }
+
     stopPulseMonitor ( MOD );
 
     stopBoardMonitor ( MOD );
@@ -1925,6 +1930,10 @@ static void *moduleInitInBackground ( void *in )
         setPRT ( MOD, 0.01 );
     }
 
+    startBoardMonitor ( MOD );
+
+    startPulseMonitor ( MOD );
+
     transmitWaveform ( MOD, "s1" );
 
     disableTransmitTriggers ( MOD );
@@ -1936,10 +1945,6 @@ static void *moduleInitInBackground ( void *in )
     waitForReceiveSamples ( MOD, 250 );
 
     enableTransmitTriggers ( MOD );
-
-    startBoardMonitor ( MOD );
-
-    startPulseMonitor ( MOD );
 
     return (void *)0;
 }
@@ -2557,9 +2562,11 @@ void stopPulseMonitor ( MODULE_RESRC *MOD )
 {
     if ( MOD->state & ModuleStatePulseMonitorActive )
     {
-        RKLog ( "%s Stopping pulse monitor ...\n", MOD->name );
         MOD->state ^= ModuleStatePulseMonitorActive;
-
+        if ( MOD->systemPreferences.verbose > 1 )
+        {
+            RKLog ( ">%s Stopping pulse monitor ...\n", MOD->name );
+        }
         if ( pthread_join ( MOD->tidPulseMonitor, NULL ) )
         {
             RKLog( "%s Error. pthread_join() <PulseMonitor> error.  errno = %d.\n", MOD->name, errno );
@@ -2567,12 +2574,12 @@ void stopPulseMonitor ( MODULE_RESRC *MOD )
         else
         {
             memset( &MOD->tidPulseMonitor, 0, sizeof( pthread_t ) );
-            RKLog( "%s <PulseMonitor> Stopped.\n", MOD->name );
+            RKLog( ">%s <PulseMonitor> Stopped.\n", MOD->name );
         }
     }
     else
     {
-        RKLog( "%s Pulse monitor is not running.\n", MOD->name );
+        RKLog( ">%s Pulse monitor is not running.\n", MOD->name );
     }
 }
 
@@ -2594,9 +2601,11 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
 {
     if ( MOD->state & ModuleStateBoardMonitorActive )
     {
-        RKLog ( "%s Stopping board monitor ...\n", MOD->name );
         MOD->state ^= ModuleStateBoardMonitorActive;
-
+        if ( MOD->systemPreferences.verbose > 1 )
+        {
+            RKLog ( ">%s Stopping board monitor ...\n", MOD->name );
+        }
         if ( pthread_join ( MOD->tidBoardMonitor, NULL ) )
         {
             RKLog( "%s Error. pthread_join() <BoardMonitor> error.  errno = %d.\n", MOD->name, errno );
@@ -2604,12 +2613,12 @@ void stopBoardMonitor ( MODULE_RESRC *MOD )
         else
         {
             memset( &MOD->tidBoardMonitor, 0, sizeof( pthread_t ) );
-            RKLog( "%s <BoardMonitor> Stopped.\n", MOD->name );
+            RKLog( ">%s <BoardMonitor> Stopped.\n", MOD->name );
         }
     }
     else
     {
-        RKLog( "%s Board monitor is not running.\n", MOD->name );
+        RKLog( ">%s Board monitor is not running.\n", MOD->name );
     }
 }
 
