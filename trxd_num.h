@@ -5,6 +5,7 @@
 //
 // 1.3.4 - 5/30/2018
 //       - Handling preference file using RadarKit
+//       - Values of Shortcut and WaveforCal are updated when pref.conf is changed
 //
 // 1.3.3 - 1/20/2018
 //       - Fixed a bug that latitude & longitude were not ingested properly

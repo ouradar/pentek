@@ -1125,7 +1125,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     char                name [64];
 
     sprintf ( name, "%s<DigiTransceiver>%s",
-            rkGlobalParameters.showColor ? RKGetBackgroundColorOfIndex(12) : "", rkGlobalParameters.showColor ? RKNoColor : "");
+            rkGlobalParameters.showColor ? RKGetBackgroundColorOfIndex(RKEngineColorTransceiver) : "", rkGlobalParameters.showColor ? RKNoColor : "");
 
     // Initialize OS-dependent Resources: a mutex and 10 semaphores.
     // There is no need to use PTKIFC_SemaphoreCreate() anymore.

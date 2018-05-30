@@ -54,6 +54,14 @@ static void showHelp() {
            "  -t (--tweeta-host)\n"
            "         Sets the host of tweeta health relay.\n"
            "\n"
+           "  -s (--system) " UNDERLINE("level") "\n"
+           "         Sets the system to one of the following levels:\n"
+           "          1 - 5-MHz 2,000 gates\n"
+           "          2 - 10-MHz 10,000 gates\n"
+           "          3 - 20-MHz 20,000 gates\n"
+           "          4 - 50-MHz 50,000 gates\n"
+           "          5 - 100-MHz 100,000 gates\n"
+           "\n"
            "  -v (--verbose)\n"
            "         Increases verbosity level, which can be specified multiple times.\n"
            "\n"
@@ -143,7 +151,7 @@ SystemPreferences *systemPreferencesInit(void) {
     memset(systemPreferences, 0, sizeof(SystemPreferences));
 
     // Set some initial values that aren't 0 or False
-    systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
+    systemPreferences->desc.initFlags = RKInitFlagAllocEverythingQuiet;
     systemPreferences->desc.pulseToRayRatio = 10;
     systemPreferences->desc.pulseBufferDepth = 10000;
     systemPreferences->desc.rayBufferDepth = 3600;
@@ -308,7 +316,7 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
         {"pedzy-host"            , required_argument, NULL, 'p'},
         {"quiet"                 , no_argument      , NULL, 'q'},
         {"record-iq"             , no_argument      , NULL, 'r'},
-        {"system-level"          , optional_argument, NULL, 's'},
+        {"system"                , optional_argument, NULL, 's'},
         {"tweeta-host"           , required_argument, NULL, 't'},
         {"version"               , no_argument      , NULL, 'u'},
         {"verbose"               , no_argument      , NULL, 'v'},
@@ -552,14 +560,10 @@ static void updateRadarParameters(SystemPreferences *systemPreferences) {
     if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
         int lagChoice = atoi(systemPreferences->momentMethod + 8);
         RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
-        if (systemPreferences->verbose) {
-            RKLog("Setting moment processor to Multilag %d ...", lagChoice);
-        }
+        RKLog("Setting moment processor to Multilag %d ...", lagChoice);
     } else {
         RKSetMomentProcessorToPulsePairHop(myRadar);
-        if (systemPreferences->verbose) {
-            RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
-        }
+        RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
     }
 
     // Always refresh the controls
@@ -682,10 +686,8 @@ int main(int argc, const char **argv) {
     }
 
     // Show some info
-    if (systemPreferences->verbose) {
-        RKLog("Pedestal input = '%s'\n", systemPreferences->pedzyHost);
-        RKLog("Health relay input = '%s'\n", systemPreferences->tweetaHost);
-    }
+    RKLog("Pedestal input = '%s'\n", systemPreferences->pedzyHost);
+    RKLog("Health relay input = '%s'\n", systemPreferences->tweetaHost);
 
     // Set any radar parameters here:
     updateRadarParameters(systemPreferences);
