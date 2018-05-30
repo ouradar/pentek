@@ -3,6 +3,9 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.3.4 - 5/30/2018
+//       - Handling preference file using RadarKit
+//
 // 1.3.3 - 1/20/2018
 //       - Fixed a bug that latitude & longitude were not ingested properly
 //
@@ -59,7 +62,7 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.3.3"
+#define TRXD_VERSION                "1.3.4"
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)

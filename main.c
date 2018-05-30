@@ -3,6 +3,8 @@
 #include "trxd.c"
 #include <getopt.h>
 
+#define PREFERENCE_FILE             "pref.conf"
+
 // Global variables
 RKRadar *myRadar = NULL;
 
@@ -27,10 +29,30 @@ static void handleSignals(int signal) {
 }
 
 void showHelp() {
-    printf("Radar\n\n");
+    printf("Radar Digital Transceiver\n\n"
+           "trxd [options]\n\n"
+           "OPTIONS:\n"
+           "     Unless specifically stated, all options are interpreted in sequence. Some\n"
+           "     options can be specified multiples times for repetitions. For example, the\n"
+           "     verbosity is increased by repeating the option multiple times.\n"
+           "\n"
+           "  -b (--bandwidth) " UNDERLINE("value") "\n"
+           "         Sets the system bandwidth to " UNDERLINE("value") " in Hz.\n"
+           "         If not specified, the default bandwidth is 5,000,000 Hz.\n"
+           "\n"
+           "  -c (--core) " UNDERLINE("P,M") " (no space before or after ,)\n"
+           "         Sets the number of threads for pulse compression to " UNDERLINE("P") "\n"
+           "         and the number of threads for product generator to " UNDERLINE("M") ".\n"
+           "         If not specified, the default core counts are 8 / 4.\n"
+           "\n"
+           "  -h (--help)\n"
+           "         Shows this help text.\n"
+           "\n"
+           "  -v (--verbose)\n"
+           "         Increases verbosity level, which can be specified multiple times.\n"
+           "\n"
+           );
 }
-
-#define processStringInput(u, v, c, p)  processParameterInput(u, v, c, p, ParameterTypeString, sizeof(p))
 
 #pragma mark - System Preferences
 
@@ -90,14 +112,13 @@ void systemPreferencesFree(SystemPreferences *systemPreferences) {
     free(systemPreferences);
 }
 
-void processInput(SystemPreferences *systemPreferences, int argc, const char **argv) {
+static void updateSystemPreferencesFromConfigFile(SystemPreferences *systemPreferences) {
     int k, s;
-    double values[4];
     char keyword[RKNameLength];
     char string[1024];
 
     // Read in preference configuration
-    RKPreference *filePreferences = RKPreferenceInit();
+    RKPreference *filePreferences = RKPreferenceInitWithFile(PREFERENCE_FILE);
     RKPreferenceObject *object;
 
     // Only show the inner working if verbosity level > 1 (1 -> 0, 2+ -> 1)
@@ -105,13 +126,12 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     if (verb) {
         RKLog("Reading user preferences ...\n");
     }
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",          systemPreferences->desc.name,       RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",    systemPreferences->desc.filePrefix, RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",      systemPreferences->desc.dataPath,   RKParameterTypeString, RKMaximumPathLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",     systemPreferences->pedzyHost,       RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",    systemPreferences->tweetaHost,      RKParameterTypeString, RKNameLength);
-	RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",  systemPreferences->momentMethod,    RKParameterTypeString, RKNameLength);
-
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",                      systemPreferences->desc.name,                  RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",                systemPreferences->desc.filePrefix,            RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                  systemPreferences->desc.dataPath,              RKParameterTypeString, RKMaximumPathLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                 systemPreferences->pedzyHost,                  RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                systemPreferences->tweetaHost,                 RKParameterTypeString, RKNameLength);
+	RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",              systemPreferences->momentMethod,               RKParameterTypeString, RKNameLength);
 	RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                 &systemPreferences->desc.latitude,              RKParameterTypeDouble, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                &systemPreferences->desc.longitude,             RKParameterTypeDouble, 1);
@@ -123,22 +143,11 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionTicsPerSecond",    &systemPreferences->desc.positionTicsPerSecond, RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionLatency",          &systemPreferences->desc.positionLatency,       RKParameterTypeDouble, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                    systemPreferences->noise,                       RKParameterTypeFloat,  2);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",               systemPreferences->systemZCal,                  RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                     systemPreferences->noise,                      RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",                systemPreferences->systemZCal,                 RKParameterTypeFloat,  2);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",               &systemPreferences->systemDCal,                 RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemPCal",               &systemPreferences->systemPCal,                 RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               RKParameterTypeFloat,  1);
-
-//    k = 0;
-//    sprintf(keyword, "WaveformZCal");
-//    while ((object = RKPreferenceFindKeyword(filePreferences, keyword)) != NULL) {
-//        sscanf(object->valueString, "%s %f %f", systemPreferences->waveformCal[k].name, &systemPreferences->waveformCal[k].zcal[0], &systemPreferences->waveformCal[k].zcal[1]);
-//        if (verb) {
-//            RKLog(">Preference.WaveformZCal %s %.2f %.2f\n", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].zcal[0], systemPreferences->waveformCal[k].zcal[1]);
-//        }
-//        k++;
-//    }
-
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           RKParameterTypeFloat,  1);
@@ -158,25 +167,18 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         sprintf(keyword, "TriggerPadding%d", k);
         RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerPadding[k], RKParameterTypeUInt, 1);
     }
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask,  RKParameterTypeUInt, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, RKParameterTypeUInt, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, RKParameterTypeUInt, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",      systemPreferences->defaultWaveform,       RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",  systemPreferences->defaultPedestalMode,   RKParameterTypeString, RKNameLength);
-
-//    k = 0;
-//    sprintf(keyword, "Shortcut");
-//    while ((object = RKPreferenceFindKeyword(filePreferences, keyword)) != NULL) {
-//        RKParseQuotedStrings(object->valueString, systemPreferences->controls[k].label, systemPreferences->controls[k].command, NULL);
-//        k++;
-//    }
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",      &systemPreferences->triggerRXSwitchMask,        RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask",     &systemPreferences->triggerHPASwitchMask,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",     &systemPreferences->triggerLNASwitchMask,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",           systemPreferences->defaultWaveform,            RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",       systemPreferences->defaultPedestalMode,        RKParameterTypeString, RKNameLength);
 
     // Shortcuts
     k = 0;
     while ((object = RKPreferenceFindKeyword(filePreferences, "Shortcut")) != NULL && k < RKMaximumControlCount) {
         RKControlFromPreferenceObject(&systemPreferences->controls[k], object);
         if (verb) {
-            RKLog("'%s' '%s'\n", systemPreferences->controls[k].label, systemPreferences->controls[k].command);
+            RKLog(">Control '%s' '%s'\n", systemPreferences->controls[k].label, systemPreferences->controls[k].command);
         }
         k++;
     }
@@ -185,23 +187,53 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
     // Waveform calibrations
     k = 0;
     while ((object = RKPreferenceFindKeyword(filePreferences, "WaveformCal")) != NULL && k < RKMaximumWaveformCalibrationCount) {
-        RWaveformCalibrationFromPreferenceObject(&systemPreferences->waveformCal[k], object);
+        RWaveformCalibrationFromPreferenceObject(&systemPreferences->calibrations[k], object);
         if (verb) {
-            s = snprintf(string, RKNameLength, "'%s' (%d)", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].count);
-            for (int i = 0; i < MIN(RKMaxFilterCount, systemPreferences->waveformCal[k].count); i++) {
+            s = snprintf(string, RKNameLength, "WaveformCal '%s' (%d)", systemPreferences->calibrations[k].name, systemPreferences->calibrations[k].count);
+            for (int i = 0; i < MIN(RKMaxFilterCount, systemPreferences->calibrations[k].count); i++) {
                 s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", i,
-                              systemPreferences->waveformCal[k].ZCal[i][0],
-                              systemPreferences->waveformCal[k].ZCal[i][1],
-                              systemPreferences->waveformCal[k].DCal[i],
-                              systemPreferences->waveformCal[k].PCal[i]);
+                              systemPreferences->calibrations[k].ZCal[i][0],
+                              systemPreferences->calibrations[k].ZCal[i][1],
+                              systemPreferences->calibrations[k].DCal[i],
+                              systemPreferences->calibrations[k].PCal[i]);
             }
-            RKLog("%s\n", string);
+            RKLog(">%s\n", string);
         }
         k++;
     }
-    systemPreferences->waveformCalCount = k;
+    systemPreferences->calibrationCount = k;
 
     RKPreferenceFree(filePreferences);
+}
+
+static void updateSystemPreferencesForVerbosity(SystemPreferences *systemPreferences, int argc, const char **argv) {
+    int k;
+    static struct option long_options[] = {
+        {"verbose", no_argument, NULL, 'v'},
+        {0, 0, 0, 0}
+    };
+    // Construct short_options from long_options
+    char str[1024] = "";
+    for (k = 0; k < sizeof(long_options) / sizeof(struct option); k++) {
+        struct option *o = &long_options[k];
+        snprintf(str + strlen(str), 1024, "%c%s", o->val, o->has_arg == required_argument ? ":" : (o->has_arg == optional_argument ? "::" : ""));
+    }
+    optind = 1;
+    int opt, long_index = 0;
+    while ((opt = getopt_long(argc, (char * const *)argv, str, long_options, &long_index)) != -1) {
+        switch (opt) {
+            case 'v':
+                systemPreferences->verbose++;
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences, int argc, const char **argv) {
+    int k;
+    char *c;
 
     // A structure unit that encapsulates command line user->doubleValues
     static struct option long_options[] = {
@@ -213,9 +245,9 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         {"lean-system"           , no_argument      , NULL, 'L'},
         {"medium-system"         , no_argument      , NULL, 'M'},
         {"test-pulse-compression", optional_argument, NULL, 'P'},
-        {"test-simd"             , optional_argument, NULL, 'S'},
         {"timing-check"          , no_argument      , NULL, 'T'},
         {"test-parse-values"     , no_argument      , NULL, 'U'},
+        {"engine-verbose"        , required_argument, NULL, 'V'},
         {"show-preferences"      , no_argument      , NULL, 'X'},
         {"azimuth"               , required_argument, NULL, 'a'}, // ASCII 97 - 122 : a - z
         {"bandwidth"             , required_argument, NULL, 'b'},
@@ -231,8 +263,8 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         {"record-iq"             , no_argument      , NULL, 'r'},
         {"sim"                   , no_argument      , NULL, 's'},
         {"tweeta-host"           , required_argument, NULL, 't'},
+        {"version"               , no_argument      , NULL, 'u'},
         {"verbose"               , no_argument      , NULL, 'v'},
-        {"version"               , no_argument      , NULL, 'V'},
         {"do-not-write"          , no_argument      , NULL, 'w'},
         {"y"                     , no_argument      , NULL, 'y'},
         {0, 0, 0, 0}
@@ -244,8 +276,21 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
         struct option *o = &long_options[k];
         snprintf(str + strlen(str), 1024, "%c%s", o->val, o->has_arg == required_argument ? ":" : (o->has_arg == optional_argument ? "::" : ""));
     }
-    //printf("str = %s\n", str);
-    // Process the input arguments and set the parameters
+    #if defined(DEBUG)
+    printf("str = %s\n", str);
+    #endif
+
+    // Going from user->verbose to RKInitFlag
+    if (systemPreferences->verbose == 1) {
+        systemPreferences->desc.initFlags |= RKInitFlagVerbose;
+    } else if (systemPreferences->verbose == 2) {
+        systemPreferences->desc.initFlags |= RKInitFlagVeryVerbose;
+    } else if (systemPreferences->verbose >= 3) {
+        systemPreferences->desc.initFlags |= RKInitFlagVeryVeryVerbose;
+    }
+
+    // Second pass: now we go through the rest of them (all of them except doing nothing for 'v')
+    optind = 1;
     int opt, long_index = 0;
     while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
         switch (opt) {
@@ -285,22 +330,6 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 systemPreferences->coresForProductGenerator = 4;
                 systemPreferences->desc.pulseToRayRatio = 4;
                 break;
-            case 'S':
-                // SIMD Tests
-                k = RKTestSIMDFlagNull;
-                if (optarg) {
-                    if (atoi(optarg) > 1) {
-                        k |= RKTestSIMDFlagPerformanceTestAll;
-                    } else {
-                        systemPreferences->verbose = MAX(1, systemPreferences->verbose);
-                    }
-                }
-                if (systemPreferences->verbose) {
-                    k |= RKTestSIMDFlagShowNumbers;
-                }
-                RKTestSIMD(k);
-                exit(EXIT_SUCCESS);
-                break;
             case 'T':
                 systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
@@ -308,14 +337,17 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 RKTestParseCommaDelimitedValues();
                 exit(EXIT_SUCCESS);
                 break;
+            case 'V':
+                c = optarg;
+                do {
+                    //printf("-> %c\n", *c);
+                    systemPreferences->engineVerbose[(int)*c]++;
+                } while (*++c != '\0');
+                break;
             case 'X':
                 systemPreferences->verbose = 1;
-                processInput(systemPreferences, argc, argv);
+                updateSystemPreferencesFromConfigFile(systemPreferences);
                 free(systemPreferences);
-                exit(EXIT_SUCCESS);
-                break;
-            case 'V':
-                printf("%s\n", TRXD_VERSION);
                 exit(EXIT_SUCCESS);
                 break;
             case 'c':
@@ -355,7 +387,6 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
                 strncpy(systemPreferences->tweetaHost, optarg, sizeof(systemPreferences->tweetaHost));
                 break;
             case 'v':
-                systemPreferences->verbose++;
                 break;
             case 'w':
                 systemPreferences->doNotWrite = true;
@@ -375,6 +406,8 @@ void processInput(SystemPreferences *systemPreferences, int argc, const char **a
 
     return;
 }
+
+#pragma mark - TWT Monitor
 
 #define TWT_STATE(s)  \
 (s == RKStatusEnumInvalid ? "(NULL)" : \
@@ -467,29 +500,88 @@ void *monitorTWT(void *in) {
     }
 }
 
+#pragma mark - Radar Parameters
+
+static void updateRadarParameters(SystemPreferences *systemPreferences) {
+
+    int k;
+
+    // Always refresh the controls
+    RKClearControls(myRadar);
+    for (k = 0; k < systemPreferences->controlCount; k++) {
+        RKAddControl(myRadar, &systemPreferences->controls[k]);
+    }
+    RKConcludeControls(myRadar);
+
+    // Always refresh waveform calibrations
+    RKClearWaveformCalibrations(myRadar);
+    for (k = 0; k < systemPreferences->calibrationCount; k++) {
+        RKAddWaveformCalibration(myRadar, &systemPreferences->calibrations[k]);
+    }
+    RKConcludeWaveformCalibrations(myRadar);
+
+    RKAddConfig(myRadar,
+                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                RKConfigKeyZCal2, 20.0f, 20.0f,
+                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
+                RKConfigKeyNull);
+}
+
+static void handlePreferenceFileUpdate(void *in) {
+    RKFileMonitor *engine = (RKFileMonitor *)in;
+    SystemPreferences *systemPreferences = (SystemPreferences *)engine->userResource;
+
+    RKLog("%s The preference file has been updated.  radar->state = %x.\n", engine->name, myRadar->state);
+
+    // Update user parameters from preference file
+    updateSystemPreferencesFromConfigFile(systemPreferences);
+
+    updateRadarParameters(systemPreferences);
+}
+
+#pragma mark - Main
+
 //
 //  M A I N
 //
 int main(int argc, const char **argv) {
 
-    int j;
     int k;
 
     // Logging parameters
     RKSetProgramName("trxd");
     RKSetWantScreenOutput(true);
 
-    // Allocate a system preference struct
+    // Color output is possible
+    char *term = getenv("TERM");
+    if (term == NULL || (strcasestr(term, "color") == NULL && strcasestr(term, "ansi") == NULL)) {
+        RKSetWantColor(false);
+    }
+
+    // Initial system preferences
     SystemPreferences *systemPreferences = systemPreferencesInit();
 
     // Override with command line input arguments
-    processInput(systemPreferences, argc, argv);
+    updateSystemPreferencesForVerbosity(systemPreferences, argc, argv);
+    updateSystemPreferencesFromConfigFile(systemPreferences);
+    updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv);
     
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
     RKSetRootFolder(systemPreferences->desc.dataPath);
     printf("\n");
     RKLog("Version %s\n", TRXD_VERSION);
+
+    // Initial screen output based on verbosity level
+    if (systemPreferences->verbose) {
+        RKLog("Level II recording: %s\n", systemPreferences->recordRawData ? "true" : "false");
+        if (systemPreferences->verbose > 1) {
+            printf("TERM = %s --> %s\n", term, rkGlobalParameters.showColor ? "showColor" : "noColor");
+        }
+    } else {
+        RKSetWantScreenOutput(false);
+    }
 
     // Do certain condition check to ensure successful operations
     if (systemPreferences->FPGAFrequencyMHz / systemPreferences->ddcDecimation > 80.0f) {
@@ -599,6 +691,8 @@ int main(int argc, const char **argv) {
         return EXIT_FAILURE;
     }
 
+    RKFileMonitor *preferenceFileMonitor = RKFileMonitorInit(PREFERENCE_FILE, handlePreferenceFileUpdate, systemPreferences);
+
     RKCommandCenter *center = RKCommandCenterInit();
     RKCommandCenterSetVerbose(center, systemPreferences->verbose);
     RKCommandCenterAddRadar(center, myRadar);
@@ -617,6 +711,8 @@ int main(int argc, const char **argv) {
     }
 
     RKWaitWhileActive(myRadar);
+
+    RKFileMonitorFree(preferenceFileMonitor);
 
     if (systemPreferences->useCPITWT) {
         pthread_join(tid, NULL);
