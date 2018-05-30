@@ -28,7 +28,7 @@ static void handleSignals(int signal) {
     pthread_create(&t, NULL, exitAfterAWhile, NULL);
 }
 
-void showHelp() {
+static void showHelp() {
     printf("Radar Digital Transceiver\n\n"
            "trxd [options]\n\n"
            "OPTIONS:\n"
@@ -42,7 +42,7 @@ void showHelp() {
            "\n"
            "  -c (--core) " UNDERLINE("P,M") " (no space before or after ,)\n"
            "         Sets the number of threads for pulse compression to " UNDERLINE("P") "\n"
-           "         and the number of threads for product generator to " UNDERLINE("M") ".\n"
+           "         and the number of threads for moment product generator to " UNDERLINE("M") ".\n"
            "         If not specified, the default core counts are 8 / 4.\n"
            "\n"
            "  -h (--help)\n"
@@ -51,7 +51,77 @@ void showHelp() {
            "  -v (--verbose)\n"
            "         Increases verbosity level, which can be specified multiple times.\n"
            "\n"
+           "trxd v" TRXD_VERSION "\n\n"
            );
+}
+
+static void setSystemLevel(SystemPreferences *systemPreferences, const int level) {
+    switch (level) {
+        case 0:
+            // Debug
+            systemPreferences->fs = 5000000;
+            systemPreferences->gateCount = 60;
+            systemPreferences->coresForPulseCompression = 2;
+            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->desc.pulseBufferDepth = 20;
+            systemPreferences->desc.rayBufferDepth = 20;
+            systemPreferences->desc.pulseToRayRatio = 2;
+            systemPreferences->prf = 10;
+            break;
+        case 1:
+            // Minimum: 5-MHz
+            systemPreferences->fs = 5000000;
+            systemPreferences->gateCount = 4000;
+            systemPreferences->coresForPulseCompression = 2;
+            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->desc.pulseToRayRatio = 2;
+            break;
+        case 2:
+            // Low: 10-MHz
+            systemPreferences->fs = 10000000;
+            systemPreferences->gateCount = 10000;
+            systemPreferences->coresForPulseCompression = 2;
+            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->desc.pulseToRayRatio = 4;
+            break;
+        case 3:
+            // Intermediate: 20-MHz
+            systemPreferences->fs = 20000000;
+            systemPreferences->gateCount = 20000;
+            systemPreferences->coresForPulseCompression = 4;
+            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->desc.pulseToRayRatio = 8;
+            break;
+        case 4:
+            // High: 50-MHz
+            systemPreferences->fs = 50000000;
+            systemPreferences->gateCount = 50000;
+            systemPreferences->coresForPulseCompression = 4;
+            systemPreferences->coresForProductGenerator = 4;
+            systemPreferences->desc.pulseToRayRatio = 16;
+            break;
+        case 5:
+            // Full: 100-MHz
+            systemPreferences->fs = 100000000;
+            systemPreferences->gateCount = 100000;
+            systemPreferences->coresForPulseCompression = 8;
+            systemPreferences->coresForProductGenerator = 4;
+            systemPreferences->desc.pulseToRayRatio = 32;
+            break;
+        case 6:
+            // Secret: 200-MHz
+            systemPreferences->fs = 200000000;
+            systemPreferences->gateCount = 200000;
+            systemPreferences->coresForPulseCompression = 10;
+            systemPreferences->coresForProductGenerator = 4;
+            systemPreferences->desc.pulseToRayRatio = 64;
+            break;
+        default:
+            // Default
+            RKLog("Error. There is no level %d.\n", level);
+            exit(EXIT_FAILURE);
+            break;
+    }
 }
 
 #pragma mark - System Preferences
@@ -206,32 +276,7 @@ static void updateSystemPreferencesFromConfigFile(SystemPreferences *systemPrefe
     RKPreferenceFree(filePreferences);
 }
 
-static void updateSystemPreferencesForVerbosity(SystemPreferences *systemPreferences, int argc, const char **argv) {
-    int k;
-    static struct option long_options[] = {
-        {"verbose", no_argument, NULL, 'v'},
-        {0, 0, 0, 0}
-    };
-    // Construct short_options from long_options
-    char str[1024] = "";
-    for (k = 0; k < sizeof(long_options) / sizeof(struct option); k++) {
-        struct option *o = &long_options[k];
-        snprintf(str + strlen(str), 1024, "%c%s", o->val, o->has_arg == required_argument ? ":" : (o->has_arg == optional_argument ? "::" : ""));
-    }
-    optind = 1;
-    int opt, long_index = 0;
-    while ((opt = getopt_long(argc, (char * const *)argv, str, long_options, &long_index)) != -1) {
-        switch (opt) {
-            case 'v':
-                systemPreferences->verbose++;
-                break;
-            default:
-                break;
-        }
-    }
-}
-
-static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences, int argc, const char **argv) {
+static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences, int argc, const char **argv, const bool firstPassOnly) {
     int k;
     char *c;
 
@@ -239,11 +284,7 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
     static struct option long_options[] = {
         {"alarm"                 , no_argument      , NULL, 'A'}, // ASCII 65 - 90 : A - Z
         {"clock"                 , no_argument      , NULL, 'C'},
-        {"debug-demo"            , no_argument      , NULL, 'D'},
         {"fs"                    , required_argument, NULL, 'F'},
-        {"hp-system"             , no_argument      , NULL, 'H'},
-        {"lean-system"           , no_argument      , NULL, 'L'},
-        {"medium-system"         , no_argument      , NULL, 'M'},
         {"test-pulse-compression", optional_argument, NULL, 'P'},
         {"timing-check"          , no_argument      , NULL, 'T'},
         {"test-parse-values"     , no_argument      , NULL, 'U'},
@@ -261,7 +302,7 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
         {"pedzy-host"            , required_argument, NULL, 'p'},
         {"quiet"                 , no_argument      , NULL, 'q'},
         {"record-iq"             , no_argument      , NULL, 'r'},
-        {"sim"                   , no_argument      , NULL, 's'},
+        {"system-level"          , optional_argument, NULL, 's'},
         {"tweeta-host"           , required_argument, NULL, 't'},
         {"version"               , no_argument      , NULL, 'u'},
         {"verbose"               , no_argument      , NULL, 'v'},
@@ -280,7 +321,19 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
     printf("str = %s\n", str);
     #endif
 
-    // Going from user->verbose to RKInitFlag
+    // First pass: now we go through the rest of them (all of them except doing nothing for 'v')
+    int opt, long_index = 0;
+    while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
+        switch (opt) {
+            case 'v':
+                systemPreferences->verbose++;
+                break;
+            default:
+                break;
+        }
+    }
+
+    // Going from systemPreferences->verbose to RKInitFlag
     if (systemPreferences->verbose == 1) {
         systemPreferences->desc.initFlags |= RKInitFlagVerbose;
     } else if (systemPreferences->verbose == 2) {
@@ -289,46 +342,22 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
         systemPreferences->desc.initFlags |= RKInitFlagVeryVeryVerbose;
     }
 
+    // Early return if we are only interested in setting the verbosity flag
+    if (firstPassOnly) {
+        return;
+    }
+
     // Second pass: now we go through the rest of them (all of them except doing nothing for 'v')
     optind = 1;
-    int opt, long_index = 0;
+    long_index = 0;
     while ((opt = getopt_long(argc, (char **)argv, str, long_options, &long_index)) != -1) {
         switch (opt) {
             case 'C':
                 systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
-            case 'D':
-                systemPreferences->fs = 5000000;
-                systemPreferences->prf = 6;
-                systemPreferences->coresForPulseCompression = 2;
-                systemPreferences->coresForProductGenerator = 2;
-                systemPreferences->desc.pulseToRayRatio = 1;
-                break;
             case 'b':
             case 'F':
                 systemPreferences->fs = atof(optarg);
-                break;
-            case 'H':
-                systemPreferences->fs = 50000000;
-                systemPreferences->prf = 5000;
-                systemPreferences->coresForPulseCompression = 10;
-                systemPreferences->coresForProductGenerator = 4;
-                systemPreferences->desc.pulseToRayRatio = 10;
-                break;
-            case 'L':
-                systemPreferences->fs = 5000000;
-                systemPreferences->prf = 2000;
-                systemPreferences->coresForPulseCompression = 2;
-                systemPreferences->coresForProductGenerator = 2;
-                systemPreferences->gateCount = 8000;
-                systemPreferences->desc.pulseToRayRatio = 4;
-                break;
-            case 'M':
-                systemPreferences->fs = 25000000;
-                systemPreferences->prf = 5000;
-                systemPreferences->coresForPulseCompression = 6;
-                systemPreferences->coresForProductGenerator = 4;
-                systemPreferences->desc.pulseToRayRatio = 4;
                 break;
             case 'T':
                 systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
@@ -382,6 +411,13 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
                 break;
             case 'r':
                 systemPreferences->recordRawData = true;
+                break;
+            case 's':
+                if (optarg) {
+                    setSystemLevel(systemPreferences, atoi(optarg));
+                } else {
+                    setSystemLevel(systemPreferences, 1);
+                }
                 break;
             case 't':
                 strncpy(systemPreferences->tweetaHost, optarg, sizeof(systemPreferences->tweetaHost));
@@ -506,6 +542,20 @@ static void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     int k;
 
+    // Moment methods
+    if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
+        int lagChoice = atoi(systemPreferences->momentMethod + 8);
+        RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
+        if (systemPreferences->verbose) {
+            RKLog("Setting moment processor to Multilag %d ...", lagChoice);
+        }
+    } else {
+        RKSetMomentProcessorToPulsePairHop(myRadar);
+        if (systemPreferences->verbose) {
+            RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
+        }
+    }
+
     // Always refresh the controls
     RKClearControls(myRadar);
     for (k = 0; k < systemPreferences->controlCount; k++) {
@@ -520,12 +570,15 @@ static void updateRadarParameters(SystemPreferences *systemPreferences) {
     }
     RKConcludeWaveformCalibrations(myRadar);
 
+    // Update config
     RKAddConfig(myRadar,
+                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
                 RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                 RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                RKConfigKeyZCal2, 20.0f, 20.0f,
-                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
+                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
                 RKConfigKeyNull);
+
 }
 
 static void handlePreferenceFileUpdate(void *in) {
@@ -563,9 +616,9 @@ int main(int argc, const char **argv) {
     SystemPreferences *systemPreferences = systemPreferencesInit();
 
     // Override with command line input arguments
-    updateSystemPreferencesForVerbosity(systemPreferences, argc, argv);
+    updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv, true);
     updateSystemPreferencesFromConfigFile(systemPreferences);
-    updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv);
+    updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv, false);
     
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
@@ -608,27 +661,28 @@ int main(int argc, const char **argv) {
         exit(EXIT_FAILURE);
     }
 
-    RKAddConfig(myRadar,
-                RKConfigKeyPRF, systemPreferences->prf,
-                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
-                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
-                RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
-                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
-                RKConfigKeyNull);
-
     RKSetVerbose(myRadar, systemPreferences->verbose);
-//    k = 0;
-//    while (systemPreferences->controls[k].label[0] != 0) {
-//        RKAddControl(myRadar, systemPreferences->controls[k].label, systemPreferences->controls[k].command);
-//        k++;
-//    }
+    for (k = 0; k < 256; k++) {
+        switch (k) {
+            case 'm':
+                RKMomentEngineSetVerbose(myRadar->momentEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
+                break;
+            case 'p':
+                RKPulseCompressionEngineSetVerbose(myRadar->pulseCompressionEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
+                break;
+            default:
+                break;
+        }
+    }
 
-    // Catch Ctrl-C and exit gracefully
-    signal(SIGINT, handleSignals);
-    signal(SIGQUIT, handleSignals);
+    // Show some info
+    if (systemPreferences->verbose) {
+        RKLog("Pedestal input = '%s'\n", systemPreferences->pedzyHost);
+        RKLog("Health relay input = '%s'\n", systemPreferences->tweetaHost);
+    }
 
-    // Set any parameters here:
+    // Set any radar parameters here:
+    updateRadarParameters(systemPreferences);
     RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
     if (!systemPreferences->recordRawData) {
         RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
@@ -637,24 +691,12 @@ int main(int argc, const char **argv) {
         RKSetDoNotWrite(myRadar, true);
         RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
     }
-
     RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
 
-    if (!strcasecmp(systemPreferences->momentMethod, "MultiLag")) {
-        int lagChoice = atoi(systemPreferences->momentMethod + 8);
-        RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
-        if (systemPreferences->verbose) {
-            RKLog("Moment Processor = Multilag %d\n", lagChoice);
-        }
-    } else {
-        RKSetMomentProcessorToPulsePairHop(myRadar);
-        if (systemPreferences->verbose) {
-            RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
-        }
-    }
+    // Catch Ctrl-C and exit gracefully
+    signal(SIGINT, handleSignals);
+    signal(SIGQUIT, handleSignals);
 
-    RKLog("Radar started.\n");
-    
     // -------------------------------------------- other threads ------------------------------------------------
 
     // Copy over some relevant parameters
@@ -668,7 +710,6 @@ int main(int argc, const char **argv) {
     if (!strlen(systemPreferences->pedzyHost)) {
         strcpy(systemPreferences->pedzyHost, "localhost");
     }
-    RKLog("Pedestal input = '%s'", systemPreferences->pedzyHost);
     RKSetPedestal(myRadar,
                   (void *)systemPreferences->pedzyHost,
                   RKPedestalPedzyInit,
@@ -678,7 +719,6 @@ int main(int argc, const char **argv) {
     if (!strlen(systemPreferences->tweetaHost)) {
         strcpy(systemPreferences->tweetaHost, "localhost");
     }
-    RKLog("Health relay input = '%s'", systemPreferences->tweetaHost);
     RKSetHealthRelay(myRadar,
                      (void *)systemPreferences->tweetaHost,
                      RKHealthRelayTweetaInit,
@@ -690,6 +730,8 @@ int main(int argc, const char **argv) {
         RKFree(myRadar);
         return EXIT_FAILURE;
     }
+
+    RKLog("Radar started.\n");
 
     RKFileMonitor *preferenceFileMonitor = RKFileMonitorInit(PREFERENCE_FILE, handlePreferenceFileUpdate, systemPreferences);
 
