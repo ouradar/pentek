@@ -35,12 +35,31 @@ Usage
 The main program is a command line tool.
 
 ```shell
-trxd [OPTIONS]
+Radar Digital Transceiver
 
--v   increases verbosity
--L   lean system, like the PX-1000
--M   medium system, like the RaXPol (default)
--C   shows clock assignment
+trxd [options]
+
+OPTIONS:
+     Unless specifically stated, all options are interpreted in sequence. Some
+     options can be specified multiples times for repetitions. For example, the
+     verbosity is increased by repeating the option multiple times.
+
+  -b (--bandwidth) value
+         Sets the system bandwidth to value in Hz.
+         If not specified, the default bandwidth is 5,000,000 Hz.
+
+  -c (--core) P,M (no space before or after ,)
+         Sets the number of threads for pulse compression to P
+         and the number of threads for moment product generator to M.
+         If not specified, the default core counts are 8 / 4.
+
+  -h (--help)
+         Shows this help text.
+
+  -v (--verbose)
+         Increases verbosity level, which can be specified multiple times.
+
+trxd v1.3.4
 ```
 
 
