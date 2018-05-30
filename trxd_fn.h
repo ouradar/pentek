@@ -73,15 +73,14 @@ typedef struct WaveformCal {
 // User parameters in a struct
 typedef struct system_preferences {
     RKRadarDesc    desc;
-    char           pedzyHost[RKNameLength];
-    char           tweetaHost[RKNameLength];
+    RKName         pedzyHost;
+    RKName         tweetaHost;
     float          IFtoRFPowerOffsetdB;
-    float          noise[2][RKMaxFilterCount];
-    float          calibrationZ[2][RKMaxFilterCount];
-    float          calibrationD[RKMaxFilterCount];
-    float          calibrationP[RKMaxFilterCount];
+    float          noise[2];
+    float          systemZCal[2];
+    float          systemDCal;
+    float          systemPCal;
     float          SNRThreshold;
-	WaveformCal    waveformCal[16];
     bool           useDigitalUpConverter;
     float          intermediateFrequencyMHz;
     float          maximumDutyCycle;
@@ -99,7 +98,10 @@ typedef struct system_preferences {
     unsigned int   triggerLNASwitchMask;
     char           defaultWaveform[RKNameLength];
     char           defaultPedestalMode[RKNameLength];
-    RKControl      controls[RKMaxControlCount];
+    RKControl      controls[RKMaximumControlCount];
+    int            controlCount;
+    RKWaveformCalibration    waveformCal[RKMaximumWaveformCalibrationCount];
+    int            waveformCalCount;
     int            coresForPulseCompression;
     int            coresForProductGenerator;
     int            prf;

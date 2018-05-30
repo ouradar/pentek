@@ -100,52 +100,52 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             break;
 
         case 'c':
-            // Read the config file
-            userPreferences = RKPreferenceInit();
-            // Read in calibration values
-            if ((object = RKPreferenceFindKeyword(userPreferences, "IFtoRFPowerOffsetdB")) != NULL) {
-                MOD->systemPreferences.IFtoRFPowerOffsetdB = object->doubleValues[0];
-            }
-            if ((object = RKPreferenceFindKeyword(userPreferences, "Noise")) != NULL) {
-                MOD->systemPreferences.noise[0][0] = object->doubleValues[0];
-                MOD->systemPreferences.noise[1][0] = object->doubleValues[0];
-            }
-            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationZ")) != NULL) {
-                MOD->systemPreferences.calibrationZ[0][0] = object->doubleValues[0];
-                MOD->systemPreferences.calibrationZ[1][0] = object->doubleValues[1];
-            }
-            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationD")) != NULL) {
-                MOD->systemPreferences.calibrationD[0] = object->doubleValues[0];
-            }
-            if ((object = RKPreferenceFindKeyword(userPreferences, "CalibrationP")) != NULL) {
-                MOD->systemPreferences.calibrationP[0] = object->doubleValues[0];
-            }
-            if ((object = RKPreferenceFindKeyword(userPreferences, "SNRThreshold")) != NULL) {
-                MOD->systemPreferences.SNRThreshold = object->doubleValues[0];
-            }
-            // UPdate calibration values
-            RKAddConfig(radar,
-                        RKConfigKeyNoise, MOD->systemPreferences.noise[0][0], MOD->systemPreferences.noise[1][0],
-                        RKConfigKeyZCal, MOD->systemPreferences.calibrationZ[0][0], MOD->systemPreferences.calibrationZ[1][0],
-                        RKConfigKeyDCal, MOD->systemPreferences.calibrationD[0],
-                        RKConfigKeyPCal, MOD->systemPreferences.calibrationP[0] * M_PI / 180.0f,
-                        RKConfigKeySNRThreshold, MOD->systemPreferences.SNRThreshold,
-                        RKConfigKeyNull);
-            // Read in and update shortcuts
-            k = 0;
-            RKClearControls(MOD->radar);
-            sprintf(keyword, "Shortcut");
-            while ((object = RKPreferenceFindKeyword(userPreferences, keyword)) != NULL) {
-                RKParseQuotedStrings(object->valueString, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command, NULL);
-                if (MOD->systemPreferences.verbose > 1) {
-                    printf("Label:'%s'  Command:'%s'\n", MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
-                }
-                RKAddControl(radar, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
-                k++;
-            }
-            RKConcludeControls(MOD->radar);
-            // We are done with the preference object
-            RKPreferenceFree(userPreferences);
+//            // Read the config file
+//            userPreferences = RKPreferenceInit();
+//            // Read in calibration values
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "IFtoRFPowerOffsetdB")) != NULL) {
+//                MOD->systemPreferences.IFtoRFPowerOffsetdB = object->doubleValues[0];
+//            }
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "Noise")) != NULL) {
+//                MOD->systemPreferences.noise[0] = object->doubleValues[0];
+//                MOD->systemPreferences.noise[1] = object->doubleValues[0];
+//            }
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "SystemZCal")) != NULL) {
+//                MOD->systemPreferences.systemZCal[0] = object->doubleValues[0];
+//                MOD->systemPreferences.systemZCal[1] = object->doubleValues[1];
+//            }
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "systemDCal")) != NULL) {
+//                MOD->systemPreferences.systemDCal = object->doubleValues[0];
+//            }
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "systemPCal")) != NULL) {
+//                MOD->systemPreferences.systemPCal = object->doubleValues[0];
+//            }
+//            if ((object = RKPreferenceFindKeyword(userPreferences, "SNRThreshold")) != NULL) {
+//                MOD->systemPreferences.SNRThreshold = object->doubleValues[0];
+//            }
+//            // Update calibration values
+//            RKAddConfig(radar,
+//                        RKConfigKeyNoise, MOD->systemPreferences.noise[0], MOD->systemPreferences.noise[1],
+//                        RKConfigKeyZCal, MOD->systemPreferences.systemZCal[0], MOD->systemPreferences.systemZCal[1],
+//                        RKConfigKeyDCal, MOD->systemPreferences.systemDCal,
+//                        RKConfigKeyPCal, MOD->systemPreferences.systemPCal * M_PI / 180.0f,
+//                        RKConfigKeySNRThreshold, MOD->systemPreferences.SNRThreshold,
+//                        RKConfigKeyNull);
+//            // Read in and update shortcuts
+//            k = 0;
+//            RKClearControls(MOD->radar);
+//            sprintf(keyword, "Shortcut");
+//            while ((object = RKPreferenceFindKeyword(userPreferences, keyword)) != NULL) {
+//                RKParseQuotedStrings(object->valueString, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command, NULL);
+//                if (MOD->systemPreferences.verbose > 1) {
+//                    printf("Label:'%s'  Command:'%s'\n", MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
+//                }
+//                RKAddControl(radar, MOD->systemPreferences.controls[k].label, MOD->systemPreferences.controls[k].command);
+//                k++;
+//            }
+//            RKConcludeControls(MOD->radar);
+//            // We are done with the preference object
+//            RKPreferenceFree(userPreferences);
             sprintf(MOD->response, "ACK. Configuration updated." RKEOL);
             break;
 

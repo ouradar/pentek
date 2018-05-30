@@ -30,141 +30,178 @@ void showHelp() {
     printf("Radar\n\n");
 }
 
-enum ParameterType {
-    ParameterTypeInt,
-    ParameterTypeUInt,
-    ParameterTypeBool,
-    ParameterTypeFloat,
-    ParameterTypeDouble,
-    ParameterTypeString
-};
-
-static void processParameterInput(RKPreference *userPreference, int verb, char *keyword, void *parameter, int ParameterType, int count) {
-    RKPreferenceObject *object = RKPreferenceFindKeyword(userPreference, keyword);
-    if (object != NULL) {
-        char string[RKNameLength];
-        int k = snprintf(string, RKNameLength, "Preference.%s", keyword);
-		for (int i = 0; i < count; i++) {
-			switch (ParameterType) {
-				case ParameterTypeInt:
-					((int *)parameter)[i] =  (int)MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-					k += snprintf(string + k, RKNameLength - k, " %u", ((int *)parameter)[i]);
-					break;
-				case ParameterTypeUInt:
-					((unsigned int *)parameter)[i] =  (unsigned int)MIN(MAX(object->doubleValues[i], 0.0), 1.0e9);
-					k += snprintf(string + k, RKNameLength - k, " %u", ((unsigned int *)parameter)[i]);
-					break;
-				case ParameterTypeBool:
-					((bool *)parameter)[i] =  object->boolValues[i];
-					k += snprintf(string + k, RKNameLength - k, " %s", ((bool *)parameter)[i] ? "True" : "False");
-					break;
-				case ParameterTypeFloat:
-					((float *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-					k += snprintf(string + k, RKNameLength - k, " %.4f", ((float *)parameter)[i]);
-					break;
-				case ParameterTypeDouble:
-					((double *)parameter)[i] =  MIN(MAX(object->doubleValues[i], -1.0e9), 1.0e9);
-					k += snprintf(string + k, RKNameLength - k, " %.7f", ((double *)parameter)[i]);
-					break;
-				case ParameterTypeString:
-					// For string type, count is used as the maximum length, i = count ensure there is only 1 iteration
-					strncpy((char *)parameter, object->valueString, count);
-					k += snprintf(string + k, RKNameLength - k, " %s", (char *)parameter);
-					i = count;
-					break;
-				default:
-					break;
-			}
-		}
-        if (verb) {
-            RKLog(">%s\n", string);
-        }
-    }
-}
-
 #define processStringInput(u, v, c, p)  processParameterInput(u, v, c, p, ParameterTypeString, sizeof(p))
 
-void processInput(SystemPreferences *systemPreferences, int argc, const char **argv) {
+#pragma mark - System Preferences
+
+SystemPreferences *systemPreferencesInit(void) {
     int k;
+
+    SystemPreferences *systemPreferences = (SystemPreferences *)malloc(sizeof(SystemPreferences));
+    if (systemPreferences == NULL) {
+        RKLog("Error. Unable to allocate system preferences.\n");
+        return NULL;
+    }
+    memset(systemPreferences, 0, sizeof(SystemPreferences));
+
+    // Set some initial values that aren't 0 or False
+    systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
+    systemPreferences->desc.pulseToRayRatio = 10;
+    systemPreferences->desc.pulseBufferDepth = 10000;
+    systemPreferences->desc.rayBufferDepth = 3600;
+    systemPreferences->desc.latitude = 35.181251;
+    systemPreferences->desc.longitude = -97.436752;
+    systemPreferences->desc.radarHeight = 2.5f;
+    systemPreferences->desc.wavelength = 0.03f;
+    systemPreferences->fs = 50000000;
+    systemPreferences->prf = 5000;
+    systemPreferences->coresForPulseCompression = 6;
+    systemPreferences->coresForProductGenerator = 4;
+    systemPreferences->noise[0] = 0.1f;
+    systemPreferences->noise[1] = 0.1f;
+    systemPreferences->systemZCal[0] = -50.0f;
+    systemPreferences->systemZCal[1] = -50.0f;
+    systemPreferences->useDigitalUpConverter = true;
+    systemPreferences->intermediateFrequencyMHz = 250.0f;
+    systemPreferences->maximumDutyCycle = 0.01;
+    systemPreferences->FPGAFrequencyMHz = 200.0f;
+    systemPreferences->ddcDecimation = 4;
+    systemPreferences->loopbackOffsetNs = 90.0f;
+    // Trigger Ports; external IO pins to have default delay
+    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
+    for (k = 0; k < 8; k++) {
+        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
+        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+    }
+    systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
+    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
+    sprintf(systemPreferences->defaultWaveform, "s01");
+    k = sprintf(systemPreferences->defaultPedestalMode, "vol");
+    for (k = 0; k < 11; k++) {
+        k += sprintf(systemPreferences->defaultPedestalMode + k, "p %d 20 180/", k * 2);
+    }
+    // Erase the last '/'
+    systemPreferences->defaultPedestalMode[k] = '\0';
+
+    return systemPreferences;
+}
+
+void systemPreferencesFree(SystemPreferences *systemPreferences) {
+    free(systemPreferences);
+}
+
+void processInput(SystemPreferences *systemPreferences, int argc, const char **argv) {
+    int k, s;
     double values[4];
     char keyword[RKNameLength];
-    int verb = systemPreferences->verbose;
+    char string[1024];
 
     // Read in preference configuration
-    RKPreference *userPreference = RKPreferenceInit();
+    RKPreference *filePreferences = RKPreferenceInit();
     RKPreferenceObject *object;
 
-    processStringInput(userPreference, verb, "Name",          systemPreferences->desc.name);
-    processStringInput(userPreference, verb, "FilePrefix",    systemPreferences->desc.filePrefix);
-    processStringInput(userPreference, verb, "DataPath",      systemPreferences->desc.dataPath);
-    processStringInput(userPreference, verb, "PedzyHost",     systemPreferences->pedzyHost);
-    processStringInput(userPreference, verb, "TweetaHost",    systemPreferences->tweetaHost);
-	processStringInput(userPreference, verb, "MomentMethod",  systemPreferences->momentMethod);
+    // Only show the inner working if verbosity level > 1 (1 -> 0, 2+ -> 1)
+    const int verb = systemPreferences->verbose > 1 ? 1 : 0;
+    if (verb) {
+        RKLog("Reading user preferences ...\n");
+    }
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",          systemPreferences->desc.name,       RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",    systemPreferences->desc.filePrefix, RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",      systemPreferences->desc.dataPath,   RKParameterTypeString, RKMaximumPathLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",     systemPreferences->pedzyHost,       RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",    systemPreferences->tweetaHost,      RKParameterTypeString, RKNameLength);
+	RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",  systemPreferences->momentMethod,    RKParameterTypeString, RKNameLength);
 
-	processParameterInput(userPreference, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "Latitude",                 &systemPreferences->desc.latitude,              ParameterTypeDouble, 1);
-    processParameterInput(userPreference, verb, "Longitude",                &systemPreferences->desc.longitude,             ParameterTypeDouble, 1);
-    processParameterInput(userPreference, verb, "Heading",                  &systemPreferences->desc.heading,               ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "Wavelength",               &systemPreferences->desc.wavelength,            ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "PulseSmoothFactor",        &systemPreferences->desc.pulseSmoothFactor,     ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "PulseTicsPerSecond",       &systemPreferences->desc.pulseTicsPerSecond,    ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "PositionSmoothFactor",     &systemPreferences->desc.positionSmoothFactor,  ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "PositionTicsPerSecond",    &systemPreferences->desc.positionTicsPerSecond, ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "PositionLatency",          &systemPreferences->desc.positionLatency,       ParameterTypeDouble, 1);
-    processParameterInput(userPreference, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "Noise", values, ParameterTypeFloat, 2);
-    systemPreferences->noise[0][0] = values[0];
-    systemPreferences->noise[1][0] = values[1];
-    processParameterInput(userPreference, verb, "CalibrationZ", values, ParameterTypeDouble, 2);
-    systemPreferences->calibrationZ[0][0] = values[0];
-    systemPreferences->calibrationZ[1][0] = values[1];
-    processParameterInput(userPreference, verb, "CalibrationD",             systemPreferences->calibrationD,                ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "CalibrationP",             systemPreferences->calibrationP,                ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               ParameterTypeFloat,  1);
+	RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                 &systemPreferences->desc.latitude,              RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                &systemPreferences->desc.longitude,             RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Heading",                  &systemPreferences->desc.heading,               RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Wavelength",               &systemPreferences->desc.wavelength,            RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseSmoothFactor",        &systemPreferences->desc.pulseSmoothFactor,     RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseTicsPerSecond",       &systemPreferences->desc.pulseTicsPerSecond,    RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionSmoothFactor",     &systemPreferences->desc.positionSmoothFactor,  RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionTicsPerSecond",    &systemPreferences->desc.positionTicsPerSecond, RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionLatency",          &systemPreferences->desc.positionLatency,       RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdB",      &systemPreferences->IFtoRFPowerOffsetdB,        RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                    systemPreferences->noise,                       RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",               systemPreferences->systemZCal,                  RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",               &systemPreferences->systemDCal,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemPCal",               &systemPreferences->systemPCal,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SNRThreshold",             &systemPreferences->SNRThreshold,               RKParameterTypeFloat,  1);
 
-	k = 0;
-	sprintf(keyword, "WaveformZCal");
-	while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-		sscanf(object->valueString, "%s %f %f", systemPreferences->waveformCal[k].name, &systemPreferences->waveformCal[k].zcal[0], &systemPreferences->waveformCal[k].zcal[1]);
-		if (verb) {
-			RKLog(">Preference.WaveformZCal %s %.2f %.2f\n", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].zcal[0], systemPreferences->waveformCal[k].zcal[1]);
-		}
-		k++;
-	}
+//    k = 0;
+//    sprintf(keyword, "WaveformZCal");
+//    while ((object = RKPreferenceFindKeyword(filePreferences, keyword)) != NULL) {
+//        sscanf(object->valueString, "%s %f %f", systemPreferences->waveformCal[k].name, &systemPreferences->waveformCal[k].zcal[0], &systemPreferences->waveformCal[k].zcal[1]);
+//        if (verb) {
+//            RKLog(">Preference.WaveformZCal %s %.2f %.2f\n", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].zcal[0], systemPreferences->waveformCal[k].zcal[1]);
+//        }
+//        k++;
+//    }
 
-    processParameterInput(userPreference, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      ParameterTypeBool,   1);
-    processParameterInput(userPreference, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "UseLEDButton",             &systemPreferences->useLEDButton,               ParameterTypeBool,   1);
-    processParameterInput(userPreference, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  ParameterTypeBool,   1);
-    processParameterInput(userPreference, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          ParameterTypeBool,   1);
-    processParameterInput(userPreference, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           ParameterTypeFloat,  1);
-    processParameterInput(userPreference, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], ParameterTypeUInt,   1);
-    processParameterInput(userPreference, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], ParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseDigitalUpConverter",    &systemPreferences->useDigitalUpConverter,      RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz", &systemPreferences->intermediateFrequencyMHz,   RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",         &systemPreferences->maximumDutyCycle,           RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseLEDButton",             &systemPreferences->useLEDButton,               RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseCPITWT",                &systemPreferences->useCPITWT,                  RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseXLNPowerSupply",        &systemPreferences->useXLNPowerSupply,          RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], RKParameterTypeUInt,   1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
-        processParameterInput(userPreference, verb, keyword, &systemPreferences->triggerDelay[k], ParameterTypeUInt, 1);
+        RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerDelay[k], RKParameterTypeUInt, 1);
     }
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerPadding%d", k);
-        processParameterInput(userPreference, verb, keyword, &systemPreferences->triggerPadding[k], ParameterTypeUInt, 1);
+        RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerPadding[k], RKParameterTypeUInt, 1);
     }
-    processParameterInput(userPreference, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask, ParameterTypeUInt, 1);
-    processParameterInput(userPreference, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, ParameterTypeUInt, 1);
-    processParameterInput(userPreference, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, ParameterTypeUInt, 1);
-    processStringInput(userPreference, verb, "DefaultWaveform",      systemPreferences->defaultWaveform);
-    processStringInput(userPreference, verb, "DefaultPedestalMode",  systemPreferences->defaultPedestalMode);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",  &systemPreferences->triggerRXSwitchMask,  RKParameterTypeUInt, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask", &systemPreferences->triggerHPASwitchMask, RKParameterTypeUInt, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask", &systemPreferences->triggerLNASwitchMask, RKParameterTypeUInt, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",      systemPreferences->defaultWaveform,       RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",  systemPreferences->defaultPedestalMode,   RKParameterTypeString, RKNameLength);
 
+//    k = 0;
+//    sprintf(keyword, "Shortcut");
+//    while ((object = RKPreferenceFindKeyword(filePreferences, keyword)) != NULL) {
+//        RKParseQuotedStrings(object->valueString, systemPreferences->controls[k].label, systemPreferences->controls[k].command, NULL);
+//        k++;
+//    }
+
+    // Shortcuts
     k = 0;
-    sprintf(keyword, "Shortcut");
-    while ((object = RKPreferenceFindKeyword(userPreference, keyword)) != NULL) {
-        RKParseQuotedStrings(object->valueString, systemPreferences->controls[k].label, systemPreferences->controls[k].command, NULL);
+    while ((object = RKPreferenceFindKeyword(filePreferences, "Shortcut")) != NULL && k < RKMaximumControlCount) {
+        RKControlFromPreferenceObject(&systemPreferences->controls[k], object);
+        if (verb) {
+            RKLog("'%s' '%s'\n", systemPreferences->controls[k].label, systemPreferences->controls[k].command);
+        }
         k++;
     }
+    systemPreferences->controlCount = k;
 
-    RKPreferenceFree(userPreference);
+    // Waveform calibrations
+    k = 0;
+    while ((object = RKPreferenceFindKeyword(filePreferences, "WaveformCal")) != NULL && k < RKMaximumWaveformCalibrationCount) {
+        RWaveformCalibrationFromPreferenceObject(&systemPreferences->waveformCal[k], object);
+        if (verb) {
+            s = snprintf(string, RKNameLength, "'%s' (%d)", systemPreferences->waveformCal[k].name, systemPreferences->waveformCal[k].count);
+            for (int i = 0; i < MIN(RKMaxFilterCount, systemPreferences->waveformCal[k].count); i++) {
+                s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", i,
+                              systemPreferences->waveformCal[k].ZCal[i][0],
+                              systemPreferences->waveformCal[k].ZCal[i][1],
+                              systemPreferences->waveformCal[k].DCal[i],
+                              systemPreferences->waveformCal[k].PCal[i]);
+            }
+            RKLog("%s\n", string);
+        }
+        k++;
+    }
+    systemPreferences->waveformCalCount = k;
+
+    RKPreferenceFree(filePreferences);
 
     // A structure unit that encapsulates command line user->doubleValues
     static struct option long_options[] = {
@@ -443,47 +480,7 @@ int main(int argc, const char **argv) {
     RKSetWantScreenOutput(true);
 
     // Allocate a system preference struct
-    SystemPreferences *systemPreferences = (SystemPreferences *)malloc(sizeof(SystemPreferences));
-    memset(systemPreferences, 0, sizeof(SystemPreferences));
-
-    // Set some initial values that aren't 0 or False
-    systemPreferences->desc.initFlags = RKInitFlagAllocEverything;
-    systemPreferences->desc.pulseToRayRatio = 10;
-    systemPreferences->desc.pulseBufferDepth = 10000;
-    systemPreferences->desc.rayBufferDepth = 3600;
-    systemPreferences->desc.latitude = 35.181251;
-    systemPreferences->desc.longitude = -97.436752;
-    systemPreferences->desc.radarHeight = 2.5f;
-    systemPreferences->desc.wavelength = 0.03f;
-    systemPreferences->fs = 50000000;
-    systemPreferences->prf = 5000;
-    systemPreferences->coresForPulseCompression = 6;
-    systemPreferences->coresForProductGenerator = 4;
-    systemPreferences->noise[0][0] = 1.0f;
-    systemPreferences->noise[1][0] = 1.0f;
-    systemPreferences->calibrationZ[0][0] = -50.0f;
-    systemPreferences->calibrationZ[1][0] = -50.0f;
-    systemPreferences->useDigitalUpConverter = true;
-    systemPreferences->intermediateFrequencyMHz = 250.0f;
-    systemPreferences->maximumDutyCycle = 0.01;
-    systemPreferences->FPGAFrequencyMHz = 200.0f;
-    systemPreferences->ddcDecimation = 4;
-    systemPreferences->loopbackOffsetNs = 90.0f;
-    // Trigger Ports; external IO pins to have default delay
-    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
-    for (k = 0; k < 8; k++) {
-        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
-        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
-    }
-    systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
-    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
-    sprintf(systemPreferences->defaultWaveform, "s01");
-    j = sprintf(systemPreferences->defaultPedestalMode, "vol");
-    for (k = 0; k < 11; k++) {
-        j += sprintf(systemPreferences->defaultPedestalMode + j, "p %d 20 180/", k * 2);
-    }
-    // Erase the last '/'
-    systemPreferences->defaultPedestalMode[j] = '\0';
+    SystemPreferences *systemPreferences = systemPreferencesInit();
 
     // Override with command line input arguments
     processInput(systemPreferences, argc, argv);
@@ -521,19 +518,19 @@ int main(int argc, const char **argv) {
 
     RKAddConfig(myRadar,
                 RKConfigKeyPRF, systemPreferences->prf,
-                RKConfigKeyNoise, systemPreferences->noise[0][0], systemPreferences->noise[1][0],
-                RKConfigKeyZCal, systemPreferences->calibrationZ[0][0], systemPreferences->calibrationZ[1][0],
-                RKConfigKeyDCal, systemPreferences->calibrationD[0],
-                RKConfigKeyPCal, systemPreferences->calibrationP[0] * M_PI / 180.0f,
+                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
+                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
                 RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
                 RKConfigKeyNull);
 
     RKSetVerbose(myRadar, systemPreferences->verbose);
-    k = 0;
-    while (systemPreferences->controls[k].label[0] != 0) {
-        RKAddControl(myRadar, systemPreferences->controls[k].label, systemPreferences->controls[k].command);
-        k++;
-    }
+//    k = 0;
+//    while (systemPreferences->controls[k].label[0] != 0) {
+//        RKAddControl(myRadar, systemPreferences->controls[k].label, systemPreferences->controls[k].command);
+//        k++;
+//    }
 
     // Catch Ctrl-C and exit gracefully
     signal(SIGINT, handleSignals);
