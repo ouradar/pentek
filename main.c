@@ -196,7 +196,7 @@ void systemPreferencesFree(SystemPreferences *systemPreferences) {
     free(systemPreferences);
 }
 
-static void updateSystemPreferencesFromConfigFile(SystemPreferences *systemPreferences) {
+static void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences) {
     int k, s;
     char keyword[RKNameLength];
     char string[1024];
@@ -389,7 +389,7 @@ static void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPref
                 break;
             case 'X':
                 systemPreferences->verbose = 1;
-                updateSystemPreferencesFromConfigFile(systemPreferences);
+                updateSystemPreferencesFromControlFile(systemPreferences);
                 free(systemPreferences);
                 exit(EXIT_SUCCESS);
                 break;
@@ -608,10 +608,10 @@ static void handlePreferenceFileUpdate(void *in) {
     RKFileMonitor *engine = (RKFileMonitor *)in;
     SystemPreferences *systemPreferences = (SystemPreferences *)engine->userResource;
 
-    RKLog("%s The preference file has been updated.  radar->state = %x.\n", engine->name, myRadar->state);
+    RKLog("%s Preference file '%s' update detected.  radar->state = %x.\n", engine->name, engine->filename, myRadar->state);
 
     // Update user parameters from preference file
-    updateSystemPreferencesFromConfigFile(systemPreferences);
+    updateSystemPreferencesFromControlFile(systemPreferences);
 
     updateRadarParameters(systemPreferences);
 }
@@ -640,7 +640,7 @@ int main(int argc, const char **argv) {
 
     // Override with command line input arguments
     updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv, true);
-    updateSystemPreferencesFromConfigFile(systemPreferences);
+    updateSystemPreferencesFromControlFile(systemPreferences);
     updateSystemPreferencesFromCommandLine(systemPreferences, argc, argv, false);
     
     // Set the root folder for raw data, moment, health log, etc.
@@ -683,11 +683,17 @@ int main(int argc, const char **argv) {
     RKSetVerbose(myRadar, systemPreferences->verbose);
     for (k = 0; k < 256; k++) {
         switch (k) {
+            case 'a':
+                RKPositionEngineSetVerbose(myRadar->positionEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
+                break;
             case 'm':
                 RKMomentEngineSetVerbose(myRadar->momentEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
                 break;
             case 'p':
                 RKPulseCompressionEngineSetVerbose(myRadar->pulseCompressionEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
+                break;
+            case 's':
+                RKSweepEngineSetVerbose(myRadar->sweepEngine, systemPreferences->verbose + systemPreferences->engineVerbose[k]);
                 break;
             default:
                 break;
