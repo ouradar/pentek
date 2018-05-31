@@ -556,6 +556,19 @@ static void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     int k;
 
+    // Some parameters before the radar is live
+    if (!myRadar->active) {
+        RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
+        if (!systemPreferences->recordRawData) {
+            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+        }
+        if (systemPreferences->doNotWrite) {
+            RKSetDoNotWrite(myRadar, true);
+            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+        }
+        RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
+    }
+
     // Moment methods
     if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
         int lagChoice = atoi(systemPreferences->momentMethod + 8);
@@ -633,17 +646,15 @@ int main(int argc, const char **argv) {
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
     RKSetRootFolder(systemPreferences->desc.dataPath);
-    printf("\n");
-    RKLog("Version %s\n", TRXD_VERSION);
 
     // Initial screen output based on verbosity level
-    if (systemPreferences->verbose) {
-        RKLog("Level II recording: %s\n", systemPreferences->recordRawData ? "true" : "false");
-        if (systemPreferences->verbose > 1) {
-            printf("TERM = %s --> %s\n", term, rkGlobalParameters.showColor ? "showColor" : "noColor");
-        }
-    } else {
+    if (!systemPreferences->verbose) {
         RKSetWantScreenOutput(false);
+    }
+    RKLog("Version %s\n", TRXD_VERSION);
+    RKLog("Level II recording: %s\n", systemPreferences->recordRawData ? "true" : "false");
+    if (systemPreferences->verbose > 1) {
+        printf("TERM = %s --> %s\n", term, rkGlobalParameters.showColor ? "showColor" : "noColor");
     }
 
     // Do certain condition check to ensure successful operations
@@ -656,9 +667,7 @@ int main(int argc, const char **argv) {
     // Adjust RX trigger delay when we are in loopback mode
     if (systemPreferences->useLoopback) {
         systemPreferences->triggerDelay[TRIG_PORT_RX] -= (unsigned int)((float)systemPreferences->FPGAFrequencyMHz * systemPreferences->loopbackOffsetNs * 1.0e-3f);
-        if (systemPreferences->verbose) {
-            RKLog("RX Trigger adjusted by -%.2f ns to %d for loopback mode.\n", systemPreferences->loopbackOffsetNs, systemPreferences->triggerDelay[TRIG_PORT_RX]);
-        }
+        RKLog("RX Trigger adjusted by -%.2f ns to %d for loopback mode.\n", systemPreferences->loopbackOffsetNs, systemPreferences->triggerDelay[TRIG_PORT_RX]);
     }
 
     // Condition / derive some other variables in RadarDesc
@@ -691,19 +700,16 @@ int main(int argc, const char **argv) {
 
     // Set any radar parameters here:
     updateRadarParameters(systemPreferences);
-    RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
-    if (!systemPreferences->recordRawData) {
-        RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
-    }
-    if (systemPreferences->doNotWrite) {
-        RKSetDoNotWrite(myRadar, true);
-        RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
-    }
-    RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
 
     // Catch Ctrl-C and exit gracefully
     signal(SIGINT, handleSignals);
     signal(SIGQUIT, handleSignals);
+
+    // Make a command center and add the radar to it
+    RKCommandCenter *center = RKCommandCenterInit();
+    RKCommandCenterSetVerbose(center, systemPreferences->verbose);
+    RKCommandCenterAddRadar(center, myRadar);
+    RKCommandCenterStart(center);
 
     // -------------------------------------------- other threads ------------------------------------------------
 
@@ -734,38 +740,32 @@ int main(int argc, const char **argv) {
                      RKHealthRelayTweetaFree);
 
     k = RKGoLive(myRadar);
-    if (k != RKResultSuccess) {
-        RKFree(myRadar);
-        return EXIT_FAILURE;
-    }
 
-    RKLog("Radar started.\n");
+    if (k == RKResultSuccess) {
 
-    RKFileMonitor *preferenceFileMonitor = RKFileMonitorInit(PREFERENCE_FILE, handlePreferenceFileUpdate, systemPreferences);
+        RKLog("Radar started.\n");
 
-    RKCommandCenter *center = RKCommandCenterInit();
-    RKCommandCenterSetVerbose(center, systemPreferences->verbose);
-    RKCommandCenterAddRadar(center, myRadar);
-    RKCommandCenterStart(center);
+        RKFileMonitor *preferenceFileMonitor = RKFileMonitorInit(PREFERENCE_FILE, handlePreferenceFileUpdate, systemPreferences);
 
-    // Wait until all connections are established
-    while (myRadar->healthRelay == NULL || myRadar->pedestal == NULL) {
-        RKLog("Waiting for tweeta and pedzy ...\n");
-        usleep(10000);
-    }
+        // Wait until all connections are established
+        while (myRadar->active && (myRadar->healthRelay == NULL || myRadar->pedestal == NULL)) {
+            RKLog("Waiting for tweeta and pedzy ...\n");
+            usleep(10000);
+        }
 
-    pthread_t tid;
+        pthread_t tid;
 
-    if (systemPreferences->useCPITWT) {
-        pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
-    }
+        if (systemPreferences->useCPITWT) {
+            pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
+        }
 
-    RKWaitWhileActive(myRadar);
+        RKWaitWhileActive(myRadar);
 
-    RKFileMonitorFree(preferenceFileMonitor);
+        RKFileMonitorFree(preferenceFileMonitor);
 
-    if (systemPreferences->useCPITWT) {
-        pthread_join(tid, NULL);
+        if (systemPreferences->useCPITWT) {
+            pthread_join(tid, NULL);
+        }
     }
 
     RKCommandCenterRemoveRadar(center, myRadar);
