@@ -34,7 +34,7 @@ Usage
 
 The main program is a command line tool.
 
-```shell
+```
 Radar Digital Transceiver
 
 trxd [options]
@@ -55,6 +55,20 @@ OPTIONS:
 
   -h (--help)
          Shows this help text.
+
+  -p (--pedzy-host)
+         Sets the host of pedzy pedestal controller.
+
+  -t (--tweeta-host)
+         Sets the host of tweeta health relay.
+
+  -s (--system) level
+         Sets the system to one of the following levels:
+          1 - 5-MHz 2,000 gates
+          2 - 10-MHz 10,000 gates
+          3 - 20-MHz 20,000 gates
+          4 - 50-MHz 50,000 gates
+          5 - 100-MHz 100,000 gates
 
   -v (--verbose)
          Increases verbosity level, which can be specified multiple times.
