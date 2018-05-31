@@ -6,8 +6,9 @@
 #include "trxd.h"
 
 // include some outside functions, their corresponding headers are included here as well
-#include "trxd_fn.c"
 #include "trxd_trig.c"
+#include "trxd_pref.c"
+#include "trxd_fn.c"
 
 RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     int j;
