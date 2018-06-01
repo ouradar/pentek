@@ -201,15 +201,19 @@ static void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     // Always refresh the controls
     RKClearControls(myRadar);
-    for (k = 0; k < systemPreferences->controlCount; k++) {
+    k = 0;
+    while (systemPreferences->controls[k].label[0] != '\0' && k < RKMaximumControlCount) {
         RKAddControl(myRadar, &systemPreferences->controls[k]);
+        k++;
     }
     RKConcludeControls(myRadar);
 
     // Always refresh waveform calibrations
     RKClearWaveformCalibrations(myRadar);
-    for (k = 0; k < systemPreferences->calibrationCount; k++) {
+    k = 0;
+    while (systemPreferences->calibrations[k].name[0] != '\0' && k < RKMaximumWaveformCalibrationCount) {
         RKAddWaveformCalibration(myRadar, &systemPreferences->calibrations[k]);
+        k++;
     }
     RKConcludeWaveformCalibrations(myRadar);
 

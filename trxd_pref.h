@@ -15,6 +15,9 @@ typedef struct system_preferences {
     RKRadarDesc              desc;
     RKName                   pedzyHost;
     RKName                   tweetaHost;
+    RKName                   momentMethod;
+    RKName                   defaultWaveform;
+    RKName                   defaultPedestalMode;
     float                    IFtoRFPowerOffsetdB;
     float                    noise[2];
     float                    systemZCal[2];
@@ -26,7 +29,6 @@ typedef struct system_preferences {
     float                    maximumDutyCycle;
     bool                     useLEDButton;
     bool                     useCPITWT;
-    char                     momentMethod[RKNameLength];
     bool                     useXLNPowerSupply;
     float                    FPGAFrequencyMHz;
     float                    loopbackOffsetNs;
@@ -36,12 +38,8 @@ typedef struct system_preferences {
     unsigned int             triggerRXSwitchMask;
     unsigned int             triggerHPASwitchMask;
     unsigned int             triggerLNASwitchMask;
-    char                     defaultWaveform[RKNameLength];
-    char                     defaultPedestalMode[RKNameLength];
     RKControl                controls[RKMaximumControlCount];
-    int                      controlCount;
     RKWaveformCalibration    calibrations[RKMaximumWaveformCalibrationCount];
-    int                      calibrationCount;
     uint8_t                  engineVerbose[256];
     int                      coresForPulseCompression;
     int                      coresForProductGenerator;

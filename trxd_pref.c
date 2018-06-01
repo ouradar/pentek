@@ -206,7 +206,6 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         }
         k++;
     }
-    systemPreferences->controlCount = k;
 
     // Waveform calibrations
     k = 0;
@@ -225,7 +224,6 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         }
         k++;
     }
-    systemPreferences->calibrationCount = k;
 
     RKPreferenceFree(filePreferences);
 }
