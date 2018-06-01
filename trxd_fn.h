@@ -17,7 +17,7 @@
 
 #include <716x.h>                                  // 716x-family general header
 #include <716xddc.h>                               // DDC header file
-//#include <716xregdump.h>                           // Register dump
+#include <716xregdump.h>                           // Register dump
 
 #include "trxd_pref.h"
 
@@ -46,7 +46,6 @@ enum ModuleState {
     ModuleStateTriggerInitialized      = (1 << 4),
     ModuleStateReceiverInitialized     = (1 << 5),
     ModuleStateTransmitterInitialized  = (1 << 6),
-    //ModuleStateTransceiverReady        = 0xFF,
     ModuleStateDataCollectorReady      = (1 << 8),
     ModuleStateBoardMonitorReady       = (1 << 9),
     ModuleStateBoardMonitorActive      = (1 << 10),

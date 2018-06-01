@@ -49,35 +49,35 @@ static int healthToEnum ( double x, double lowLevel, double warningLevel, double
 
 static int healthToEnumWithCritical ( double x, double criticallyLow, double tooLow, double normalLow, double normalHigh, double tooHigh, double criticallyHigh )
 {
-	if ( x <= criticallyLow )
-	{
-		return RKStatusEnumCritical;
-	}
-	else if ( x <= tooLow)
-	{
-		return RKStatusEnumTooLow;
-	}
-	else if ( x <= normalLow )
-	{
-		return RKStatusEnumLow;
-	}
-	else if ( x > normalLow && x <= normalHigh)
-	{
-		return RKStatusEnumNormal;
-	}
-	else if ( x > normalHigh )
-	{
-		return RKStatusEnumHigh;
-	}
-	else if ( x > tooHigh )
-	{
-		return RKStatusEnumTooHigh;
-	}
-	else if ( x > criticallyHigh )
-	{
-		return RKStatusEnumCritical;
-	}
-	return RKStatusEnumInvalid;
+    if ( x <= criticallyLow )
+    {
+        return RKStatusEnumCritical;
+    }
+    else if ( x <= tooLow)
+    {
+        return RKStatusEnumTooLow;
+    }
+    else if ( x <= normalLow )
+    {
+        return RKStatusEnumLow;
+    }
+    else if ( x > normalLow && x <= normalHigh)
+    {
+        return RKStatusEnumNormal;
+    }
+    else if ( x > normalHigh )
+    {
+        return RKStatusEnumHigh;
+    }
+    else if ( x > tooHigh )
+    {
+        return RKStatusEnumTooHigh;
+    }
+    else if ( x > criticallyHigh )
+    {
+        return RKStatusEnumCritical;
+    }
+    return RKStatusEnumInvalid;
 }
 
 static int checkGateCount ( MODULE_RESRC *MOD )
@@ -514,8 +514,8 @@ void *boardMonitor ( void *input )
 
     // Correction factors measured on March, 2017 to get true power measurements to the ADC.
     // const float powCor [ 2 ] = { -80.9f, -80.3f };
-	// Opted to use the design value ~80.0
-	const float powCor = -80.0f;
+    // Opted to use the design value ~80.0
+    const float powCor = -80.0f;
 
     while ( MOD->state & ModuleStateBoardMonitorActive )
     {
@@ -595,14 +595,14 @@ void *boardMonitor ( void *input )
                     c.q += ( x.q * w->i - x.i * w->q );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
-					#ifdef DEBUG_LEAP_EVAL
+                    #ifdef DEBUG_LEAP_EVAL
                     if (j < 2) {
                         printf("%2d %2d %2d / %2d %2d  x = %d %d -> %.2f %.2fi  w = %.2f %.2fi  c = %.2f  %d\n",
                                n, j, i, k, p,
                                u->i, u->q,
                                x.i, x.q, w->i, w->q, sqrtf(c.i*c.i + c.q*c.q) / (RKFloat)(m + 1), m);
                     }
-					#endif
+                    #endif
                     m++;
                     u++;
                     w++;
@@ -610,11 +610,11 @@ void *boardMonitor ( void *input )
                 k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
                 p = RKNextModuloS ( p, radar->pulseCompressionEngine->filterGroupCount );
             }
-			if ( normW - ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount > 1.0e-2 )
-			{
-				RKLog ( "WARNING. The filter has a noise gain %.2f >> 1.0\n", normW / ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount );
-			}
-			rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
+            if ( normW - ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount > 1.0e-2 )
+            {
+                RKLog ( "WARNING. The filter has a noise gain %.2f >> 1.0\n", normW / ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount );
+            }
+            rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
             if ( rhoMax < rho )
             {
                 rhoMax = rho;
@@ -623,8 +623,8 @@ void *boardMonitor ( void *input )
             p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
         }
 
-		// If there is transmit waveform, say even at amplitude 1000 for one sample, normX ~ 1.0e6
-		if ( normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount && rhoIdx > 0 )
+        // If there is transmit waveform, say even at amplitude 1000 for one sample, normX ~ 1.0e6
+        if ( normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount && rhoIdx > 0 )
         {
             MOD->triggerCounterOffset += rhoIdx;
             MOD->sampleCounter += rhoIdx;
@@ -724,8 +724,7 @@ void *boardMonitor ( void *input )
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? RKStatusEnumNormal : RKStatusEnumFault,
-                 //MOD->sysMonValues.internTemp, healthToEnum ( MOD->sysMonValues.internTemp, 0.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
-				 MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
+                 MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
@@ -740,7 +739,7 @@ void *boardMonitor ( void *input )
                  probeCount++ );
         RKSetHealthReady ( radar, health );
 
-		//printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
+        //printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
         if ( MOD->systemPreferences.verbose > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )
         {
             RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  powMin[ 1 ], lowPowerCount++, probeCount );
@@ -776,7 +775,7 @@ void *boardMonitor ( void *input )
 
 void *pulseMonitor ( void *input )
 {
-    MODULE_RESRC *MOD = ( MODULE_RESRC * )input;
+    MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
 
     RKLog( "%s <PulseMonitor> Started.\n", MOD->name );
 
@@ -987,70 +986,70 @@ int startDMAs ( MODULE_RESRC *MOD )
 
 int verifyModule ( MODULE_RESRC *MOD, const int verb )
 {
-	DWORD FPGAType;
-	DWORD codeRev;
-	DWORD num;
-	char str[32];
-	struct tm t;
-	double delta;
+    DWORD FPGAType;
+    DWORD codeRev;
+    DWORD num;
+    char str[32];
+    struct tm t;
+    double delta;
 
-	// Minimum date: Aug 6 2016
-	memset(&t, 0, sizeof(struct tm));
-	t.tm_mon = 8 - 1;
-	t.tm_mday = 6 - 1;
-	t.tm_year = 16 + 100;
-	const time_t requiredTime = mktime ( &t );
+    // Minimum date: Aug 6 2016
+    memset(&t, 0, sizeof(struct tm));
+    t.tm_mon = 8 - 1;
+    t.tm_mday = 6 - 1;
+    t.tm_year = 16 + 100;
+    const time_t requiredTime = mktime ( &t );
 
-	if ( MOD->family == PTK_MOD_TYPE_ONYX )
-	{
-		RKLog( "%s Error. Onyx boards are not supported yet.\n", MOD->name );
-		return TRXD_EXIT_CODE_BOARD_NOT_SUPPORTED;
-	}
-	FPGAType = P716xGetDaughterBoardFPGAType ( MOD->p716xRegs.daughterBoardId );
-	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T )
-	{
-		RKLog( "%s Error. FPGAs other than the LX240T are not supported yet (%lx).\n", MOD->name, FPGAType );
-		return TRXD_EXIT_CODE_FPGA_NOT_SUPPORTED;
-	}
-	else if ( verb )
-	{
-		RKLog ( "%s FPGA Type: %s\n", MOD->name,
-			  FPGAType == P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T ? "LX240T" : "Unknown" );
-	}
-	codeRev = P716xGetFPGACodeRevision ( MOD->p716xRegs.FPGACodeRevision );
-	if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T && codeRev < 5 )
-	{
-		RKLog ( "%s Error. Code revision %d needs update.\n", MOD->name, codeRev );
-		return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
-	}
-	else if ( verb )
-	{
-		RKLog ( "%s FPGA Code: Rev %d.\n", MOD->name, codeRev );
-	}
-	memset(&t, 0, sizeof(struct tm));
-	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_MONTH ) );
-	t.tm_mon = atoi ( str ) - 1;
-	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_DAY ) );
-	t.tm_mday = atoi ( str );
-	sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_YEAR ) );
-	t.tm_year = atoi ( str ) + 100;
+    if ( MOD->family == PTK_MOD_TYPE_ONYX )
+    {
+        RKLog( "%s Error. Onyx boards are not supported yet.\n", MOD->name );
+        return TRXD_EXIT_CODE_BOARD_NOT_SUPPORTED;
+    }
+    FPGAType = P716xGetDaughterBoardFPGAType ( MOD->p716xRegs.daughterBoardId );
+    if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T )
+    {
+        RKLog( "%s Error. FPGAs other than the LX240T are not supported yet (%lx).\n", MOD->name, FPGAType );
+        return TRXD_EXIT_CODE_FPGA_NOT_SUPPORTED;
+    }
+    else if ( verb )
+    {
+        RKLog ( "%s FPGA Type: %s\n", MOD->name,
+              FPGAType == P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T ? "LX240T" : "Unknown" );
+    }
+    codeRev = P716xGetFPGACodeRevision ( MOD->p716xRegs.FPGACodeRevision );
+    if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T && codeRev < 5 )
+    {
+        RKLog ( "%s Error. Code revision %d needs update.\n", MOD->name, codeRev );
+        return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
+    }
+    else if ( verb )
+    {
+        RKLog ( "%s FPGA Code: Rev %d.\n", MOD->name, codeRev );
+    }
+    memset(&t, 0, sizeof(struct tm));
+    sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_MONTH ) );
+    t.tm_mon = atoi ( str ) - 1;
+    sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_DAY ) );
+    t.tm_mday = atoi ( str );
+    sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_YEAR ) );
+    t.tm_year = atoi ( str ) + 100;
 
-	time_t boardTime = mktime ( &t );
+    time_t boardTime = mktime ( &t );
 
-	delta = difftime ( boardTime, requiredTime );
+    delta = difftime ( boardTime, requiredTime );
 
-	if ( delta < 0 ) {
-		RKLog ( "%s Error. FPGA Code Needs Update.\n", MOD->name );
-		return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
-	}
+    if ( delta < 0 ) {
+        RKLog ( "%s Error. FPGA Code Needs Update.\n", MOD->name );
+        return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
+    }
 
-	if ( verb )
-	{
-		strftime ( str, 32, "%Y-%m-%d", &t );
-		RKLog ( "%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
-	}
+    if ( verb )
+    {
+        strftime ( str, 32, "%Y-%m-%d", &t );
+        RKLog ( "%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
+    }
 
-	return TRXD_EXIT_CODE_NO_ERROR;
+    return TRXD_EXIT_CODE_NO_ERROR;
 }
 
 //
@@ -1155,7 +1154,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     {
         // No module found
         RKLog ( "%s Error. Could not find any transceiver modules.", name );
-		PTK716X_LibUninit ();
+        PTK716X_LibUninit ();
         return EXIT_FAILURE;
     }
     else if ( status > 1 )
@@ -1167,8 +1166,8 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     if ( MOD->moduleId == P71641_MODULE_ID || MOD->moduleId == P71741_MODULE_ID )
     {
         RKLog ( "%s Error: I should have incorporated some codes for 641 or 741\n", name );
-		PTKHLL_DeviceClose ( MOD );
-		PTK716X_LibUninit ();
+        PTKHLL_DeviceClose ( MOD );
+        PTK716X_LibUninit ();
         return EXIT_FAILURE;
     }
 
@@ -1178,16 +1177,16 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     // Copy the name first
     strncpy ( MOD->name, name, 63 );
 
-	k = verifyModule ( MOD, 1 );
-	if ( k != TRXD_EXIT_CODE_NO_ERROR )
-	{
-		PTKHLL_DeviceClose ( MOD );
-		PTK716X_LibUninit ();
-		return EXIT_FAILURE;
-	}
+    k = verifyModule ( MOD, 1 );
+    if ( k != TRXD_EXIT_CODE_NO_ERROR )
+    {
+        PTKHLL_DeviceClose ( MOD );
+        PTK716X_LibUninit ();
+        return EXIT_FAILURE;
+    }
 
-	// Other parameters to default. They all get can be modified before moduleInit()
-	MOD->showSemaphoreTic = false;
+    // Other parameters to default. They all get can be modified before moduleInit()
+    MOD->showSemaphoreTic = false;
     MOD->txBufSize = TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C );
     MOD->rxBufSize = TRXD_MAX_RX_SAMPLES * sizeof ( RKInt16C );
     MOD->maxRxGateCount = TRXD_MAX_RX_SAMPLES;
@@ -1340,7 +1339,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     // Assign the output pointer for return
     *modRes = MOD;
 
-	// From now on, exit should be handled by moduleFree ()
+    // From now on, exit should be handled by moduleFree ()
     return 0;
 }
 
@@ -1462,15 +1461,15 @@ static void *moduleInitInBackground ( void *in )
     //    P716x_SBUS_CTRL1_CLK_SEL_NONE                        input = none            ref. - none
 
     MOD->p716xGlobalParams.brdClkFreq                  = MOD->systemPreferences.FPGAFrequencyMHz * 1.0e6;
-	MOD->p716xGlobalParams.clockAFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // ADC's maximum input rate is 200 MHz
-	MOD->p716xGlobalParams.clockBFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // DAC's maximum input rate is 250 MHz
+    MOD->p716xGlobalParams.clockAFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // ADC's maximum input rate is 200 MHz
+    MOD->p716xGlobalParams.clockBFreq                  = MOD->p716xGlobalParams.brdClkFreq;                // DAC's maximum input rate is 250 MHz
     MOD->p716xGlobalParams.sbusParams.vcxoOutput       = P716x_SBUS_CTRL1_VCXO_OUT_ENABLE;                 // Always enable to VCXO
     if ( MOD->systemPreferences.useInternalClock )                                                         // Internal clock
     {
         MOD->p716xGlobalParams.extRefClkFreq               = 0.0;
         MOD->p716xGlobalParams.sbusParams.clockMaster      = P716x_SBUS_CTRL1_CLK_MASTER_ENABLE;
         MOD->p716xGlobalParams.sbusParams.clockSelect      = P716x_SBUS_CTRL1_CLK_SEL_VCXO_NO_REF;
-		RKLog ( "%s Using internal clock\n", MOD->name );
+        RKLog ( "%s Using internal clock\n", MOD->name );
     }
     else
     {
@@ -1502,8 +1501,8 @@ static void *moduleInitInBackground ( void *in )
     MOD->p716xGlobalParams.sbusParams.clockASource     = P716x_CLK_CTRL_STAT_FPGA_CLKA_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock A
     MOD->p716xGlobalParams.sbusParams.clockBSource     = P716x_CLK_CTRL_STAT_FPGA_CLKB_SRC_SEL_CDC;        // select CDC Clock as source for Sync Bus Clock B
 
-	// Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
-	P716xInitGlobalRegs ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
+    // Apply the global register parameters table: CDC, SBUS, ADC, DDC, DAC, etc.
+    P716xInitGlobalRegs ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
 
     ret = P716xValidateBrdClkFreq ( &MOD->p716xGlobalParams, &MOD->p716xRegs );
     if ( ret & 0xFF )
@@ -1512,7 +1511,7 @@ static void *moduleInitInBackground ( void *in )
     }
     else if ( MOD->systemPreferences.verbose )
     {
-		RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%02x.\n", MOD->name, ret & 0xFF );
+        RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%02x.\n", MOD->name, ret & 0xFF );
     }
 
     ret = P716xCDC7005GetWord1ClockDivideSelect ( ( CDC7005_PARAMS * ) &MOD->p716xGlobalParams.cdcParams, CDC7005_MUX0 );
@@ -1538,9 +1537,9 @@ static void *moduleInitInBackground ( void *in )
             usleep ( 100000 );
             if ( ++k % 10 == 0 && MOD->systemPreferences.verbose )
             {
-				RKLog ( ">%s Info: %4.1fs   CLK A %s   CLK B %s\n", MOD->name, k * 0.1f,
-					   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
-					   status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
+                RKLog ( ">%s Info: %4.1fs   CLK A %s   CLK B %s\n", MOD->name, k * 0.1f,
+                       status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ? "Locked" : "Not Locked",
+                       status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ? "Locked" : "Not Locked");
             }
         } while ( ( k < 590 ) && ( MOD->state & ModuleStateWantInitialization ) &&
                   ( ( status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED ) == 0 || ( status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED ) == 0 ) );
@@ -1557,15 +1556,15 @@ static void *moduleInitInBackground ( void *in )
         }
         else if ( k >= 10000 )
         {
-			RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
-			MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
+            RKLog ( "%s Error. No Clocks after a while.  status = 0x%x\n", MOD->name, status );
+            MOD->exitCode = TRXD_EXIT_CODE_NO_CLOCKS;
             return NULL;
         }
-		else
-		{
-			RKLog ( "%s Error. Unknown state. (k = %d   CLK = %d / %d   ST = %04x)\n", MOD->name, k,
-				   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED, status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED, MOD->state );
-		}
+        else
+        {
+            RKLog ( "%s Error. Unknown state. (k = %d   CLK = %d / %d   ST = %04x)\n", MOD->name, k,
+                   status & P716x_CLK_CTRL_STAT_CDC_CLKA_LOCK_LOCKED, status & P716x_CLK_CTRL_STAT_CDC_CLKB_LOCK_LOCKED, MOD->state );
+        }
     }
 
     MOD->fs_dac = MOD->p716xGlobalParams.clockBFreq;
@@ -1575,7 +1574,7 @@ static void *moduleInitInBackground ( void *in )
     // -------------------------------------------------- DAC --------------------------------------------------
 
     const unsigned int dacChan = P716x_DAC1;
-	const double pllFreqquency = 4.0 * MOD->p716xGlobalParams.clockBFreq;
+    const double pllFreqquency = 4.0 * MOD->p716xGlobalParams.clockBFreq;
 
     // DAC data control register
     MOD->p716xDacParams.dataSource      = P716x_DAC_DATA_CTRL_DATA_SRC_DMA_RAM;
@@ -1640,24 +1639,24 @@ static void *moduleInitInBackground ( void *in )
     MOD->dac5688Params.clk1InEna       = DAC5688_CONFIG2_CLK1_IN_DISABLE;                    // CLKO_CLK1 pin as input, which is used for the clock multiplier
     MOD->dac5688Params.clk1cInEna      = DAC5688_CONFIG2_CLK1C_IN_DISABLE;                   // Disable to be in single ended mode and output lock status of the PLL
     MOD->dac5688Params.fir4Ena         = DAC5688_CONFIG2_FIR4_DISABLE;                       // FIR4 Inverse SINC filter
-	if ( MOD->systemPreferences.useDigitalUpConverter )
-	{
-		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
-		MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
-		MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
-		MOD->dac5688Params.ncoPhase        = 0.0;
-		MOD->dac5688Params.ncoFrequency    = 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz;
-		MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-		MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-		MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-		MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
-		RKLog ( "%s Digital Up-Converter @ IF = %.2f MHz\n", MOD->name, MOD->systemPreferences.intermediateFrequencyMHz );
-	}
-	else
-	{
-		MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                  // Disable the DUC mixing otherwise
-		RKLog ( "%s DAC Directly @ IF = %.2f MHz\n", MOD->name, MOD->systemPreferences.intermediateFrequencyMHz );
-	}
+    if ( MOD->systemPreferences.useDigitalUpConverter )
+    {
+        MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_ENABLE;                   // Enable the DUC mixing
+        MOD->dac5688Params.outputDelay     = DAC5688_CONFIG4_OUTPUT_DELAY_1NS_DELAY;
+        MOD->dac5688Params.mixerGain       = DAC5688_CONFIG5_MIXER_GAIN_SET;
+        MOD->dac5688Params.ncoPhase        = 0.0;
+        MOD->dac5688Params.ncoFrequency    = 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz;
+        MOD->dac5688Params.ncoSel          = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+        MOD->dac5688Params.ncoRegSel       = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+        MOD->dac5688Params.qmCorrRegSel    = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+        MOD->dac5688Params.qmOffsetRegSel  = DAC5688_CONFIG22_SYNC_FROM_FIFO_OUTPUT;
+        RKLog ( "%s Digital Up-Converter @ IF = %.2f MHz\n", MOD->name, MOD->systemPreferences.intermediateFrequencyMHz );
+    }
+    else
+    {
+        MOD->dac5688Params.mixerEna        = DAC5688_CONFIG2_MIXER_DISABLE;                  // Disable the DUC mixing otherwise
+        RKLog ( "%s DAC Directly @ IF = %.2f MHz\n", MOD->name, MOD->systemPreferences.intermediateFrequencyMHz );
+    }
     MOD->dac5688Params.fifoSel         = DAC5688_CONFIG23_SYNC_FROM_PIN;
     MOD->dac5688Params.io1p83p3        = DAC5688_CONFIG26_IO_1P8_3P3_SET;
     MOD->dac5688Params.pllEna          = DAC5688_CONFIG26_PLL_ENABLE;                        // Enable the PLL
@@ -1665,16 +1664,16 @@ static void *moduleInitInBackground ( void *in )
     MOD->dac5688Params.dacBCoarseGain  = 0x0D      & DAC5688_CONFIG27_COARSE_DACB_MASK;      // CONFIG27 - coarse_daca - (D03, D02, D01, D00)
     MOD->dac5688Params.pllMvalue       = DAC5688_CONFIG29_PLL_M_VALUE_16;                    // M / N = 4 --> 800 Msps output
     MOD->dac5688Params.pllNvalue       = DAC5688_CONFIG29_PLL_N_VALUE_4;                     // M / N = 4 --> 800 Msps output
-	if ( 600.0e6 < pllFreqquency && pllFreqquency <= 680.0e6 )
-	{
-		MOD->dac5688Params.pllRange        = 0x05      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
-		MOD->dac5688Params.pllGain         = 0x02 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
-	}
-	else if ( 750.0e6 < pllFreqquency && pllFreqquency <= 830.0e6 )
-	{
-		MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
-		MOD->dac5688Params.pllGain         = 0x03 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
-	}
+    if ( 600.0e6 < pllFreqquency && pllFreqquency <= 680.0e6 )
+    {
+        MOD->dac5688Params.pllRange        = 0x05      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
+        MOD->dac5688Params.pllGain         = 0x02 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
+    }
+    else if ( 750.0e6 < pllFreqquency && pllFreqquency <= 830.0e6 )
+    {
+        MOD->dac5688Params.pllRange        = 0x08      & DAC5688_CONFIG30_PLL_RANGE_MASK;    // CONFIG30 - PLL_range - (D03, D02, D01, D00)
+        MOD->dac5688Params.pllGain         = 0x03 << 4 & DAC5688_CONFIG30_PLL_GAIN_MASK;     // CONFIG30 - PLL_gain  - (D05, D04)
+    }
     else
     {
         RKLog( "%s Error. This PLL setup has not been programmed.\n", MOD->name );
@@ -1723,7 +1722,7 @@ static void *moduleInitInBackground ( void *in )
     }
     if ( MOD->systemPreferences.verbose )
     {
-		RKLog ( ">%s DAC5688 DUC enabled: %s", MOD->name, MOD->dac5688Params.mixerEna == DAC5688_CONFIG2_MIXER_ENABLE ? "True" : "False" );
+        RKLog ( ">%s DAC5688 DUC enabled: %s", MOD->name, MOD->dac5688Params.mixerEna == DAC5688_CONFIG2_MIXER_ENABLE ? "True" : "False" );
         RKLog ( ">%s DAC5688 initialized.  (DAC fs = %s MHz)", MOD->name, RKFloatToCommaStyleString ( 1.0e-6 * 4.0 * MOD->p716xGlobalParams.clockBFreq ) );
     }
 
@@ -1782,7 +1781,7 @@ static void *moduleInitInBackground ( void *in )
 
     if ( MOD->systemPreferences.verbose && MOD->systemPreferences.useLoopback )
     {
-		RKLog( "%s Use loopback = %s\n", MOD->name, MOD->systemPreferences.useLoopback ? "True" : "False" );
+        RKLog( "%s Use loopback = %s\n", MOD->name, MOD->systemPreferences.useLoopback ? "True" : "False" );
     }
 
     for ( i = 0; i < NUM_RX; i++ )
@@ -1796,7 +1795,7 @@ static void *moduleInitInBackground ( void *in )
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
-		MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences.ddcDecimation;
+        MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences.ddcDecimation;
         MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->systemPreferences.useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
@@ -1843,7 +1842,7 @@ static void *moduleInitInBackground ( void *in )
         unsigned int actualDecimation = 1;
 
         // Somehow no returns from this function: Stage 2 FIR gets disabled after this funciton call if the decimation factor can be achieved with one stage
-		k = P716xCalcDdcStageDecimation ( MOD->systemPreferences.ddcDecimation,
+        k = P716xCalcDdcStageDecimation ( MOD->systemPreferences.ddcDecimation,
                                          &MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation,
                                          &MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation,
                                          &actualDecimation,
@@ -1861,7 +1860,7 @@ static void *moduleInitInBackground ( void *in )
             RKLog ( ">%s ADC [%d] decimation x%s   fs = %s MHz   (x%s, x%s)\n",
                    MOD->name, i, RKIntegerToCommaStyleString ( MOD->systemPreferences.ddcDecimation ), RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
                    MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ) : "-",
-				   MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) : "-");
+                   MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) : "-");
         }
         MOD->fs_adc = MOD->p716xGlobalParams.clockAFreq / actualDecimation;
     }
@@ -2708,26 +2707,26 @@ void stopPulsing ( MODULE_RESRC *MOD )
 
 void disableTransmitTriggers ( MODULE_RESRC *MOD )
 {
-	unsigned int mask = ( 1 << TRIG_PORT_TX )
-	| MOD->systemPreferences.triggerLNASwitchMask
-	| MOD->systemPreferences.triggerHPASwitchMask
-	| MOD->systemPreferences.triggerRXSwitchMask;
-	trigModuleMaskedDisable ( MOD->trig, mask );
+    unsigned int mask = ( 1 << TRIG_PORT_TX )
+    | MOD->systemPreferences.triggerLNASwitchMask
+    | MOD->systemPreferences.triggerHPASwitchMask
+    | MOD->systemPreferences.triggerRXSwitchMask;
+    trigModuleMaskedDisable ( MOD->trig, mask );
 }
 
 void enableTransmitTriggers ( MODULE_RESRC *MOD )
 {
-	unsigned int mask = TRIG_ENABLE_ALL;
-	trigModuleMaskedEnable ( MOD->trig, mask );
+    unsigned int mask = TRIG_ENABLE_ALL;
+    trigModuleMaskedEnable ( MOD->trig, mask );
 }
 
 void toggleTransmitTriggers ( MODULE_RESRC *MOD )
 {
-	unsigned int mask = ( 1 << TRIG_PORT_TX )
-	| MOD->systemPreferences.triggerLNASwitchMask
-	| MOD->systemPreferences.triggerHPASwitchMask
-	| MOD->systemPreferences.triggerRXSwitchMask;
-	trigModuleMaskedToggle ( MOD->trig, mask );
+    unsigned int mask = ( 1 << TRIG_PORT_TX )
+    | MOD->systemPreferences.triggerLNASwitchMask
+    | MOD->systemPreferences.triggerHPASwitchMask
+    | MOD->systemPreferences.triggerRXSwitchMask;
+    trigModuleMaskedToggle ( MOD->trig, mask );
 }
 
 void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD )
@@ -2740,17 +2739,17 @@ void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD )
 
 void enableDAC ( MODULE_RESRC *MOD )
 {
-	trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );
+    trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );
 }
 
 void disableDAC ( MODULE_RESRC *MOD )
 {
-	trigModuleDisablePort ( MOD->trig, TRIG_PORT_TX );
+    trigModuleDisablePort ( MOD->trig, TRIG_PORT_TX );
 }
 
 bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD )
 {
-	return trigModuleIsTxEnabled ( MOD->trig );
+    return trigModuleIsTxEnabled ( MOD->trig );
 }
 
 #pragma mark - Waveform
@@ -2804,8 +2803,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     if ( dutyCycle > MOD->systemPreferences.maximumDutyCycle  )
     {
         double newPRT = pulseWidthInSeconds / MOD->systemPreferences.maximumDutyCycle;
-		double newPRF = round( 0.01 / newPRT ) * 100.0;
-		newPRT = 1.0 / newPRF;
+        double newPRF = round( 0.01 / newPRT ) * 100.0;
+        newPRT = 1.0 / newPRF;
         RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round ( 1.0 / newPRT ) ) );
         setPRT( MOD, newPRT );
     }
@@ -2823,62 +2822,62 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     const int pwn = pulsewidth * MOD->fs_dac;
 
 //    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
-	RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
 
     // Make a waveform for DAC
-	if ( MOD->systemPreferences.useDigitalUpConverter )
-	{
-		RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
-	}
-	else
-	{
-		RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz, bandwidth );
-	}
+    if ( MOD->systemPreferences.useDigitalUpConverter )
+    {
+        RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
+    }
+    else
+    {
+        RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz, bandwidth );
+    }
 
-	// Load to Pentek board
+    // Load to Pentek board
     loadWaveform ( MOD, waveform );
 
-	// Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
-	if ( !MOD->systemPreferences.useDigitalUpConverter )
-	{
-		//RKWaveformDownConvert ( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
+    // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+    if ( !MOD->systemPreferences.useDigitalUpConverter )
+    {
+        //RKWaveformDownConvert ( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
         RKWaveformDownConvert ( waveform );
-	}
+    }
     RKWaveformDecimate ( waveform, MOD->systemPreferences.ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
 
-	RKWaveformFree ( waveform );
+    RKWaveformFree ( waveform );
     return 0;
 }
 
 int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
 {
-	//const int pwn = pulsewidth * MOD->fs_dac;
+    //const int pwn = pulsewidth * MOD->fs_dac;
 
-	RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
 
-	if ( MOD->systemPreferences.useDigitalUpConverter )
-	{
-		RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, pulsewidth, bandwidth );
-	}
-	else
-	{
-		RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz - 0.5 * bandwidth, pulsewidth, bandwidth );
-	}
+    if ( MOD->systemPreferences.useDigitalUpConverter )
+    {
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, pulsewidth, bandwidth );
+    }
+    else
+    {
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences.intermediateFrequencyMHz - 0.5 * bandwidth, pulsewidth, bandwidth );
+    }
 
-	// Load to Pentek board
-	loadWaveform ( MOD, waveform );
+    // Load to Pentek board
+    loadWaveform ( MOD, waveform );
 
-	// Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
-	if ( !MOD->systemPreferences.useDigitalUpConverter )
-	{
-		RKWaveformDownConvert ( waveform );
-	}
-	RKWaveformDecimate ( waveform, MOD->systemPreferences.ddcDecimation );
-	RKSetWaveform ( MOD->radar, waveform );
+    // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences.ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+    if ( !MOD->systemPreferences.useDigitalUpConverter )
+    {
+        RKWaveformDownConvert ( waveform );
+    }
+    RKWaveformDecimate ( waveform, MOD->systemPreferences.ddcDecimation );
+    RKSetWaveform ( MOD->radar, waveform );
 
-	RKWaveformFree ( waveform );
-	return 0;
+    RKWaveformFree ( waveform );
+    return 0;
 }
 
 //
@@ -2907,7 +2906,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     }
 
     if (name [ 0 ] == 'h')
-	{
+    {
         // Hop type
         strncpy( bb, name + 1, 2 );          // [BB]
         strncpy( hh, name + 3, 2 );          // [HH]
@@ -2942,53 +2941,53 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         strcpy ( MOD->waveform, name );
         RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
     }
-	else if ( name [ 0 ] == 'q' )
-	{
-		// Linear frequency modulation
-		strncpy( bb, name + 1, 2 );            // [BB]
-		bandwidth = atof ( bb );               // bandwidth
-		if ( name [ 3 ] != '\0' )
-		{
-			pulsewidth = atof ( name + 3 );    // pulsewidth
-		}
-		else
-		{
-			pulsewidth = 1.0;
-		}
-		makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
-		RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
-		sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
-		strcpy ( MOD->waveform, name );
-		RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
-	}
-	else
-	{
-		char file [ 256 ];
-		sprintf( file, "waveforms/%s.rkwav", name );
-		RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
-		if ( fileWaveform )
-		{
-			loadWaveform ( MOD, fileWaveform );
-			if ( !MOD->systemPreferences.useDigitalUpConverter )
-			{
-				RKWaveformDownConvert ( fileWaveform );
-			}
-			RKWaveformDecimate ( fileWaveform, MOD->systemPreferences.ddcDecimation );
-			RKSetWaveform ( MOD->radar, fileWaveform );
-			RKWaveformFree( fileWaveform );
-			pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
-			RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
-			sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-			strcpy ( MOD->waveform, name );
-			RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
-		}
-		else
-		{
-			RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
-			sprintf ( MOD->response, "NAK. Waveform '%s' not found.\n", MOD->name, name );
-			return 0;
-		}
-	}
+    else if ( name [ 0 ] == 'q' )
+    {
+        // Linear frequency modulation
+        strncpy( bb, name + 1, 2 );            // [BB]
+        bandwidth = atof ( bb );               // bandwidth
+        if ( name [ 3 ] != '\0' )
+        {
+            pulsewidth = atof ( name + 3 );    // pulsewidth
+        }
+        else
+        {
+            pulsewidth = 1.0;
+        }
+        makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
+        RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
+        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+        strcpy ( MOD->waveform, name );
+        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+    }
+    else
+    {
+        char file [ 256 ];
+        sprintf( file, "waveforms/%s.rkwav", name );
+        RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
+        if ( fileWaveform )
+        {
+            loadWaveform ( MOD, fileWaveform );
+            if ( !MOD->systemPreferences.useDigitalUpConverter )
+            {
+                RKWaveformDownConvert ( fileWaveform );
+            }
+            RKWaveformDecimate ( fileWaveform, MOD->systemPreferences.ddcDecimation );
+            RKSetWaveform ( MOD->radar, fileWaveform );
+            RKWaveformFree( fileWaveform );
+            pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * 1.0e6;
+            RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
+            sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+            strcpy ( MOD->waveform, name );
+            RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+        }
+        else
+        {
+            RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
+            sprintf ( MOD->response, "NAK. Waveform '%s' not found.\n", MOD->name, name );
+            return 0;
+        }
+    }
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );
