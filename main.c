@@ -2,9 +2,6 @@
 
 #include "trxd.c"
 
-// Global variables
-RKRadar *myRadar = NULL;
-
 #pragma mark - Static Functions
 
 // Functions
@@ -168,64 +165,6 @@ void *monitorTWT(void *in) {
         
         usleep(500000);
     }
-}
-
-#pragma mark - Radar Parameters
-
-static void updateRadarParameters(SystemPreferences *systemPreferences) {
-
-    int k;
-
-    // Some parameters before the radar is live
-    if (!myRadar->active) {
-        RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
-        if (!systemPreferences->recordRawData) {
-            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
-        }
-        if (systemPreferences->doNotWrite) {
-            RKSetDoNotWrite(myRadar, true);
-            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
-        }
-        RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
-    }
-
-    // Moment methods
-    if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
-        int lagChoice = atoi(systemPreferences->momentMethod + 8);
-        RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
-        RKLog("Setting moment processor to Multilag %d ...", lagChoice);
-    } else {
-        RKSetMomentProcessorToPulsePairHop(myRadar);
-        RKLog("Moment Processor = Pulse Pair for Frequency Hopping\n");
-    }
-
-    // Always refresh the controls
-    RKClearControls(myRadar);
-    k = 0;
-    while (systemPreferences->controls[k].label[0] != '\0' && k < RKMaximumControlCount) {
-        RKAddControl(myRadar, &systemPreferences->controls[k]);
-        k++;
-    }
-    RKConcludeControls(myRadar);
-
-    // Always refresh waveform calibrations
-    RKClearWaveformCalibrations(myRadar);
-    k = 0;
-    while (systemPreferences->calibrations[k].name[0] != '\0' && k < RKMaximumWaveformCalibrationCount) {
-        RKAddWaveformCalibration(myRadar, &systemPreferences->calibrations[k]);
-        k++;
-    }
-    RKConcludeWaveformCalibrations(myRadar);
-
-    // Update config
-    RKAddConfig(myRadar,
-                RKConfigKeyNoise, systemPreferences->noise[0], systemPreferences->noise[1],
-                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
-                RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
-                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
-                RKConfigKeyNull);
-
 }
 
 static void handlePreferenceFileUpdate(void *in) {

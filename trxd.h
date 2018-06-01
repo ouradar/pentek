@@ -10,6 +10,8 @@
 
 #define MAX_NOISE_POW 100.0f
 
+void updateRadarParameters(SystemPreferences *);
+
 RKTransceiver pentekTransceiverInit(RKRadar *, void *);
 int pentekTransceiverExec(RKTransceiver, const char *, char *);
 int pentekTransceiverFree(RKTransceiver);

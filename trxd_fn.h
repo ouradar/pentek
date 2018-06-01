@@ -116,7 +116,7 @@ typedef struct MODULE_RESRC
     P716x_SYS_MON_VALUES   sysMonValues;
 
     // System preference
-    SystemPreferences      systemPreferences;
+    SystemPreferences     *systemPreferences;
 
     // User Space
     double                 fs_adc;
