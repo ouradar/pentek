@@ -198,38 +198,38 @@ void *boardBusMonitor ( void *input );
 // Transceiver module
 int PTKHLL_DeviceInit ( MODULE_RESRC * );
 int verifyModule ( MODULE_RESRC *, const int );
-int moduleAlloc ( MODULE_RESRC **MOD, const int );
-int moduleInit ( MODULE_RESRC *MOD );
-int moduleFree ( MODULE_RESRC *moduleResrc );
+int moduleAlloc ( MODULE_RESRC **, const int );
+int moduleInit ( MODULE_RESRC * );
+int moduleFree ( MODULE_RESRC * );
 
-int rxInit ( MODULE_RESRC *MOD );
-int txInit ( MODULE_RESRC *MOD );
-int upload ( MODULE_RESRC *MOD );
-int txInitWithRetry ( MODULE_RESRC *MOD );
+int rxInit ( MODULE_RESRC * );
+int txInit ( MODULE_RESRC * );
+int upload ( MODULE_RESRC * );
+int txInitWithRetry ( MODULE_RESRC * );
 
-void startModule ( MODULE_RESRC *MOD );
-void stopModule ( MODULE_RESRC *MOD );
-void waitUntilModuleEnded ( MODULE_RESRC *MOD );
+void startModule ( MODULE_RESRC * );
+void stopModule ( MODULE_RESRC * );
+void waitUntilModuleEnded ( MODULE_RESRC * );
 
 // Debugging
-void regDump ( MODULE_RESRC *MOD );
+void regDump ( MODULE_RESRC * );
 
 // Trigger module
-void setPRT ( MODULE_RESRC *MOD, const double period );
-void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 );
-void startPulsing ( MODULE_RESRC *MOD );
-void stopPulsing ( MODULE_RESRC *MOD );
-void disableTransmitTrigger ( MODULE_RESRC *MOD );
-void enableTransmitTrigger ( MODULE_RESRC *MOD );
-void toggleTransmitTrigger ( MODULE_RESRC *MOD );
-void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD );
-void enableDAC ( MODULE_RESRC *MOD );
-void disableDAC ( MODULE_RESRC *MOD );
-bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD );
+void setPRT ( MODULE_RESRC *, const double );
+void setDualPRT ( MODULE_RESRC *, const double period1, const double period2 );
+void startPulsing ( MODULE_RESRC * );
+void stopPulsing ( MODULE_RESRC * );
+void disableTransmitTrigger ( MODULE_RESRC * );
+void enableTransmitTrigger ( MODULE_RESRC * );
+void toggleTransmitTrigger ( MODULE_RESRC * );
+void disableTransmitTriggersExceptHPA ( MODULE_RESRC * );
+void enableDAC ( MODULE_RESRC * );
+void disableDAC ( MODULE_RESRC * );
+bool isTransmitTriggerEnabled ( MODULE_RESRC * );
 
 // Waveforms
-int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform );
-int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count );
-int transmitWaveform ( MODULE_RESRC *MOD, const char *name );
+int loadWaveform ( MODULE_RESRC *, RKWaveform * );
+int makeHops ( MODULE_RESRC *, const double bandwidth, const double pulsewidth, const int count );
+int transmitWaveform ( MODULE_RESRC *, const char * );
 
 #endif // trxd_fn_h
