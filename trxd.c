@@ -23,11 +23,11 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     if (!myRadar->active) {
         RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
         if (!systemPreferences->recordRawData) {
-            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+            RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
         if (systemPreferences->doNotWrite) {
             RKSetDoNotWrite(myRadar, true);
-            RKDataRecorderSetDoNotWrite(myRadar->dataRecorder, true);
+            RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
         RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
     }
