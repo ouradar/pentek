@@ -2924,7 +2924,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Frequency Hopping %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
         strcpy ( MOD->waveform, name );
-        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+        //RKAddConfig( MOD->radar, RKConfigKeyWaveformName, name, RKConfigKeyNull );
     }
     else if ( name [ 0 ] == 'w' )
     {
@@ -2939,7 +2939,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
         strcpy ( MOD->waveform, name );
-        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+        //RKAddConfig( MOD->radar, RKConfigKeyWaveformName, name, RKConfigKeyNull );
     }
     else if ( name [ 0 ] == 'q' )
     {
@@ -2958,7 +2958,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
         strcpy ( MOD->waveform, name );
-        RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+        //RKAddConfig( MOD->radar, RKConfigKeyWaveformName, name, RKConfigKeyNull );
     }
     else
     {
@@ -2979,7 +2979,8 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
             RKLog ( "%s Waveform '%s' --> %.1f us\n", MOD->name, name, pulsewidth );
             sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
             strcpy ( MOD->waveform, name );
-            RKAddConfig( MOD->radar, RKConfigKeyWaveform, name, RKConfigKeyNull );
+            //RKAddConfig( MOD->radar, RKConfigKeyWaveformName, name, RKConfigKeyNull );
+            //RKAddConfig( MOD->radar, RKConfigKeyWaveform, fileWaveform, RKConfigKeyNull );
         }
         else
         {
