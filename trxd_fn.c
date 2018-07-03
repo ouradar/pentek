@@ -1213,7 +1213,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
         displayBoardInfo ( MOD );
         
         // Display some other information of the board
-        if ( MOD->systemPreferences->verbose > 2 )
+        if ( verb > 2 )
         {
             // check for available channels
             displayChannels ( MOD );
@@ -1272,7 +1272,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( "%s Error. Failed to allocate receive ADC DMA buf [%d][%d]", MOD->name, i, k );
                 return moduleFree ( MOD );
             }
-            if ( MOD->systemPreferences->verbose > 2 )
+            if ( verb > 2 )
             {
                 RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
             }
@@ -1286,7 +1286,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( "%s Error. Failed to allocate metadata ADC DMA buf [%d][%d].", MOD->name, i, k );
                 return moduleFree ( MOD );
             }
-            if ( MOD->systemPreferences->verbose > 2 )
+            if ( verb > 2 )
             {
                 RKLog ( ">%s -  md [%d] @ %p", MOD->name, i, &MOD->mdDmaBuf [ i ] );
             }
@@ -1317,7 +1317,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
             RKLog ( "Error allocating TX DMA buf [%d].", k );
             return moduleFree ( MOD );
         }
-        if ( MOD->systemPreferences->verbose > 1 )
+        if ( verb > 1 )
         {
             RKLog ( ">%s - buf [%d] @ %p", MOD->name, k, &MOD->txDmaBuf [ k ] );
         }
