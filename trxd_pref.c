@@ -29,6 +29,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 2;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 2;
+            systemPreferences->prf = 2000;
             break;
         case 2:
             // Low: 10-MHz
@@ -37,6 +38,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 2;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 4;
+            systemPreferences->prf = 2000;
             break;
         case 3:
             // Intermediate: 20-MHz
@@ -45,6 +47,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 4;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 8;
+            systemPreferences->prf = 5000;
             break;
         case 4:
             // High: 50-MHz
@@ -53,6 +56,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 4;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 16;
+            systemPreferences->prf = 5000;
             break;
         case 5:
             // Full: 100-MHz
@@ -61,6 +65,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 8;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 32;
+            systemPreferences->prf = 5000;
             break;
         case 6:
             // Secret: 200-MHz
@@ -69,6 +74,7 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->coresForPulseCompression = 10;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 64;
+            systemPreferences->prf = 5000;
             break;
         default:
             // Default
@@ -100,7 +106,7 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->desc.radarHeight = 2.5f;
     systemPreferences->desc.wavelength = 0.03f;
     systemPreferences->fs = 50000000;
-    systemPreferences->prf = 5000;
+    systemPreferences->prf = 2000;
     systemPreferences->coresForPulseCompression = 6;
     systemPreferences->coresForProductGenerator = 4;
     systemPreferences->noise[0] = 0.1f;
