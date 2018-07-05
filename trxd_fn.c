@@ -280,7 +280,7 @@ void *dataCollector ( void *input )
 
     const int stride = 1;
     int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
-    float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation ) *  ( float ) stride;
+    float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation ) * ( float ) stride;
 
     if ( MOD->systemPreferences->verbose )
     {
