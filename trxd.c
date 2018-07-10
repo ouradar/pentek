@@ -58,6 +58,17 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     }
     RKConcludeWaveformCalibrations(myRadar);
 
+    // Pulse ring filter
+    if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical1, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e2") || !strcasecmp(systemPreferences->ringFilter, "elliptical2")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical2, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e3") || !strcasecmp(systemPreferences->ringFilter, "elliptical3")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical3, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical4, 0);
+    }
+
     // Update config
     RKAddConfig(myRadar,
                 RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
@@ -65,6 +76,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                 RKConfigKeySystemDCal, systemPreferences->systemDCal,
                 RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
                 RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                 RKConfigKeyNull);
 
 }

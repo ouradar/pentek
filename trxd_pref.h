@@ -15,6 +15,7 @@ typedef struct system_preferences {
     RKRadarDesc              desc;
     RKName                   pedzyHost;
     RKName                   tweetaHost;
+    RKName                   ringFilter;
     RKName                   momentMethod;
     RKName                   defaultWaveform;
     RKName                   defaultPedestalMode;
@@ -38,6 +39,7 @@ typedef struct system_preferences {
     unsigned int             triggerRXSwitchMask;
     unsigned int             triggerHPASwitchMask;
     unsigned int             triggerLNASwitchMask;
+    unsigned int             ringFilterGateCount;
     RKControl                controls[RKMaximumControlCount];
     RKWaveformCalibration    calibrations[RKMaximumWaveformCalibrationCount];
     uint8_t                  engineVerbose[256];

@@ -279,7 +279,7 @@ void *dataCollector ( void *input )
     RKLog ( "%s <DataCollector> Started.   triggerCounter = %d   state = 0x%x", MOD->name , MOD->triggerCounter, MOD->state );
 
     const int stride = 1;
-    int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 220 ) / stride );
+    int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 230 ) / stride );
     float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation ) *  ( float ) stride;
 
     if ( MOD->systemPreferences->verbose )
@@ -733,7 +733,7 @@ void *boardMonitor ( void *input )
                  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
-                 MOD->waveform,
+                 MOD->radar->waveform->name,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
@@ -2923,7 +2923,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
         RKLog ( "%s Waveform '%s' --> Frequency Hopping %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
-        strcpy ( MOD->waveform, name );
     }
     else if ( name [ 0 ] == 'w' )
     {
@@ -2937,7 +2936,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
         RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-        strcpy ( MOD->waveform, name );
     }
     else if ( name [ 0 ] == 'q' )
     {
@@ -2955,7 +2953,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
-        strcpy ( MOD->waveform, name );
     }
     else
     {
@@ -2971,11 +2968,10 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
             }
             RKWaveformDecimate ( fileWaveform, MOD->systemPreferences->ddcDecimation );
             RKSetWaveform ( MOD->radar, fileWaveform );
-            RKWaveformFree( fileWaveform );
             pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
             RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
             sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-            strcpy ( MOD->waveform, name );
+            RKWaveformFree( fileWaveform );
         }
         else
         {

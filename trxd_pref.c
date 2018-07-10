@@ -161,6 +161,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                  systemPreferences->desc.dataPath,              RKParameterTypeString, RKMaximumPathLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                 systemPreferences->pedzyHost,                  RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                systemPreferences->tweetaHost,                 RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                systemPreferences->ringFilter,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",              systemPreferences->momentMethod,               RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                 &systemPreferences->desc.latitude,              RKParameterTypeDouble, 1);
@@ -200,6 +201,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",      &systemPreferences->triggerRXSwitchMask,        RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask",     &systemPreferences->triggerHPASwitchMask,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",     &systemPreferences->triggerLNASwitchMask,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",      &systemPreferences->ringFilterGateCount,        RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",           systemPreferences->defaultWaveform,            RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",       systemPreferences->defaultPedestalMode,        RKParameterTypeString, RKNameLength);
 
@@ -362,6 +364,9 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
             case 't':
                 strncpy(systemPreferences->tweetaHost, optarg, sizeof(systemPreferences->tweetaHost));
                 break;
+            case 'u':
+                printf("%s\n", TRXD_VERSION);
+                exit(EXIT_SUCCESS);
             case 'v':
                 break;
             case 'w':
