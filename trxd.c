@@ -285,7 +285,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 sprintf(MOD->response, "ACK. Offset[%d] -> %d" RKEOL, key, value);
                 MOD->p716xDdcParams[ key ].iDataPreOffset = value;
                 MOD->p716xDdcParams[ key ].qDataPreOffset = value;
-                P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq );
+                P716xInitDdcRegs( &MOD->p716xDdcParams[ key ], &MOD->p716xDdcRegs, key, MOD->p716xGlobalParams.brdClkFreq, &MOD->p716xBrdResrc );
             } else if (k == 1 && key < 3) {
                 sprintf(MOD->response, "ACK. Offset[%d] -> %d" RKEOL, key, MOD->p716xDdcParams[ key ].iDataPreOffset);
             } else {
