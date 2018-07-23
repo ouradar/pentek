@@ -1795,7 +1795,7 @@ static void *moduleInitInBackground ( void *in )
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
-        MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences->ddcDecimation;
+        //MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences->ddcDecimation;
         MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->systemPreferences->useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
@@ -1888,7 +1888,8 @@ static void *moduleInitInBackground ( void *in )
             RKLog(">%s firSync       = 0x%04x / 0x%04x\n", MOD->name, MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].firSync       , P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE );
         }
 
-        P716xInitDdcRegs ( &MOD->p716xDdcParams [ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
+        //P716xInitDdcRegs ( &MOD->p716xDdcParams [ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
+        P716xInitDdcRegs ( &MOD->p716xDdcParams [ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq, &MOD->p716xBrdResrc );
 
         status = PTKHLL_DdcLoadFilter ( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams [ i ] );
         if ( status != PTK716X_STATUS_OK )
