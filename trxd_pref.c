@@ -13,68 +13,71 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
     switch (level) {
         case 0:
             // Debug
-            systemPreferences->fs = 5000000;
-            systemPreferences->gateCount = 60;
+            //systemPreferences->fs = 5000000;
+            systemPreferences->FPGAFrequencyMHz = 160.0f;
+            systemPreferences->ddcDecimation = 32;
+            systemPreferences->rangeGateCapacity = 60;
             systemPreferences->coresForPulseCompression = 2;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseBufferDepth = 20;
             systemPreferences->desc.rayBufferDepth = 20;
             systemPreferences->desc.pulseToRayRatio = 2;
-            systemPreferences->prf = 10;
+            systemPreferences->defaultPRF = 10;
             break;
         case 1:
             // Minimum: 5-MHz
-            systemPreferences->fs = 5000000;
-            systemPreferences->gateCount = 4000;
+            //systemPreferences->fs = 5000000;
+            systemPreferences->FPGAFrequencyMHz = 160.0f;
+            systemPreferences->ddcDecimation = 32;
+            systemPreferences->rangeGateCapacity = 4000;
             systemPreferences->coresForPulseCompression = 2;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 2;
-            systemPreferences->prf = 2000;
+            systemPreferences->defaultPRF = 2000;
             break;
         case 2:
             // Low: 10-MHz
-            systemPreferences->fs = 10000000;
-            systemPreferences->gateCount = 10000;
+            //systemPreferences->fs = 10000000;
+            systemPreferences->FPGAFrequencyMHz = 160.0f;
+            systemPreferences->ddcDecimation = 16;
+            systemPreferences->rangeGateCapacity = 10000;
             systemPreferences->coresForPulseCompression = 2;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 4;
-            systemPreferences->prf = 2000;
+            systemPreferences->defaultPRF = 2000;
             break;
         case 3:
             // Intermediate: 20-MHz
-            systemPreferences->fs = 20000000;
-            systemPreferences->gateCount = 20000;
+            //systemPreferences->fs = 20000000;
+            systemPreferences->FPGAFrequencyMHz = 160.0f;
+            systemPreferences->ddcDecimation = 8;
+            systemPreferences->rangeGateCapacity = 20000;
             systemPreferences->coresForPulseCompression = 4;
             systemPreferences->coresForProductGenerator = 2;
             systemPreferences->desc.pulseToRayRatio = 8;
-            systemPreferences->prf = 5000;
+            systemPreferences->defaultPRF = 2000;
             break;
         case 4:
             // High: 50-MHz
-            systemPreferences->fs = 50000000;
-            systemPreferences->gateCount = 50000;
+            //systemPreferences->fs = 50000000;
+            systemPreferences->FPGAFrequencyMHz = 200.0f;
+            systemPreferences->ddcDecimation = 4;
+            systemPreferences->rangeGateCapacity = 50000;
             systemPreferences->coresForPulseCompression = 4;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 16;
-            systemPreferences->prf = 5000;
+            systemPreferences->defaultPRF = 5000;
             break;
         case 5:
             // Full: 100-MHz
-            systemPreferences->fs = 100000000;
-            systemPreferences->gateCount = 100000;
+            //systemPreferences->fs = 100000000;
+            systemPreferences->FPGAFrequencyMHz = 200.0f;
+            systemPreferences->ddcDecimation = 2;
+            systemPreferences->rangeGateCapacity = 100000;
             systemPreferences->coresForPulseCompression = 8;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 32;
-            systemPreferences->prf = 5000;
-            break;
-        case 6:
-            // Secret: 200-MHz
-            systemPreferences->fs = 200000000;
-            systemPreferences->gateCount = 200000;
-            systemPreferences->coresForPulseCompression = 10;
-            systemPreferences->coresForProductGenerator = 4;
-            systemPreferences->desc.pulseToRayRatio = 64;
-            systemPreferences->prf = 5000;
+            systemPreferences->defaultPRF = 5000;
             break;
         default:
             // Default
@@ -98,17 +101,17 @@ SystemPreferences *systemPreferencesInit(void) {
 
     // Set some initial values that aren't 0 or False
     systemPreferences->desc.initFlags = RKInitFlagAllocEverythingQuiet;
-    systemPreferences->desc.pulseToRayRatio = 10;
     systemPreferences->desc.pulseBufferDepth = 10000;
     systemPreferences->desc.rayBufferDepth = 3600;
     systemPreferences->desc.latitude = 35.181251;
     systemPreferences->desc.longitude = -97.436752;
     systemPreferences->desc.radarHeight = 2.5f;
     systemPreferences->desc.wavelength = 0.03f;
-    systemPreferences->fs = 50000000;
-    systemPreferences->prf = 2000;
+    systemPreferences->desc.pulseToRayRatio = 8;
     systemPreferences->coresForPulseCompression = 6;
     systemPreferences->coresForProductGenerator = 4;
+    systemPreferences->rangeGateCapacity = 16000;
+    systemPreferences->defaultPRF = 2000;
     systemPreferences->noise[0] = 0.1f;
     systemPreferences->noise[1] = 0.1f;
     systemPreferences->systemZCal[0] = -50.0f;
@@ -116,8 +119,8 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->useDigitalUpConverter = true;
     systemPreferences->intermediateFrequencyMHz = 250.0f;
     systemPreferences->maximumDutyCycle = 0.01;
-    systemPreferences->FPGAFrequencyMHz = 200.0f;
-    systemPreferences->ddcDecimation = 4;
+    systemPreferences->FPGAFrequencyMHz = 160.0f;
+    systemPreferences->ddcDecimation = 32;
     systemPreferences->loopbackOffsetNs = 90.0f;
     // Trigger Ports; external IO pins to have default delay
     systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
@@ -168,6 +171,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                &systemPreferences->desc.longitude,             RKParameterTypeDouble, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Heading",                  &systemPreferences->desc.heading,               RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Wavelength",               &systemPreferences->desc.wavelength,            RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseSmoothFactor",        &systemPreferences->desc.pulseSmoothFactor,     RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseTicsPerSecond",       &systemPreferences->desc.pulseTicsPerSecond,    RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionSmoothFactor",     &systemPreferences->desc.positionSmoothFactor,  RKParameterTypeUInt,   1);
@@ -188,6 +192,10 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "FPGAFrequencyMHz",         &systemPreferences->FPGAFrequencyMHz,           RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "LoopbackOffsetNs",         &systemPreferences->loopbackOffsetNs,           RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",            &systemPreferences->ddcDecimation,              RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",        &systemPreferences->rangeGateCapacity,          RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",               &systemPreferences->defaultPRF,                 RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression", &systemPreferences->coresForPulseCompression,   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator", &systemPreferences->coresForProductGenerator,   RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], RKParameterTypeUInt,   1);
     for (k = 0; k < 8; k++) {
@@ -310,10 +318,6 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
             case 'C':
                 systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
-            case 'b':
-            case 'F':
-                systemPreferences->fs = atof(optarg);
-                break;
             case 'T':
                 systemPreferences->desc.initFlags |= RKInitFlagShowClockOffset;
                 break;
@@ -334,10 +338,10 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
                 sscanf(optarg, "%d,%d", &systemPreferences->coresForPulseCompression, &systemPreferences->coresForProductGenerator);
                 break;
             case 'f':
-                systemPreferences->prf = (int)atof(optarg);
+                systemPreferences->defaultPRF = (int)atof(optarg);
                 break;
             case 'g':
-                systemPreferences->gateCount = (int)atof(optarg);
+                systemPreferences->rangeGateCapacity = (int)atof(optarg);
                 break;
             case 'h':
                 systemPreferences->showHelp = true;
@@ -381,8 +385,8 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
                 break;
         }
     }
-    if (systemPreferences->gateCount == 0 && systemPreferences->fs > 0) {
-        systemPreferences->gateCount = 30000;
+    if (systemPreferences->rangeGateCapacity == 0) {
+        systemPreferences->rangeGateCapacity = 8000;
     }
 
     return;

@@ -714,7 +714,6 @@ void *boardMonitor ( void *input )
                  "\"Aux. Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
-                 "\"PRF\":{\"Value\":\"%s Hz\",\"Enum\":%d,\"Target\":\"%s Hz\"}, "
                  "\"Transmit H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
@@ -729,7 +728,6 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 RKIntegerToCommaStyleString ( ( unsigned long ) MOD->measuredPRF ), fabs ( MOD->measuredPRF - expectedPRF ) / MAX(1.0, expectedPRF) < 0.1 ? RKStatusEnumNormal : RKStatusEnumFault, RKIntegerToCommaStyleString ( expectedPRF ),
                  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
@@ -1920,11 +1918,11 @@ static void *moduleInitInBackground ( void *in )
         }
     }
 
-    if ( MOD->systemPreferences->prf > 0 ) {
+    if ( MOD->systemPreferences->defaultPRF > 0 ) {
         if ( MOD->radar->desc.initFlags & RKInitFlagVeryVeryVerbose ) {
-            RKLog ( ">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString ( MOD->systemPreferences->prf ) );
+            RKLog ( ">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString ( MOD->systemPreferences->defaultPRF ) );
         }
-        setPRT ( MOD, 1.0 / MOD->systemPreferences->prf );
+        setPRT ( MOD, 1.0 / MOD->systemPreferences->defaultPRF );
     } else {
         setPRT ( MOD, 0.01 );
     }

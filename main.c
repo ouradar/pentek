@@ -240,7 +240,7 @@ int main(int argc, const char **argv) {
     }
 
     // Condition / derive some other variables in RadarDesc
-    systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->gateCount * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
+    systemPreferences->desc.pulseCapacity = (uint32_t)ceilf((float)systemPreferences->rangeGateCapacity * sizeof(RKFloat) / RKSIMDAlignSize) * RKSIMDAlignSize / sizeof(RKFloat);
 
     // Initialize a radar
     myRadar = RKInitWithDesc(systemPreferences->desc);

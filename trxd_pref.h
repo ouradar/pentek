@@ -34,6 +34,10 @@ typedef struct system_preferences {
     float                    FPGAFrequencyMHz;
     float                    loopbackOffsetNs;
     unsigned int             ddcDecimation;
+    unsigned int             rangeGateCapacity;
+    unsigned int             defaultPRF;
+    unsigned int             coresForPulseCompression;
+    unsigned int             coresForProductGenerator;
     unsigned int             triggerDelay[TRIG_COUNT];
     unsigned int             triggerPadding[TRIG_COUNT];
     unsigned int             triggerRXSwitchMask;
@@ -43,11 +47,6 @@ typedef struct system_preferences {
     RKControl                controls[RKMaximumControlCount];
     RKWaveformCalibration    calibrations[RKMaximumWaveformCalibrationCount];
     uint8_t                  engineVerbose[256];
-    int                      coresForPulseCompression;
-    int                      coresForProductGenerator;
-    int                      prf;
-    int                      fs;
-    int                      gateCount;
     int                      verbose;
     bool                     doNotWrite;
     bool                     useLoopback;

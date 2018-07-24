@@ -107,13 +107,13 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     if (MOD->systemPreferences->useInternalClock && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
         RKLog(">internalClock = true\n");
     }
-    if (MOD->systemPreferences->gateCount) {
-        gateCount = MOD->systemPreferences->gateCount;
+    if (MOD->systemPreferences->rangeGateCapacity) {
+        gateCount = MOD->systemPreferences->rangeGateCapacity;
         if (gateCount > capacity) {
             RKLog("Warning. gateCount %s is clamped to the capacity %s",
                   RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
             gateCount = capacity;
-            MOD->systemPreferences->gateCount = capacity;
+            MOD->systemPreferences->rangeGateCapacity = capacity;
         }
     }
 
