@@ -56,6 +56,7 @@ enum ModuleState {
                                           ModuleStateBoardMonitorActive |
                                           ModuleStatePulseMonitorActive),
     ModuleStatePulsing                 = (1 << 15),
+    ModuleStateSeasoned                = (1 << 16),
     ModuleStateStayDeactivated         = (1 << 28),
     ModuleStateDeactivating            = (1 << 29),
     ModuleStateWantInitialization      = (1 << 30),

@@ -94,7 +94,7 @@ void trigModuleRegDump(const TRIG_REG_ADDR trig);
 void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t mask);
 void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t mask);
 
-void trigModuleMaskedEnsable(TRIG_REG_ADDR trig, const uint32_t mask);
+void trigModuleMaskedEnable(TRIG_REG_ADDR trig, const uint32_t mask);
 void trigModuleMaskedDisable(TRIG_REG_ADDR trig, const uint32_t mask);
 void trigModuleMaskedToggle(TRIG_REG_ADDR trig, const uint32_t mask);
 

@@ -117,7 +117,6 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     }
     MOD->maxRxGateCount = MOD->systemPreferences->rangeGateCapacity;
 
-
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {
         MOD->trig->port[j].delay = MOD->systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array

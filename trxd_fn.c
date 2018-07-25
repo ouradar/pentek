@@ -933,7 +933,7 @@ int startDMAs ( MODULE_RESRC *MOD )
 
     // Start the very first DAC DMAs
     P716xDacDmaStart ( &MOD->p716xRegs, dacChan );
-    
+
     for ( i = 0; i < NUM_RX; i++ )
     {
         // Flush the CPU caches, ADC input FIFOs
@@ -987,7 +987,6 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 {
     DWORD FPGAType;
     DWORD codeRev;
-    DWORD num;
     char str[32];
     struct tm t;
     double delta;
@@ -1010,21 +1009,15 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
         RKLog( "%s Error. FPGAs other than the LX240T are not supported yet (%lx).\n", MOD->name, FPGAType );
         return TRXD_EXIT_CODE_FPGA_NOT_SUPPORTED;
     }
-    else if ( verb )
-    {
-        RKLog ( "%s FPGA Type: %s\n", MOD->name,
-              FPGAType == P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T ? "LX240T" : "Unknown" );
-    }
+    RKLog ( ">%s FPGA Type: %s\n", MOD->name,
+          FPGAType == P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T ? "LX240T" : "Unknown" );
     codeRev = P716xGetFPGACodeRevision ( MOD->p716xRegs.FPGACodeRevision );
     if ( FPGAType != P716x_DAUGHTER_BOARD_ID_FPGA_TYPE_LX240T && codeRev < 5 )
     {
         RKLog ( "%s Error. Code revision %d needs update.\n", MOD->name, codeRev );
         return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
     }
-    else if ( verb )
-    {
-        RKLog ( "%s FPGA Code: Rev %d.\n", MOD->name, codeRev );
-    }
+    RKLog ( ">%s FPGA Code: Rev %d.\n", MOD->name, codeRev );
     memset(&t, 0, sizeof(struct tm));
     sprintf ( str, "%x", P716xGetFPGADateCode ( MOD->p716xRegs.FPGACodeDate, P716x_FPGA_DATE_CODE_MONTH ) );
     t.tm_mon = atoi ( str ) - 1;
@@ -1042,11 +1035,8 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
         return TRXD_EXIT_CODE_CODE_REVISION_TOO_OLD;
     }
 
-    if ( verb )
-    {
-        strftime ( str, 32, "%Y-%m-%d", &t );
-        RKLog ( "%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
-    }
+    strftime ( str, 32, "%Y-%m-%d", &t );
+    RKLog ( ">%s Code Date: %s (%+.1f)", MOD->name, str, delta / 86400 );
 
     return TRXD_EXIT_CODE_NO_ERROR;
 }
@@ -1116,25 +1106,15 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
 {
     int                  i, k;
     DWORD                status;
-    //IFC_ARGS            *ifcArgs;
-    
+
     int                 *IDTable = ( int * )&P716xValidIdTable;
     
     char                name [64];
 
+    // A name with color for RadarKit logging
     sprintf ( name, "%s<DigiTransceiver>%s",
             rkGlobalParameters.showColor ? RKGetBackgroundColorOfIndex(RKEngineColorTransceiver) : "", rkGlobalParameters.showColor ? RKNoColor : "");
 
-    // Initialize OS-dependent Resources: a mutex and 10 semaphores.
-    // There is no need to use PTKIFC_SemaphoreCreate() anymore.
-    //ifcArgs = ( IFC_ARGS * ) malloc ( sizeof ( IFC_ARGS ) );
-    //if ( PTKIFC_Init ( ifcArgs ) != 0 )
-    //{
-    //    RKLog( "Error in PTKIFC_Init()\n" );
-    //}
-
-    //RKLog ( "%s ifcArg @ %p  %p\n", name, ifcArgs, ifcArgs->mutex );
-    
     // Initialize the PTK716X library
     status = PTK716X_LibInit ();
     if ( status != PTK716X_STATUS_OK )
@@ -1142,12 +1122,9 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
         RKLog ( "%s Error initializing the library.", name );
         return EXIT_FAILURE;
     }
-    
+
     // Find and open a Pentek device
-    if ( verb )
-    {
-        RKLog ( "%s Scanning for modules ...", name );
-    }
+    RKLog ( "%s Scanning for modules ...", name );
     MODULE_RESRC *MOD = PTKHLL_DeviceFindAndOpen ( IDTable, &status );
     if ( status == 0 )
     {
@@ -1254,11 +1231,8 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
             RKLog ( "%s ERROR. Unable to open ADC DMA [%d].", MOD->name, i );
             return moduleFree ( MOD );
         }
-        if ( verb )
-        {
-            RKLog ( ">%s RX DMA [%d] opened.", MOD->name, i );
-        }
-        
+        RKLog ( ">%s RX DMA [%d] opened.", MOD->name, i );
+
         // Use NUM_RX_DMA_BUFS buffers per DMA
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
         {
@@ -1300,10 +1274,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
         RKLog ( "%s Error opening TX DMA.", MOD->name );
         return moduleFree ( MOD );
     }
-    if ( verb )
-    {
-        RKLog ( ">%s TX DMA opened.", MOD->name );
-    }
+    RKLog ( ">%s TX DMA opened.", MOD->name );
 
     // Allocate the DMA data buffer
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
@@ -1323,10 +1294,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     }
 
     MOD->state |= ModuleStateDMAAllocated;
-    if ( verb )
-    {
-        RKLog ( "%s DMA buffers allocated.\n", MOD->name );
-    }
+    RKLog ( "%s DMA buffers allocated.\n", MOD->name );
 
     // Trigger module
     MOD->trig = trigModuleAlloc ( MOD->BAR2Base );
@@ -1875,7 +1843,7 @@ static void *moduleInitInBackground ( void *in )
             return NULL;
         }
 
-        if ( MOD->systemPreferences->verbose > 2 )
+        if ( MOD->systemPreferences->verbose > 1 )
         {
             RKLog(">%s gainLdMode    = 0x%04x / 0x%04x\n", MOD->name, MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].gainLdMode    , P716x_DDC_CH_CTRL1_ST1_GAIN_LOAD_ON_SYNC );
             RKLog(">%s gainSync      = 0x%04x / 0x%04x\n", MOD->name, MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].gainSync      , P716x_DDC_CH_CTRL1_ST1_GAIN_SYNC_ENABLE );
@@ -1927,6 +1895,8 @@ static void *moduleInitInBackground ( void *in )
         setPRT ( MOD, 0.01 );
     }
 
+    MOD->state |= ModuleStateSeasoned;
+
     startBoardMonitor ( MOD );
 
     startPulseMonitor ( MOD );
@@ -1967,7 +1937,7 @@ int moduleInit ( MODULE_RESRC *MOD )
     {
         usleep ( 100000 );
     }
-    while ( ++s < 10 && ! ( MOD->state & ModuleStatePhaseLockLoopLocked ) );
+    while ( ++s < 10 && ! ( MOD->state & ModuleStateSeasoned ) );
 
     return 0;
 }
