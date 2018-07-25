@@ -28,6 +28,16 @@ Main Program
 
 Transceiver daemon that runs continuously to operate the digital transceiver hardware. The control is fascilated through a text command line and binary datastream interface through port 10000.
 
+System Preferences
+===
+
+The main program looks for the file
+
+```
+pref.conf
+```
+
+for various system parameters. The command line paramters override them, if supplied.
 
 Usage
 ===
@@ -84,6 +94,7 @@ Programming Space
 - trxd - interaction between RadarKit and trxd_fn.
 - trxd_fn - interaction between Pentek API and trxd.
 - trxd_trig - trigger module of the transceiver.
+- trxd_pref - transceiver system preferences.
 
 
 Dependencies
