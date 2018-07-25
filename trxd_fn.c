@@ -2773,6 +2773,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Convert samples to the required format
     for ( j = 0; j < waveform->count; j++)
     {
+        waveform->iSamples[0][0].i = 0; waveform->iSamples[0][0].q = 0;
         memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C ) );
         memcpy ( MOD->txDmaBuf [ j ].usrBuf, waveform->iSamples [ j ], waveform->depth * sizeof ( RKInt16C ) );
     }
