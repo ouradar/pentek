@@ -19,6 +19,7 @@
 #include <716xddc.h>                               // DDC header file
 #include <716xregdump.h>                           // Register dump
 
+#include "trxd_trig.h"
 #include "trxd_pref.h"
 
 #ifndef max
@@ -218,9 +219,9 @@ void setPRT ( MODULE_RESRC *, const double );
 void setDualPRT ( MODULE_RESRC *, const double period1, const double period2 );
 void startPulsing ( MODULE_RESRC * );
 void stopPulsing ( MODULE_RESRC * );
-void disableTransmitTrigger ( MODULE_RESRC * );
-void enableTransmitTrigger ( MODULE_RESRC * );
-void toggleTransmitTrigger ( MODULE_RESRC * );
+void disableTransmitTriggers ( MODULE_RESRC * );
+void enableTransmitTriggers ( MODULE_RESRC * );
+void toggleTransmitTriggers ( MODULE_RESRC * );
 void disableTransmitTriggersExceptHPA ( MODULE_RESRC * );
 void enableDAC ( MODULE_RESRC * );
 void disableDAC ( MODULE_RESRC * );

@@ -279,7 +279,8 @@ void *dataCollector ( void *input )
     RKLog ( "%s <DataCollector> Started.   triggerCounter = %d   state = 0x%x", MOD->name , MOD->triggerCounter, MOD->state );
 
     const int stride = 1;
-    int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 230 ) / stride );
+    //int gateCount = MIN ( RKGetPulseCapacity ( radar ), ( MOD->rxGateCount - 230 ) / stride );
+    int gateCount = MIN ( RKGetPulseCapacity ( radar ), MOD->rxGateCount / stride );
     float gateSize = 0.5f * 3.0e8f / ( MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation ) *  ( float ) stride;
 
     if ( MOD->systemPreferences->verbose )
@@ -2147,7 +2148,6 @@ int txInit ( MODULE_RESRC *MOD )
 {
     int                  k;
     DWORD                status;
-    unsigned int         ret;
     struct timeval       t0, t1;
 
     // There is one DAC on this board
@@ -2670,7 +2670,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ) );
     }
-    MOD->rxGateCount = ( MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 200 * MOD->systemPreferences->ddcDecimation ) / MOD->systemPreferences->ddcDecimation;
+    MOD->rxGateCount = ( MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 220 * MOD->systemPreferences->ddcDecimation ) / MOD->systemPreferences->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
@@ -2819,7 +2819,6 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 {
     const int pwn = pulsewidth * MOD->fs_dac;
 
-//    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 2 * count, pwn );
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
 
     // Make a waveform for DAC
@@ -2838,7 +2837,6 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
     {
-        //RKWaveformDownConvert ( waveform, 2.0 * M_PI * 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz / MOD->p716xGlobalParams.clockBFreq );
         RKWaveformDownConvert ( waveform );
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
