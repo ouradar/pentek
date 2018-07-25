@@ -71,11 +71,12 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     // Update config
     RKAddConfig(myRadar,
+                RKConfigKeyPRF, systemPreferences->defaultPRF,
+                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
                 RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
                 RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                 RKConfigKeySystemDCal, systemPreferences->systemDCal,
                 RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
-                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
                 RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                 RKConfigKeyNull);
 
@@ -93,12 +94,11 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         return NULL;
     }
 
+    // Keep a copy of the radar reference as suggested in RadarKit
+    MOD->radar = radar;
+
     // Just store the system preference pointer.
     MOD->systemPreferences = (SystemPreferences *)input;
-
-    // Default parameters
-    int capacity = RKGetPulseCapacity(radar);
-    int gateCount = capacity;
 
     // Parse out input parameters
     if (MOD->systemPreferences->useLoopback && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
@@ -107,19 +107,16 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     if (MOD->systemPreferences->useInternalClock && radar->desc.initFlags & RKInitFlagVeryVeryVerbose) {
         RKLog(">internalClock = true\n");
     }
-    if (MOD->systemPreferences->rangeGateCapacity) {
-        gateCount = MOD->systemPreferences->rangeGateCapacity;
-        if (gateCount > capacity) {
-            RKLog("Warning. gateCount %s is clamped to the capacity %s",
-                  RKIntegerToCommaStyleString(gateCount), RKIntegerToCommaStyleString(capacity));
-            gateCount = capacity;
-            MOD->systemPreferences->rangeGateCapacity = capacity;
-        }
-    }
 
-    // Change other values of MOD from default. Radar has default parameters in preference
-    MOD->radar = radar;
-    MOD->maxRxGateCount = gateCount;
+    // Pulse capacity check
+    int capacity = RKGetPulseCapacity(radar);
+    if (MOD->systemPreferences->rangeGateCapacity > 0 && MOD->systemPreferences->rangeGateCapacity > capacity) {
+        RKLog("Warning. gateCount %s is clamped to the capacity %s",
+              RKIntegerToCommaStyleString(MOD->systemPreferences->rangeGateCapacity), RKIntegerToCommaStyleString(capacity));
+        MOD->systemPreferences->rangeGateCapacity = capacity;
+    }
+    MOD->maxRxGateCount = MOD->systemPreferences->rangeGateCapacity;
+
 
     // Any custom GPIO port delays
     for (j = 0; j < TRIG_COUNT; j++) {

@@ -1508,7 +1508,7 @@ static void *moduleInitInBackground ( void *in )
     {
         RKLog ( "%s ERROR. Unable to program clock as specified.  Return = 0x%04x", MOD->name, ret );
     }
-    else if ( MOD->systemPreferences->verbose )
+    else if ( MOD->systemPreferences->verbose > 1 )
     {
         RKLog ( ">%s Info. P716xValidateBrdClkFreq() returned 0x%02x.\n", MOD->name, ret & 0xFF );
     }
@@ -1794,7 +1794,6 @@ static void *moduleInitInBackground ( void *in )
         MOD->p716xAdcParams [ i ].gateTrigEnable      = P716x_ADC_GATE_TRIG_CTRL_GATE_TRIG_IN_ENABLE;
 
         MOD->p716xDdcParams [ i ].tuningFreq          = downConvertFrequency;
-        //MOD->p716xDdcParams [ i ].decimation          = MOD->systemPreferences->ddcDecimation;
         MOD->p716xDdcParams [ i ].iDataInputSel       = MOD->systemPreferences->useLoopback ? P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC3 : P716x_DDC_INP_MUX_CTRL_DDC_IDATA_SEL_ADC1 + i;
         MOD->p716xDdcParams [ i ].qDataInputSel       = P716x_DDC_INP_MUX_CTRL_DDC_QDATA_SEL_ZERO;
         MOD->p716xDdcParams [ i ].cmplxInput          = P716x_DDC_INP_MUX_CTRL_CMPLX_INP_DISABLE;
@@ -1950,15 +1949,25 @@ static void *moduleInitInBackground ( void *in )
 int moduleInit ( MODULE_RESRC *MOD )
 {
     // Initialize the board module in back so we can immediately return
-    MOD->state &= ~ModuleStateWantInitialization;
-    if (pthread_create(&MOD->tidInit, NULL, moduleInitInBackground, MOD)) {
-        RKLog("%s Error. Unbable to initialize transceiver.\n", MOD->name);
-        exit(EXIT_FAILURE);
+    if  ( pthread_create (&MOD->tidInit, NULL, moduleInitInBackground, MOD ) )
+    {
+        RKLog ( "%s Error. Unbable to initialize transceiver.\n", MOD->name );
+        exit ( EXIT_FAILURE );
     }
 
-    while ( ! ( MOD->state & ModuleStateWantInitialization ) ) {
-        usleep(10000);
+    // Wait a little until the thread is created
+    while ( ! ( MOD->state & ModuleStateWantInitialization ) )
+    {
+        usleep ( 10000 );
     }
+
+    // Wait just a little if the clock can lock quickly
+    int s = 0;
+    do
+    {
+        usleep ( 100000 );
+    }
+    while ( ++s < 10 && ! ( MOD->state & ModuleStatePhaseLockLoopLocked ) );
 
     return 0;
 }
@@ -1968,7 +1977,6 @@ int moduleInit ( MODULE_RESRC *MOD )
 int rxInit ( MODULE_RESRC *MOD )
 {
     int i, k;
-    DWORD status;
 
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -2365,7 +2373,10 @@ int txInit ( MODULE_RESRC *MOD )
 
     MOD->state |= ModuleStateTransmitterInitialized;
 
-    RKLog ( "%s MOD->state = %08x\n", MOD->name, MOD->state );
+    if ( MOD->systemPreferences->verbose > 1 )
+    {
+        RKLog ( "%s MOD->state = %08x\n", MOD->name, MOD->state );
+    }
 
     return 0;
 }
@@ -2398,27 +2409,30 @@ void startModule ( MODULE_RESRC *MOD )
     {
         if ( MOD->systemPreferences->verbose > 1 )
         {
-            RKLog( ">%s Info. Semaphore %s exists. Try to remove and recreate.\n", MOD->name, SEMAPHORE_NAME );
+            RKLog ( ">%s Info. Semaphore %s exists. Try to remove and recreate.\n", MOD->name, SEMAPHORE_NAME );
         }
         if ( sem_unlink( SEMAPHORE_NAME ) )
         {
-            RKLog( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
+            RKLog ( ">%s Error. Unable to unlink semaphore %s.\n", MOD->name, SEMAPHORE_NAME );
         }
         // 2nd trial
         sem = sem_open ( SEMAPHORE_NAME, O_CREAT | O_EXCL, 0600, 0 );
         if ( sem == SEM_FAILED )
         {
-            RKLog(">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME);
+            RKLog ( ">%s Error. Unable to remove then create semaphore %s\n", MOD->name, SEMAPHORE_NAME );
         }
         else if ( MOD->systemPreferences->verbose > 1 )
         {
-            RKLog(">%s Info. Semaphore %s removed and recreated.\n", MOD->name, SEMAPHORE_NAME);
+            RKLog ( ">%s Info. Semaphore %s removed and recreated.\n", MOD->name, SEMAPHORE_NAME );
         }
     }
     MOD->semRx = sem;
     MOD->state |= ModuleStateActive;
 
-    RKLog( "%s MOD->state = 0x%x\n", MOD->name, MOD->state );
+    if ( MOD->systemPreferences->verbose > 1 )
+    {
+        RKLog( "%s MOD->state = 0x08%x\n", MOD->name, MOD->state );
+    }
     
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {
@@ -2649,8 +2663,12 @@ void setPRT ( MODULE_RESRC *MOD, const double period )
 
 void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
-    // Update RadarKit (Will come back to this next time)
-    RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
+    // Update RadarKit if the radar is live
+    if ( MOD->radar->active )
+    {
+        RKLog("Warning. radar live.\n");
+        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
+    }
     // Keep a local copy
     MOD->prt_1 = period1;
     MOD->prt_2 = period2;
@@ -2670,7 +2688,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ) );
     }
-    MOD->rxGateCount = ( MIN ( period1, period2) * MOD->p716xGlobalParams.clockAFreq - 220 * MOD->systemPreferences->ddcDecimation ) / MOD->systemPreferences->ddcDecimation;
+    MOD->rxGateCount = MIN ( period1, period2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 220;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
