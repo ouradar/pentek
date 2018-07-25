@@ -23,13 +23,27 @@ Flash the on-board FPGA with a custom bitstream developed by the ARRC. Then, set
 flashload.out /root/p71621_radar.mcs -tLX240T -v2 -oepv
 ```
 
+Installation / Compilation
+===
+
+```shell
+make
+```
+
+### Choose a Configuration
+
+This collection comes with some example configurations for various radar systems in the ARRC. Try the PX-1000 system to get started.
+
+```shell
+ln -s pref.px1000.conf pref.conf
+```
+
 Main Program
 ===
 
 Transceiver daemon that runs continuously to operate the digital transceiver hardware. The control is fascilated through a text command line and binary datastream interface through port 10000.
 
-System Preferences
-===
+### System Preferences
 
 The main program looks for the file
 
@@ -37,10 +51,9 @@ The main program looks for the file
 pref.conf
 ```
 
-for various system parameters. The command line paramters override them, if supplied.
+for various system parameters. Some can be overriden by command line arguments.
 
-Usage
-===
+### Usage
 
 The main program is a command line tool.
 
@@ -53,10 +66,6 @@ OPTIONS:
      Unless specifically stated, all options are interpreted in sequence. Some
      options can be specified multiples times for repetitions. For example, the
      verbosity is increased by repeating the option multiple times.
-
-  -b (--bandwidth) value
-         Sets the system bandwidth to value in Hz.
-         If not specified, the default bandwidth is 5,000,000 Hz.
 
   -c (--core) P,M (no space before or after ,)
          Sets the number of threads for pulse compression to P
@@ -87,8 +96,7 @@ trxd v1.3.4
 ```
 
 
-Programming Space
-===
+### Programming Space
 
 - main - main program
 - trxd - interaction between RadarKit and trxd_fn.
@@ -105,11 +113,4 @@ Dependencies
 
 [RadarKit]:https://git.arrc.ou.edu/cheo4524/radarkit
 [p71621-mod]: https://git.arrc.ou.edu/cheo4524/p71621-user-app-container.git
-
-Compilation
-===
-
-```shell
-make
-``````
 
