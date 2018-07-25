@@ -2636,7 +2636,6 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     // Update RadarKit if the radar is live
     if ( MOD->radar->active )
     {
-        RKLog("Warning. radar live.\n");
         RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / period1 ), RKConfigKeyNull );
     }
     // Keep a local copy

@@ -280,34 +280,36 @@ int main(int argc, const char **argv) {
                      pentekTransceiverFree);
 
     // Build a series of options for pedestal, only pass down the relevant parameters
-    if (!strlen(systemPreferences->pedzyHost)) {
-        strcpy(systemPreferences->pedzyHost, "localhost");
+    if (strlen(systemPreferences->pedzyHost)) {
+        RKSetPedestal(myRadar,
+                      (void *)systemPreferences->pedzyHost,
+                      RKPedestalPedzyInit,
+                      RKPedestalPedzyExec,
+                      RKPedestalPedzyFree);
+    } else {
+        RKSetPedestal(myRadar,
+                      NULL,
+                      RKTestPedestalInit,
+                      RKTestPedestalExec,
+                      RKTestPedestalFree);
     }
-    RKSetPedestal(myRadar,
-                  (void *)systemPreferences->pedzyHost,
-                  RKPedestalPedzyInit,
-                  RKPedestalPedzyExec,
-                  RKPedestalPedzyFree);
 
-    if (!strlen(systemPreferences->tweetaHost)) {
-        strcpy(systemPreferences->tweetaHost, "localhost");
+    if (strlen(systemPreferences->tweetaHost)) {
+        RKSetHealthRelay(myRadar,
+                         (void *)systemPreferences->tweetaHost,
+                         RKHealthRelayTweetaInit,
+                         RKHealthRelayTweetaExec,
+                         RKHealthRelayTweetaFree);
     }
-    RKSetHealthRelay(myRadar,
-                     (void *)systemPreferences->tweetaHost,
-                     RKHealthRelayTweetaInit,
-                     RKHealthRelayTweetaExec,
-                     RKHealthRelayTweetaFree);
 
     k = RKGoLive(myRadar);
 
     if (k == RKResultSuccess) {
 
-        RKLog("Radar started.\n");
-
         RKFileMonitor *preferenceFileMonitor = RKFileMonitorInit(PREFERENCE_FILE, handlePreferenceFileUpdate, systemPreferences);
 
         // Wait until all connections are established
-        while (myRadar->active && (myRadar->healthRelay == NULL || myRadar->pedestal == NULL)) {
+        while (!myRadar->active) {
             RKLog("Waiting for tweeta and pedzy ...\n");
             usleep(10000);
         }
