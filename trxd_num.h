@@ -82,6 +82,6 @@
 #define NUM_RX_DMA_BUFS             64             // Maximum of 256 (256 data + 256 metadata)
 #define NUM_TX_DMA_BUFS             32             // Maximum of 512
 
-#define INTR_GROUP                   8             // Interrupt grouping.
+#define INTR_GROUP                  16             // Receive interrupt grouping.
 
 #endif
