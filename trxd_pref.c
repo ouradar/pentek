@@ -12,8 +12,7 @@
 static void setSystemLevel(SystemPreferences *systemPreferences, const int level) {
     switch (level) {
         case 0:
-            // Debug
-            //systemPreferences->fs = 5000000;
+            // Debug: 5 MHz
             systemPreferences->FPGAFrequencyMHz = 160.0f;
             systemPreferences->ddcDecimation = 32;
             systemPreferences->rangeGateCapacity = 60;
@@ -26,7 +25,6 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             break;
         case 1:
             // Minimum: 5-MHz
-            //systemPreferences->fs = 5000000;
             systemPreferences->FPGAFrequencyMHz = 160.0f;
             systemPreferences->ddcDecimation = 32;
             systemPreferences->rangeGateCapacity = 4000;
@@ -37,7 +35,6 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             break;
         case 2:
             // Low: 10-MHz
-            //systemPreferences->fs = 10000000;
             systemPreferences->FPGAFrequencyMHz = 160.0f;
             systemPreferences->ddcDecimation = 16;
             systemPreferences->rangeGateCapacity = 10000;
@@ -48,7 +45,6 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             break;
         case 3:
             // Intermediate: 20-MHz
-            //systemPreferences->fs = 20000000;
             systemPreferences->FPGAFrequencyMHz = 160.0f;
             systemPreferences->ddcDecimation = 8;
             systemPreferences->rangeGateCapacity = 20000;
@@ -59,18 +55,16 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             break;
         case 4:
             // High: 50-MHz
-            //systemPreferences->fs = 50000000;
             systemPreferences->FPGAFrequencyMHz = 200.0f;
             systemPreferences->ddcDecimation = 4;
             systemPreferences->rangeGateCapacity = 50000;
-            systemPreferences->coresForPulseCompression = 4;
+            systemPreferences->coresForPulseCompression = 6;
             systemPreferences->coresForProductGenerator = 4;
             systemPreferences->desc.pulseToRayRatio = 16;
             systemPreferences->defaultPRF = 5000;
             break;
         case 5:
             // Full: 100-MHz
-            //systemPreferences->fs = 100000000;
             systemPreferences->FPGAFrequencyMHz = 200.0f;
             systemPreferences->ddcDecimation = 2;
             systemPreferences->rangeGateCapacity = 100000;
