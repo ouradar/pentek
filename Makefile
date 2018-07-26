@@ -1,7 +1,18 @@
 UNAME := $(shell uname)
+UNAME_M := $(shell uname -m)
+GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 
-#CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -g -O0 -I /usr/local/include -I /usr/include
-CFLAGS = -std=gnu99 -Wall -Wno-unknown-pragmas -O2 -I /usr/local/include -I /usr/include
+$(info UNAME_M = [$(shell echo -e "\033[38;5;220m")${UNAME_M}$(shell echo -e "\033[0m")])
+$(info GIT_BRANCH = [$(shell echo -e "\033[38;5;46m")${GIT_BRANCH}$(shell echo -e "\033[0m")])
+
+CFLAGS = -std=gnu99 -O2
+ifeq ($(GIT_BRANCH), beta)
+CFLAGS += -ggdb
+endif
+
+CFLAGS += -march=native -mfpmath=sse -Wall -Wno-unknown-pragmas
+CFLAGS += -I headers -I /usr/local/include -I /usr/include -fPIC
+
 LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lradarkit -lfftw3f -lnetcdf -lm -lpthread -lrt
 
 ifdef READYFLOW_71620_LINUX
