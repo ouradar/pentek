@@ -1,8 +1,16 @@
 #!/bin/bash
 
-. ${HOME}/blib-sh/blib.sh
+function log() {
+    if [ -z "${1}" ]; then return; fi
+    log_dir=${LOGFILE%/*}
+    if [ ${log_dir} == ${LOGFILE} ]; then log_dir=""; fi
+    if [[ ! -z ${log_dir} &&  ! -d ${log_dir} ]]; then
+        mkdir -p ${log_dir};
+    fi
+    echo "$(date '+%m/%d %r') : $@" >> ${LOGFILE}
+}
 
-#LOGFILE=${HOME}/handlefiles.log
+
 LOGFILE=/data/log/handlefiles-$(date +'%Y%m%d').log
 
 # Location of LDM bin folder where pqinsert is
@@ -31,11 +39,11 @@ rm -f ${files}
 
 # Go back to the previous folder
 cd - > /dev/null
-slog ${afile}
+log ${afile}
 
 cmd="${LDMBIN}/pqinsert ${folder}/${afile}"
 eval ${cmd}
-#slog ${cmd}
+#log ${cmd}
 
 # Make a copy to the NAS
 if grep -qs 'raxpol-nas' /proc/mounts; then
@@ -44,6 +52,5 @@ if grep -qs 'raxpol-nas' /proc/mounts; then
     fi
     cmd="cp -p ${folder}/${afile} /nas/${folder}/${afile}"
     eval ${cmd}
-    $slog ${cmd}
+    #log ${cmd}
 fi
-

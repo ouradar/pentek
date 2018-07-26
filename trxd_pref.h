@@ -19,6 +19,7 @@ typedef struct system_preferences {
     RKName                   momentMethod;
     RKName                   defaultWaveform;
     RKName                   defaultPedestalMode;
+    RKName                   shellScriptAtEndOfSweep;
     float                    IFtoRFPowerOffsetdB;
     float                    noise[2];
     float                    systemZCal[2];

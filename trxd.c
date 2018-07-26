@@ -29,7 +29,9 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
             RKSetDoNotWrite(myRadar, true);
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
-        RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, "scripts/handlefiles.sh", true);
+        if (strlen(systemPreferences->shellScriptAtEndOfSweep)) {
+            RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, true);
+        }
     }
 
     // Moment methods

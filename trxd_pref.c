@@ -206,6 +206,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",     &systemPreferences->triggerLNASwitchMask,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",           systemPreferences->defaultWaveform,            RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",       systemPreferences->defaultPedestalMode,        RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",   systemPreferences->shellScriptAtEndOfSweep,    RKParameterTypeString, RKNameLength);
 
     // Shortcuts
     k = 0;
