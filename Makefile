@@ -2,8 +2,8 @@ UNAME := $(shell uname)
 UNAME_M := $(shell uname -m)
 GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 
-$(info UNAME_M = [$(shell echo -e "\033[38;5;220m")${UNAME_M}$(shell echo -e "\033[0m")])
-$(info GIT_BRANCH = [$(shell echo -e "\033[38;5;46m")${GIT_BRANCH}$(shell echo -e "\033[0m")])
+$(info UNAME_M = $(shell echo -e "\033[38;5;220m")${UNAME_M}$(shell echo -e "\033[0m"))
+$(info GIT_BRANCH = $(shell echo -e "\033[38;5;46m")${GIT_BRANCH}$(shell echo -e "\033[0m"))
 
 CFLAGS = -std=gnu99 -O2
 ifeq ($(GIT_BRANCH), beta)
@@ -21,8 +21,6 @@ ifdef READYFLOW_71620_LINUX
 	TRXD_LDFLAGS = $(READYFLOW_71620_LINUX)/x86_64/lib/716xrf.lib -L $(READYFLOW_71620_LINUX)/x86_64/lib -L $(WD_BASEDIR)/lib -L $(WD_BASEDIR)/kplugin -lptk716x -lwdapi$(numeral) $(LDFLAGS)
 endif
 
-OBJS =
-
 PROGS = trxd
 
 ifeq ($(UNAME), Darwin)
@@ -34,6 +32,7 @@ endif
 
 trxd: main.c trxd.c trxd.h trxd_fn.h trxd_fn.c trxd_trig.h trxd_trig.c
 ifdef READYFLOW_71620_LINUX
+	@echo -e "\033[38;5;203m$@\033[0m"
 	$(CC) $(TRXD_CFLAGS) -o $@ $< $(TRXD_LDFLAGS)
 else
 	@echo Not a Transceiver ... skipping trxd
@@ -41,15 +40,9 @@ endif
 
 all: $(PROGS)
 
-$(OBJS): %.o: %.c %.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-.c: $(MYLIBS)
-	$(CC) $(CFLAGS) -o $@ $@.c $(LDFLAGS)
-
 clean:
 	rm -f *.o *.a
-	rm -f $(MYLIB) $(PROGS)
+	rm -f $(PROGS)
 	rm -rf *.dSYM
 
 install:

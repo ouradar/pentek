@@ -3,7 +3,7 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.4.2 - 7/26/2018
+// 1.4.2 - 7/27/2018
 //       - Updated for ReadyFlow 4.3
 //       - Updated for RadarKit 2.0
 //       - Removed bandwidth override
