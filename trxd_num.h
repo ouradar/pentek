@@ -3,8 +3,11 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.4.2 - 7/24/2018
+// 1.4.2 - 7/26/2018
 //       - Updated for ReadyFlow 4.3
+//       - Updated for RadarKit 2.0
+//       - Removed bandwidth override
+//       - Interrupt group size changed to 1/4 buffer depth
 //
 // 1.4.1 - 7/11/2018
 //       - PhiDP in radians

@@ -154,7 +154,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         RKLog("Reading user preferences ...\n");
     }
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",                      systemPreferences->desc.name,                  RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",                systemPreferences->desc.filePrefix,            RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",                systemPreferences->desc.filePrefix,            RKParameterTypeString, RKMaximumPrefixLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                  systemPreferences->desc.dataPath,              RKParameterTypeString, RKMaximumPathLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                 systemPreferences->pedzyHost,                  RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                systemPreferences->tweetaHost,                 RKParameterTypeString, RKNameLength);
