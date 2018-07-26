@@ -2791,7 +2791,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
         double newPRT = pulseWidthInSeconds / MOD->systemPreferences->maximumDutyCycle;
         double newPRF = round( 0.01 / newPRT ) * 100.0;
         newPRT = 1.0 / newPRF;
-        RKLog( "%s Info. PRT lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round ( 1.0 / newPRT ) ) );
+        RKLog( "%s Warning. PRF lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round ( 1.0 / newPRT ) ) );
         setPRT( MOD, newPRT );
     }
     else
