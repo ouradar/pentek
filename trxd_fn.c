@@ -1854,7 +1854,15 @@ static void *moduleInitInBackground ( void *in )
             RKLog(">%s firSync       = 0x%04x / 0x%04x\n", MOD->name, MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].firSync       , P716x_DDC_CH_CTRL2_ST1_FIR_SYNC_ENABLE );
         }
 
+        #if defined(READYFLOW_43)
+
         P716xInitDdcRegs ( &MOD->p716xDdcParams [ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq, &MOD->p716xBrdResrc );
+
+        #else
+
+        P716xInitDdcRegs ( &MOD->p716xDdcParams [ i ], &MOD->p716xDdcRegs, i, MOD->p716xGlobalParams.brdClkFreq );
+
+        #endif
 
         status = PTKHLL_DdcLoadFilter ( MOD->moduleId, P716x_ADC1 + i, P716x_DDC_STAGE1, &MOD->p716xDdcRegs, &MOD->p716xDdcParams [ i ] );
         if ( status != PTK716X_STATUS_OK )
