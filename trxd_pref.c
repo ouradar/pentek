@@ -162,6 +162,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                systemPreferences->ringFilter,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",      &systemPreferences->ringFilterGateCount,        RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",          &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreGPS",                &systemPreferences->ignoreGPS,                  RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                 &systemPreferences->desc.latitude,              RKParameterTypeDouble, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                &systemPreferences->desc.longitude,             RKParameterTypeDouble, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Heading",                  &systemPreferences->desc.heading,               RKParameterTypeFloat,  1);

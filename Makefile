@@ -22,7 +22,7 @@ ifdef READYFLOW_71620_LINUX
 	ifeq ($(findstring 4.3, $(READYFLOW_71620_LINUX)), 4.3)
 		TRXD_CFLAGS += -DREADYFLOW_43
 	endif
-	ifeq ($(findstring beta, $(GIT_BRANCH)), beta)
+	ifeq ($(GIT_BRANCH), beta)
 		TRXD_CFLAGS += -DBETA_BRANCH
 	endif
 	TRXD_CFLAGS += -I $(READYFLOW_71620_LINUX)/x86_64/include -I $(READYFLOW_71620_LINUX)/include -I /usr/include -I /usr/local/include

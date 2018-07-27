@@ -54,6 +54,7 @@ typedef struct system_preferences {
     bool                     useInternalClock;
     bool                     recordRawData;
     bool                     showHelp;
+    bool                     ignoreGPS;
 } SystemPreferences;
 
 SystemPreferences *systemPreferencesInit(void);
