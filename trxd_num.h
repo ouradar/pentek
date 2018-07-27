@@ -75,7 +75,13 @@
 #ifndef trxd_num_h
 #define trxd_num_h
 
-#define TRXD_VERSION                "1.4.2"
+#ifdef BETA_BRANCH
+#define TRXD_BRANCH "b"
+#else
+#define TRXD_BRANCH ""
+#endif
+
+#define TRXD_VERSION                "1.4.2" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
