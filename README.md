@@ -35,7 +35,7 @@ make
 This collection comes with some example configurations for various radar systems in the ARRC. Try the PX-1000 system to get started.
 
 ```shell
-ln -s pref.px1000.conf pref.conf
+ln -s pref.example.conf pref.conf
 ```
 
 Main Program
@@ -114,3 +114,42 @@ Dependencies
 [RadarKit]:https://git.arrc.ou.edu/cheo4524/radarkit
 [p71621-mod]: https://git.arrc.ou.edu/cheo4524/p71621-user-app-container.git
 
+
+ARRC Users
+===
+
+Reverse tunneling through `bumblebee.arrc.ou.edu` by adding the following lines to `.ssh/config`
+
+NOTE: This set assumes the project is stored under `~/Developer/px10k`. You would need to chnage the path of the private SSH key if you made a copy to somewhere else.
+
+
+```
+host anastasia
+    Hostname localhost
+    User root
+    Port 2201
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
+    LocalForward 10000 localhost:10000
+
+host diana
+    Hostname localhost
+    User root
+    Port 2206
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
+    LocalForward 10000 localhost:10000
+
+host marina
+    Hostname localhost
+    User root
+    Port 2211
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
+    LocalForward 10000 localhost:10000
+```
+
+Once these are added, you can login to the radar main host through the host alias. For example,
+
+```shell
+ssh diana
+```
+
+gets you into the main host of PX-1000, named `anastasia`.
