@@ -128,21 +128,21 @@ host anastasia
     Hostname localhost
     User root
     Port 2201
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/Developer/px10k/px10k_id_rsa -W %h:%p
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
     LocalForward 10000 localhost:10000
 
 host diana
     Hostname localhost
     User root
     Port 2206
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/Developer/px10k/px10k_id_rsa -W %h:%p
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
     LocalForward 10000 localhost:10000
 
 host marina
     Hostname localhost
     User root
     Port 2211
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/Developer/px10k/px10k_id_rsa -W %h:%p
+    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
     LocalForward 10000 localhost:10000
 ```
 
