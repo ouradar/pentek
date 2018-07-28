@@ -10,7 +10,6 @@ function log() {
     echo "$(date '+%m/%d %r') : $@" >> ${LOGFILE}
 }
 
-
 LOGFILE=/data/log/handlefiles-$(date +'%Y%m%d').log
 
 # Location of LDM bin folder where pqinsert is
@@ -19,7 +18,7 @@ LDMBIN=/home/ldm/bin
 # slog $@
 
 # Use the first file as template for the archive filename
-afile="${1%%-[ZVWDPR].nc}.tgz"
+afile="${1%%-[ZVWDPR].nc}.tar.xz"
 folder=${1%/*}
 cd ${folder}
 
@@ -31,7 +30,7 @@ for file in $@; do
 done
 
 # The command to compress the files into a tgz archive
-cmd="tar -czf $afile $files"
+cmd="tar -cJf $afile $files"
 #slog ${cmd}
 eval ${cmd}
 # Remove the original .nc files
@@ -46,7 +45,7 @@ eval ${cmd}
 #log ${cmd}
 
 # Make a copy to the NAS
-if grep -qs 'raxpol-nas' /proc/mounts; then
+if grep -qs 'nas' /proc/mounts; then
     if [ ! -d /nas/${folder} ]; then
         mkdir -p /nas/${folder}
     fi

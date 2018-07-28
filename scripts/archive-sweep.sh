@@ -29,7 +29,7 @@ cmd="tar -czf $afile $files"
 #slog ${cmd}
 eval ${cmd}
 # Remove the original .nc files
-# rm -f ${files}
+rm -f ${files}
 
 # Go back to the previous folder
 cd - > /dev/null

@@ -30,7 +30,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
         if (strlen(systemPreferences->shellScriptAtEndOfSweep)) {
-            RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, true);
+            RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, systemPreferences->arhivedFileExtension);
         }
     }
 

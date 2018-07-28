@@ -208,6 +208,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",           systemPreferences->defaultWaveform,            RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",       systemPreferences->defaultPedestalMode,        RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",   systemPreferences->shellScriptAtEndOfSweep,    RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ArchivedFileExtension",     systemPreferences->arhivedFileExtension,       RKParameterTypeString, 8);
 
     // Shortcuts
     k = 0;
