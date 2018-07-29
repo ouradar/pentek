@@ -20,7 +20,9 @@ LDMBIN=/home/ldm/bin
 # Use the first file as template for the archive filename
 afile="${1%%-[ZVWDPR].nc}.tar.xz"
 folder=${1%/*}
-cd ${folder}
+if [ ! -z ${folder} ]; then
+    cd ${folder}
+fi
 
 # Archive filename without the path
 afile=${afile##*/}
@@ -29,7 +31,7 @@ for file in $@; do
 	files="${files} ${file##*/}"
 done
 
-# The command to compress the files into a tgz archive
+# The command to compress the files into an archive file
 cmd="tar -cJf $afile $files"
 #slog ${cmd}
 eval ${cmd}
@@ -37,7 +39,9 @@ eval ${cmd}
 rm -f ${files}
 
 # Go back to the previous folder
-cd - > /dev/null
+if [ ! -z ${folder} ]; then
+    cd - > /dev/null
+fi
 log ${afile}
 
 cmd="${LDMBIN}/pqinsert ${folder}/${afile}"
@@ -53,3 +57,4 @@ if grep -qs 'nas' /proc/mounts; then
     eval ${cmd}
     #log ${cmd}
 fi
+
