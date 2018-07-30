@@ -1909,17 +1909,11 @@ static void *moduleInitInBackground ( void *in )
 
     startPulseMonitor ( MOD );
 
-    transmitWaveform ( MOD, "s1" );
+    transmitWaveform ( MOD, "q0502" );
 
     disableTransmitTriggers ( MOD );
 
     waitForReceiveSamples ( MOD, 250 );
-
-    transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform );
-
-    waitForReceiveSamples ( MOD, 250 );
-
-    enableTransmitTriggers ( MOD );
 
     return (void *)0;
 }

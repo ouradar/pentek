@@ -155,6 +155,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     double fval1, fval2;
     unsigned long tic;
     unsigned long offset;
+    char *lastLine;
     RKConfig *config;
 
 //    if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
@@ -565,7 +566,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             m = 2;
             //printf("pedestalMode = '%s'\n", MOD->systemPreferences->defaultPedestalMode);
             radar->pedestalExec(radar->pedestal, MOD->systemPreferences->defaultPedestalMode, MOD->response);
-            if (!strncmp(MOD->response, "ACK", 3)) {
+            //RKLog("%s Pedestal raw response = '%s'\n", MOD->name, MOD->response);
+            // Find the last line
+            lastLine = RKLastLine(MOD->response);
+            RKStripTail(lastLine);
+            RKLog("%s Pedestal response = '%s'\n", MOD->name, lastLine);
+            if (!strncmp(lastLine, "ACK", 3)) {
                 k++;
             }
             if (MOD->systemPreferences->useLEDButton) {
@@ -575,14 +581,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 }
                 m++;
             }
-            sprintf(MOD->command, "w %s" RKEOL, MOD->systemPreferences->defaultWaveform);
+            sprintf(MOD->command, "w %s", MOD->systemPreferences->defaultWaveform);
+            radar->transceiverExec(radar->transceiver, MOD->command, MOD->response);
+            RKLog("%s Transceiver response = '%s'\n", MOD->name, MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
-                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d / %d)." RKEOL, k, m);
             }
             break;
 
