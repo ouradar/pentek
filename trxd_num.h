@@ -3,6 +3,9 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.4.3 - 8/xx/2018
+//       - Incorporated RadarKit 2.0.1
+//
 // 1.4.2 - 7/27/2018
 //       - Updated for ReadyFlow 4.3
 //       - Updated for RadarKit 2.0
