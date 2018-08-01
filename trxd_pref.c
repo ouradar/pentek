@@ -219,6 +219,11 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         }
         k++;
     }
+    while (k < RKMaximumControlCount) {
+        memset(systemPreferences->controls[k].label, 0, RKNameLength);
+        memset(systemPreferences->controls[k].command, 0, RKMaximumCommandLength);
+        k++;
+    }
 
     // Waveform calibrations
     k = 0;
