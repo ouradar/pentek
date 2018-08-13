@@ -91,6 +91,12 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreGPS;
     }
+    
+    // Pedestal position latency
+    if (myRadar->desc.positionLatency != systemPreferences->desc.positionLatency) {
+        myRadar->desc.positionLatency = systemPreferences->desc.positionLatency;
+        RKClockSetOffset(myRadar->positionClock, myRadar->desc.positionLatency);
+    }
 }
 
 #pragma mark - Main Init, Exec and Free
