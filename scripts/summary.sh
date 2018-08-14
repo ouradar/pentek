@@ -1,23 +1,30 @@
 #!/bin/bash
 
-LOG=$(find /data/log/*.log -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+LOG=$(find data/log/*.log -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+if [ -z ${LOG} ]; then
+    LOG=$(find /data/log/*.log -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+fi
 
 clear
+
+# Check the number of lines
+lines=$(tput lines)
+lines=$((lines - 10))
 
 if [ -f "${HOME}/blib-sh/blib.sh" ]; then
     . ${HOME}/blib-sh/blib.sh
     check_process rktest trxd tweeta tweeto tweety pedzy | textout "Processes" "\033[38;5;118"
     fecho
 
-    echo "" | textout "Log = ${LOG}" "\033[38;5;118"
+    echo "" | textout "Log = ${LOG} (last ${lines} lines)" "\033[38;5;118"
     tput sgr0
-    if [ ! -z ${LOG} ]; then
-        tail -n 40 $LOG
-    else
-        echo "No logs"
-    fi
 else
-    echo "Log = ${LOG}"
+    echo "Log = ${LOG} (last ${lines} lines)"
     echo "==="
-    tail -n 40 $LOG
+fi
+
+if [ ! -z ${LOG} ]; then
+    tail -n ${lines} ${LOG}
+else
+    echo "No logs"
 fi
