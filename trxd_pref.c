@@ -231,7 +231,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         RWaveformCalibrationFromPreferenceObject(&systemPreferences->calibrations[k], object);
         if (verb) {
             s = snprintf(string, RKNameLength, "WaveformCal '%s' (%d)", systemPreferences->calibrations[k].name, systemPreferences->calibrations[k].count);
-            for (int i = 0; i < MIN(RKMaxFilterCount, systemPreferences->calibrations[k].count); i++) {
+            for (int i = 0; i < MIN(RKMaximumFilterCount, systemPreferences->calibrations[k].count); i++) {
                 s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", i,
                               systemPreferences->calibrations[k].ZCal[i][0],
                               systemPreferences->calibrations[k].ZCal[i][1],

@@ -2821,11 +2821,11 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     // Make a waveform for DAC
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
-        RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
+        RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
     }
     else
     {
-        RKWaveformHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, bandwidth );
+        RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, bandwidth );
     }
 
     // Load to Pentek board
@@ -2873,6 +2873,32 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     return 0;
 }
 
+int makeWaveformX ( MODULE_RESRC *MOD )
+{
+    if ( MOD->systemPreferences->useDigitalUpConverter )
+    {
+        // Something that generates TFM around baseband, fc = 0.0
+        // RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
+    }
+    else
+    {
+        // Somethign that generates TFM around IF
+        // RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
+    }
+    // Load to Pentek board
+    //loadWaveform ( MOD, waveform );
+
+    // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+    //if ( !MOD->systemPreferences->useDigitalUpConverter )
+    //{
+    //    RKWaveformDownConvert ( waveform );
+    //}
+    //RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
+    //RKSetWaveform ( MOD->radar, waveform );
+    //RKWaveformFree ( waveform );
+    return 0;
+}
+
 //
 // Set the transceiver to transmit waveforms using a naming conventions of:
 // TBBHHWWW, where T = type, BB = bandwidth, HH = hop count, WWW = pulsewidth
@@ -2898,7 +2924,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         stopModule ( MOD );
     }
 
-    if (name [ 0 ] == 'h')
+    if ( name [ 0 ] == 'h' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
     {
         // Hop type
         strncpy( bb, name + 1, 2 );          // [BB]
@@ -2921,7 +2947,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     {
         // Windowed LFM
     }
-    else if ( name [ 0 ] == 's' )
+    else if ( name [ 0 ] == 's' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
     {
         // Rectangular Single Tone
         strncpy ( bb, name + 1, 3 );            // [WWW]
@@ -2930,7 +2956,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
     }
-    else if ( name [ 0 ] == 'q' )
+    else if ( name [ 0 ] == 'q' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
     {
         // Linear frequency modulation
         strncpy( bb, name + 1, 2 );            // [BB]
@@ -2946,6 +2972,13 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+    }
+    else if ( name [ 0 ] == 'x' )
+    {
+        // Experimental waveform
+        makeWaveformX ( MOD );
+        RKLog ( "%s Waveform '%s' --> Experimental TFM\n", MOD->name, name );
+        sprintf ( MOD->response, "ACK. Waveform '%s'" RKEOL, name );
     }
     else
     {
