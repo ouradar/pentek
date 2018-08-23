@@ -1,8 +1,22 @@
 #!/bin/bash
 
-LOG=$(find data/log/*.log -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
-if [ -z ${LOG} ]; then
-    LOG=$(find /data/log/*.log -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+# Find the log file
+if [ $(uname) == "Darwin" ]; then
+    LOG=$(find data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    if [ -z ${LOG} ]; then
+        LOG=$(find /data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+    if [ -z ${LOG} ]; then
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+else
+    LOG=$(find data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    if [ -z ${LOG} ]; then
+        LOG=$(find /data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+    if [ -z ${LOG} ]; then
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
 fi
 
 clear
@@ -28,3 +42,5 @@ if [ ! -z ${LOG} ]; then
 else
     echo "No logs"
 fi
+
+
