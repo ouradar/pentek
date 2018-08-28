@@ -1910,7 +1910,7 @@ static void *moduleInitInBackground ( void *in )
 
     startPulseMonitor ( MOD );
 
-    transmitWaveform ( MOD, "s1" );
+    transmitWaveform ( MOD, "s01" );
 
     disableTransmitTriggers ( MOD );
 
