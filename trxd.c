@@ -21,7 +21,10 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     // Some parameters before the radar is live
     if (!myRadar->active) {
-        RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
+        RKSetProcessingCoreCounts(myRadar,
+                                  systemPreferences->coresForPulseCompression,
+                                  systemPreferences->coresForPulseRingFilter,
+                                  systemPreferences->coresForMomentProcessor);
         if (!systemPreferences->recordRawData) {
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
