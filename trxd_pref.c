@@ -17,7 +17,8 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->ddcDecimation = 32;
             systemPreferences->rangeGateCapacity = 60;
             systemPreferences->coresForPulseCompression = 2;
-            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->coresForPulseRingFilter = 2;
+            systemPreferences->coresForMomentProcessor = 2;
             systemPreferences->desc.pulseBufferDepth = 20;
             systemPreferences->desc.rayBufferDepth = 20;
             systemPreferences->desc.pulseToRayRatio = 2;
@@ -29,7 +30,8 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->ddcDecimation = 32;
             systemPreferences->rangeGateCapacity = 4000;
             systemPreferences->coresForPulseCompression = 2;
-            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->coresForPulseRingFilter = 2;
+            systemPreferences->coresForMomentProcessor = 2;
             systemPreferences->desc.pulseToRayRatio = 2;
             systemPreferences->defaultPRF = 2000;
             break;
@@ -39,7 +41,8 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->ddcDecimation = 16;
             systemPreferences->rangeGateCapacity = 10000;
             systemPreferences->coresForPulseCompression = 2;
-            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->coresForPulseRingFilter = 2;
+            systemPreferences->coresForMomentProcessor = 2;
             systemPreferences->desc.pulseToRayRatio = 4;
             systemPreferences->defaultPRF = 2000;
             break;
@@ -49,7 +52,8 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->ddcDecimation = 8;
             systemPreferences->rangeGateCapacity = 20000;
             systemPreferences->coresForPulseCompression = 4;
-            systemPreferences->coresForProductGenerator = 2;
+            systemPreferences->coresForPulseRingFilter = 2;
+            systemPreferences->coresForMomentProcessor = 2;
             systemPreferences->desc.pulseToRayRatio = 8;
             systemPreferences->defaultPRF = 2000;
             break;
@@ -59,7 +63,8 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->ddcDecimation = 4;
             systemPreferences->rangeGateCapacity = 50000;
             systemPreferences->coresForPulseCompression = 6;
-            systemPreferences->coresForProductGenerator = 4;
+            systemPreferences->coresForPulseRingFilter = 2;
+            systemPreferences->coresForMomentProcessor = 4;
             systemPreferences->desc.pulseToRayRatio = 16;
             systemPreferences->defaultPRF = 5000;
             break;
@@ -68,8 +73,9 @@ static void setSystemLevel(SystemPreferences *systemPreferences, const int level
             systemPreferences->FPGAFrequencyMHz = 200.0f;
             systemPreferences->ddcDecimation = 2;
             systemPreferences->rangeGateCapacity = 100000;
-            systemPreferences->coresForPulseCompression = 8;
-            systemPreferences->coresForProductGenerator = 4;
+            systemPreferences->coresForPulseCompression = 12;
+            systemPreferences->coresForPulseRingFilter = 3;
+            systemPreferences->coresForMomentProcessor = 4;
             systemPreferences->desc.pulseToRayRatio = 32;
             systemPreferences->defaultPRF = 5000;
             break;
@@ -103,7 +109,7 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->desc.wavelength = 0.03f;
     systemPreferences->desc.pulseToRayRatio = 8;
     systemPreferences->coresForPulseCompression = 6;
-    systemPreferences->coresForProductGenerator = 4;
+    systemPreferences->coresForMomentProcessor = 4;
     systemPreferences->rangeGateCapacity = 16000;
     systemPreferences->defaultPRF = 2000;
     systemPreferences->noise[0] = 0.1f;
@@ -191,7 +197,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",        &systemPreferences->rangeGateCapacity,          RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",               &systemPreferences->defaultPRF,                 RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression", &systemPreferences->coresForPulseCompression,   RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator", &systemPreferences->coresForProductGenerator,   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator", &systemPreferences->coresForMomentProcessor,   RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",           &systemPreferences->triggerDelay[TRIG_PORT_RX], RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",           &systemPreferences->triggerDelay[TRIG_PORT_TX], RKParameterTypeUInt,   1);
     for (k = 0; k < 8; k++) {
@@ -231,7 +237,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         RWaveformCalibrationFromPreferenceObject(&systemPreferences->calibrations[k], object);
         if (verb) {
             s = snprintf(string, RKNameLength, "WaveformCal '%s' (%d)", systemPreferences->calibrations[k].name, systemPreferences->calibrations[k].count);
-            for (int i = 0; i < MIN(RKMaxFilterCount, systemPreferences->calibrations[k].count); i++) {
+            for (int i = 0; i < MIN(RKMaximumFilterCount, systemPreferences->calibrations[k].count); i++) {
                 s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", i,
                               systemPreferences->calibrations[k].ZCal[i][0],
                               systemPreferences->calibrations[k].ZCal[i][1],
@@ -337,7 +343,7 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
                 exit(EXIT_SUCCESS);
                 break;
             case 'c':
-                sscanf(optarg, "%d,%d", &systemPreferences->coresForPulseCompression, &systemPreferences->coresForProductGenerator);
+                sscanf(optarg, "%d,%d", &systemPreferences->coresForPulseCompression, &systemPreferences->coresForMomentProcessor);
                 break;
             case 'f':
                 systemPreferences->defaultPRF = (int)atof(optarg);

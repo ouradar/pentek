@@ -39,7 +39,8 @@ typedef struct system_preferences {
     unsigned int             rangeGateCapacity;
     unsigned int             defaultPRF;
     unsigned int             coresForPulseCompression;
-    unsigned int             coresForProductGenerator;
+    unsigned int             coresForPulseRingFilter;
+    unsigned int             coresForMomentProcessor;
     unsigned int             triggerDelay[TRIG_COUNT];
     unsigned int             triggerPadding[TRIG_COUNT];
     unsigned int             triggerRXSwitchMask;

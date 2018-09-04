@@ -21,7 +21,10 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     // Some parameters before the radar is live
     if (!myRadar->active) {
-        RKSetProcessingCoreCounts(myRadar, systemPreferences->coresForPulseCompression, systemPreferences->coresForProductGenerator);
+        RKSetProcessingCoreCounts(myRadar,
+                                  systemPreferences->coresForPulseCompression,
+                                  systemPreferences->coresForPulseRingFilter,
+                                  systemPreferences->coresForMomentProcessor);
         if (!systemPreferences->recordRawData) {
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
@@ -90,6 +93,12 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         myRadar->desc.longitude = systemPreferences->desc.longitude;
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreGPS;
+    }
+    
+    // Pedestal position latency
+    if (myRadar->desc.positionLatency != systemPreferences->desc.positionLatency) {
+        myRadar->desc.positionLatency = systemPreferences->desc.positionLatency;
+        RKClockSetOffset(myRadar->positionClock, myRadar->desc.positionLatency);
     }
 }
 

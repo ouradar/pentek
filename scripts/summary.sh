@@ -1,35 +1,46 @@
 #!/bin/bash
 
-. ${HOME}/blib-sh/blib.sh
+# Find the log file
+if [ $(uname) == "Darwin" ]; then
+    LOG=$(find data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    if [ -z ${LOG} ]; then
+        LOG=$(find /data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+    if [ -z ${LOG} ]; then
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+else
+    LOG=$(find data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    if [ -z ${LOG} ]; then
+        LOG=$(find /data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+    if [ -z ${LOG} ]; then
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    fi
+fi
 
 clear
-check_process rktest trxd tweeta tweeto pedzy | textout "Processes" green
 
-fecho
+# Check the number of lines
+lines=$(tput lines)
+lines=$((lines - 10))
 
-LOG="messages"
-if [ ! -f ${LOG} ]; then
-    if [ -d data/log ]; then
-        LOG=$(find data/log -name 'trxd*.log' | sort | tail -n 1)
-    else
-        LOG=""
-    fi
+if [ -f "${HOME}/blib-sh/blib.sh" ]; then
+    . ${HOME}/blib-sh/blib.sh
+    check_process rktest trxd tweeta tweeto tweety pedzy | textout "Processes" "\033[38;5;118"
+    fecho
+
+    echo "" | textout "Log = ${LOG} (last ${lines} lines)" "\033[38;5;118"
+    tput sgr0
+else
+    echo "Log = ${LOG} (last ${lines} lines)"
+    echo "==="
 fi
-if [ -z ${LOG} ]; then
-    if [ -d data/log ]; then
-        LOG=$(find data/log -name 'rk*.log' | sort | tail -n 1)
-    fi
-fi
-if [ -z ${LOG} ]; then
-    if [ -d /data/log ]; then
-        LOG=$(find /data/log -name 'trxd*.log' | sort | tail -n 1)
-    fi
-fi
-echo "" | textout "Log = ${LOG}" green
-tput sgr0
+
 if [ ! -z ${LOG} ]; then
-    tail -n 40 $LOG
+    tail -n ${lines} ${LOG}
 else
     echo "No logs"
 fi
+
 
