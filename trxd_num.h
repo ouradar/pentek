@@ -3,7 +3,11 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.4.3 - 8/xx/2018
+// 1.4.4 - 9/xx/2018
+//       - Adopting RadarKit 2.0.2
+//       
+//
+// 1.4.3 - 8/31/2018
 //       - Incorporated RadarKit 2.0.1
 //       - Hard coded 12v XMC voltage thresholds
 //
@@ -85,7 +89,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "1.4.3" TRXD_BRANCH
+#define TRXD_VERSION                "1.4.4" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
