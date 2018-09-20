@@ -567,7 +567,7 @@ void *boardMonitor ( void *input )
         // p = the waveform index to evaluate against
         //
         k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseCompressionEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
-        pulse = RKGetPulse( radar->pulses, k0 );                                      // The first pulse to inspect
+        pulse = RKGetPulseFromBuffer( radar->pulses, k0 );                            // The first pulse to inspect
         p0 = pulse->header.i % radar->pulseCompressionEngine->filterGroupCount;       // Current designated filter to use
 
         rhoMax = 0.0f;
@@ -584,7 +584,7 @@ void *boardMonitor ( void *input )
             int m = 0;
             for ( j = 0; j < radar->pulseCompressionEngine->filterGroupCount; j++ )
             {
-                pulse = RKGetPulse( radar->pulses, k );                                      // The pulse to inspect
+                pulse = RKGetPulseFromBuffer( radar->pulses, k );                            // The pulse to inspect
                 u = RKGetInt16CDataFromPulse( pulse, 0 );                                    // Only look at H channel, V is the same.
                 w = radar->pulseCompressionEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
                 for ( i = 0; i < radar->pulseCompressionEngine->filterAnchors [ p ] [ 0 ].length; i++ )
@@ -645,7 +645,7 @@ void *boardMonitor ( void *input )
         }
         for ( j = 0; j < MOD->txDmaCount; j++ )                  // Go through all waveforms: txDmaCount = waveform count
         {
-            pulse = RKGetPulse ( radar->pulses, k );             // Current pulse of interest at index k
+            pulse = RKGetPulseFromBuffer ( radar->pulses, k );   // Current pulse of interest at index k
             for ( p = 0; p < 2; p++ )                            // H & V polarizations
             {
                 u = RKGetInt16CDataFromPulse( pulse, p );        // Current polarization of interest at index p
@@ -1910,7 +1910,7 @@ static void *moduleInitInBackground ( void *in )
 
     startPulseMonitor ( MOD );
 
-    transmitWaveform ( MOD, "s1" );
+    transmitWaveform ( MOD, "s01" );
 
     disableTransmitTriggers ( MOD );
 

@@ -4,7 +4,8 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 // 1.4.4 - 9/xx/2018
-//
+//       - Adopted RadarKit 2.0.2
+//       
 // 1.4.3 - 8/31/2018
 //       - Incorporated RadarKit 2.0.1
 //       - Hard coded 12v XMC voltage thresholds
