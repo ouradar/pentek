@@ -2814,7 +2814,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 // This function should follow by setPRT(), txInit() and rxInit()
 int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count )
 {
-    const int pwn = pulsewidth * MOD->fs_dac;
+    const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
 
@@ -2845,9 +2845,9 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
 int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
 {
-    //const int pwn = pulsewidth * MOD->fs_dac;
+    const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
-    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pwn );
 
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
