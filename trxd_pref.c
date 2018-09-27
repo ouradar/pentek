@@ -208,6 +208,10 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         sprintf(keyword, "TriggerPadding%d", k);
         RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerPadding[k], RKParameterTypeUInt, 1);
     }
+    for (k = 0; k < 8; k++) {
+        sprintf(keyword, "TriggerInverse%d", k);
+        RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerInverse[k], RKParameterTypeBool, 1);
+    }
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",      &systemPreferences->triggerRXSwitchMask,        RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask",     &systemPreferences->triggerHPASwitchMask,       RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",     &systemPreferences->triggerLNASwitchMask,       RKParameterTypeUInt,   1);
