@@ -567,7 +567,7 @@ void *boardMonitor ( void *input )
         // p = the waveform index to evaluate against
         //
         k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseCompressionEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
-        pulse = RKGetPulse( radar->pulses, k0 );                                      // The first pulse to inspect
+        pulse = RKGetPulseFromBuffer( radar->pulses, k0 );                            // The first pulse to inspect
         p0 = pulse->header.i % radar->pulseCompressionEngine->filterGroupCount;       // Current designated filter to use
 
         rhoMax = 0.0f;
@@ -584,7 +584,7 @@ void *boardMonitor ( void *input )
             int m = 0;
             for ( j = 0; j < radar->pulseCompressionEngine->filterGroupCount; j++ )
             {
-                pulse = RKGetPulse( radar->pulses, k );                                      // The pulse to inspect
+                pulse = RKGetPulseFromBuffer( radar->pulses, k );                            // The pulse to inspect
                 u = RKGetInt16CDataFromPulse( pulse, 0 );                                    // Only look at H channel, V is the same.
                 w = radar->pulseCompressionEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
                 for ( i = 0; i < radar->pulseCompressionEngine->filterAnchors [ p ] [ 0 ].length; i++ )
@@ -645,7 +645,7 @@ void *boardMonitor ( void *input )
         }
         for ( j = 0; j < MOD->txDmaCount; j++ )                  // Go through all waveforms: txDmaCount = waveform count
         {
-            pulse = RKGetPulse ( radar->pulses, k );             // Current pulse of interest at index k
+            pulse = RKGetPulseFromBuffer ( radar->pulses, k );   // Current pulse of interest at index k
             for ( p = 0; p < 2; p++ )                            // H & V polarizations
             {
                 u = RKGetInt16CDataFromPulse( pulse, p );        // Current polarization of interest at index p
@@ -2808,7 +2808,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 // This function should follow by setPRT(), txInit() and rxInit()
 int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count )
 {
-    const int pwn = pulsewidth * MOD->fs_dac;
+    const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
 
@@ -2839,9 +2839,9 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
 int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
 {
-    //const int pwn = pulsewidth * MOD->fs_dac;
+    const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
-    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pulsewidth * MOD->fs_dac );
+    RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pwn );
 
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
@@ -2863,6 +2863,33 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
 
+    RKWaveformFree ( waveform );
+    return 0;
+}
+
+int makeWaveformX ( MODULE_RESRC *MOD )
+{
+    RKWaveform *X = NULL;
+    if ( MOD->systemPreferences->useDigitalUpConverter )
+    {
+        // Something that generates TFM around baseband, fc = 0.0
+         RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
+    }
+    else
+    {
+        // Somethign that generates TFM around IF
+         RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
+    }
+    // Load to Pentek board
+    loadWaveform ( MOD, waveform );
+
+    // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
+    if ( !MOD->systemPreferences->useDigitalUpConverter )
+    {
+        RKWaveformDownConvert ( waveform );
+    }
+    RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
+    RKSetWaveform ( MOD->radar, waveform );
     RKWaveformFree ( waveform );
     return 0;
 }

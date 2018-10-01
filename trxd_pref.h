@@ -43,6 +43,7 @@ typedef struct system_preferences {
     unsigned int             coresForMomentProcessor;
     unsigned int             triggerDelay[TRIG_COUNT];
     unsigned int             triggerPadding[TRIG_COUNT];
+    bool                     triggerInverse[TRIG_COUNT];
     unsigned int             triggerRXSwitchMask;
     unsigned int             triggerHPASwitchMask;
     unsigned int             triggerLNASwitchMask;
