@@ -3,7 +3,7 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.4.4 - 9/xx/2018
+// 1.4.4 - 10/01/2018
 //       - Adopted RadarKit 2.0.2
 //       
 // 1.4.3 - 8/31/2018
