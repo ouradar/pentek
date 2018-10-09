@@ -32,10 +32,18 @@ static void showHelp() {
            "     options can be specified multiples times for repetitions. For example, the\n"
            "     verbosity is increased by repeating the option multiple times.\n"
            "\n"
+           "     All options can be set through the configuration file " UNDERLINE("pref.conf") ", which is\n"
+           "     stored in the folder where the transceiver program resides. These options\n"
+           "     are provided as a means to quickly override some of them for quick tests.\n"
+           "\n"
            "  -c (--core) " UNDERLINE("P,M") " (no space before or after ,)\n"
            "         Sets the number of threads for pulse compression to " UNDERLINE("P") "\n"
            "         and the number of threads for moment product generator to " UNDERLINE("M") ".\n"
            "         If not specified, the default core counts are 8 / 4.\n"
+           "\n"
+           "  -f (--prf) " UNDERLINE("value") "\n"
+           "         Sets the default PRF to " UNDERLINE("value") "\n"
+           "         This argument has no effect if it comes before -s option.\n"
            "\n"
            "  -g (--gate-count) " UNDERLINE("value") "\n"
            "         Sets the gate count to " UNDERLINE("value") "\n"
@@ -55,13 +63,13 @@ static void showHelp() {
            "         Sets the host of tweeta health relay.\n"
            "         This option overrids the host specified in configuration file.\n"
            "\n"
-           "  -s (--system) " UNDERLINE("level") "\n"
-           "         Sets the system to one of the following levels:\n"
-           "          1 - 5-MHz 2,000 gates\n"
-           "          2 - 10-MHz 10,000 gates\n"
-           "          3 - 20-MHz 20,000 gates\n"
-           "          4 - 50-MHz 50,000 gates\n"
-           "          5 - 100-MHz 100,000 gates\n"
+           "  -s (--ssetsystem) " UNDERLINE("level") "\n"
+           "         Overrides the system to one of the following levels:\n"
+           "          1 - 5-MHz 4,000 pulse gates, 2,000 ray gates (x2)\n"
+           "          2 - 10-MHz 10,000 pulse gates, 2,500 ray gates (x4)\n"
+           "          3 - 20-MHz 20,000 pulse gates, 2,500 ray gates (x8)\n"
+           "          4 - 50-MHz 50,000 pulse gates, 3,125 ray gates (x16)\n"
+           "          5 - 100-MHz 100,000 pulse gates, 3,125 ray gates (x32)\n"
            "\n"
            "  -v (--verbose)\n"
            "         Increases verbosity level, which can be specified multiple times.\n"
@@ -307,7 +315,7 @@ int main(int argc, const char **argv) {
         // Wait until all connections are established
         while (!myRadar->active) {
             RKLog("Waiting for tweeta and pedzy ...\n");
-            usleep(10000);
+            usleep(50000);
         }
 
         pthread_t tid;

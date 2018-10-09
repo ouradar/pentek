@@ -733,7 +733,7 @@ void *boardMonitor ( void *input )
                  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
-                 MOD->radar->waveform ? MOD->radar->waveform->name : "-",
+                 MOD->radar->waveform->name,
                  RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
@@ -1916,12 +1916,6 @@ static void *moduleInitInBackground ( void *in )
 
     waitForReceiveSamples ( MOD, 250 );
 
-    transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform );
-
-    waitForReceiveSamples ( MOD, 250 );
-
-    enableTransmitTriggers ( MOD );
-
     return (void *)0;
 }
 
@@ -2936,7 +2930,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         stopModule ( MOD );
     }
 
-    if ( name [ 0 ] == 'h' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
+    if (name [ 0 ] == 'h')
     {
         // Hop type
         strncpy( bb, name + 1, 2 );          // [BB]
@@ -2959,7 +2953,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     {
         // Windowed LFM
     }
-    else if ( name [ 0 ] == 's' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
+    else if ( name [ 0 ] == 's' )
     {
         // Rectangular Single Tone
         strncpy ( bb, name + 1, 3 );            // [WWW]
@@ -2968,7 +2962,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
     }
-    else if ( name [ 0 ] == 'q' && name [ 1 ] >= '0' && name [ 1 ] <= '9'  && name [ 2 ] >= '0' && name [ 2 ] <= '9' )
+    else if ( name [ 0 ] == 'q' )
     {
         // Linear frequency modulation
         strncpy( bb, name + 1, 2 );            // [BB]
@@ -2984,13 +2978,6 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
-    }
-    else if ( name [ 0 ] == 'x' )
-    {
-        // Experimental waveform
-        makeWaveformX ( MOD );
-        RKLog ( "%s Waveform '%s' --> Experimental TFM\n", MOD->name, name );
-        sprintf ( MOD->response, "ACK. Waveform '%s'" RKEOL, name );
     }
     else
     {
@@ -3023,3 +3010,4 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     startModule ( MOD );
     return 0;
 }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     

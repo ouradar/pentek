@@ -58,7 +58,7 @@ for various system parameters. Some can be overriden by command line arguments.
 The main program is a command line tool.
 
 ```
-Radar Digital Transceiver
+Transceiver Daemon with Pentek 71621
 
 trxd [options]
 
@@ -67,32 +67,49 @@ OPTIONS:
      options can be specified multiples times for repetitions. For example, the
      verbosity is increased by repeating the option multiple times.
 
+     All options can be set through the configuration file pref.conf, which is
+     stored in the folder where the transceiver program resides. These options
+     are provided as a means to quickly override some of them for quick tests.
+
   -c (--core) P,M (no space before or after ,)
          Sets the number of threads for pulse compression to P
          and the number of threads for moment product generator to M.
          If not specified, the default core counts are 8 / 4.
 
+  -f (--prf) value
+         Sets the default PRF to value
+         This argument has no effect if it comes before -s option.
+
+  -g (--gate-count) value
+         Sets the gate count to value
+         This argument has no effect if it comes before -s option.
+
   -h (--help)
          Shows this help text.
 
+  -i (--internal-clock)
+         Sets the digital transceiver to operate on internal clock.
+
   -p (--pedzy-host)
          Sets the host of pedzy pedestal controller.
+         This option overrids the host specified in configuration file.
 
   -t (--tweeta-host)
          Sets the host of tweeta health relay.
+         This option overrids the host specified in configuration file.
 
   -s (--system) level
-         Sets the system to one of the following levels:
-          1 - 5-MHz 2,000 gates
-          2 - 10-MHz 10,000 gates
-          3 - 20-MHz 20,000 gates
-          4 - 50-MHz 50,000 gates
-          5 - 100-MHz 100,000 gates
+         Overrides the system to one of the following levels:
+          1 - 5-MHz 4,000 pulse gates, 2,000 ray gates (x2)
+          2 - 10-MHz 10,000 pulse gates, 2,500 ray gates (x4)
+          3 - 20-MHz 20,000 pulse gates, 2,500 ray gates (x8)
+          4 - 50-MHz 50,000 pulse gates, 3,125 ray gates (x16)
+          5 - 100-MHz 100,000 pulse gates, 3,125 ray gates (x32)
 
   -v (--verbose)
          Increases verbosity level, which can be specified multiple times.
 
-trxd v1.3.4
+trxd v1.4.2
 ```
 
 
