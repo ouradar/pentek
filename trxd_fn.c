@@ -2674,7 +2674,8 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
 
 void startPulsing ( MODULE_RESRC *MOD )
 {
-    if ( ! ( MOD->state & ModuleStatePulsing ) ) {
+    if ( ! ( MOD->state & ModuleStatePulsing ) )
+    {
         MOD->state |= ModuleStatePulsing;
     }
     else
@@ -2731,6 +2732,17 @@ void disableTransmitTriggersExceptHPA ( MODULE_RESRC *MOD )
     trigModuleMaskedToggle ( MOD->trig, mask );
 }
 
+void updateTriggerInversionFlags ( MODULE_RESRC *MOD )
+{
+    int i;
+    uint32_t mask = 0;
+    for (i = 0; i < TRIG_COUNT; i++) {
+        mask |= ((1 & & MOD->systemPreferences->triggerInverse[i])) << i);
+    }
+    printf("Inversion mask = %04x\n", mask);
+    //trigModuleMaskedInvert(MOD->trig, mask);
+}
+
 void enableDAC ( MODULE_RESRC *MOD )
 {
     trigModuleEnablePort ( MOD->trig, TRIG_PORT_TX );
@@ -2780,14 +2792,13 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     }
 
     // Convert samples to the required format
-    for ( j = 0; j < waveform->count; j++)
+    for ( j = 0; j < waveform->count; j++ )
     {
         waveform->iSamples[0][0].i = 0; waveform->iSamples[0][0].q = 0;
         memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C ) );
         memcpy ( MOD->txDmaBuf [ j ].usrBuf, waveform->iSamples [ j ], waveform->depth * sizeof ( RKInt16C ) );
     }
     MOD->txDmaCount = waveform->count;
-
 
     // Set the external triggers to match the pulse width
     for ( j = 0; j < 8; j++ )
@@ -2798,7 +2809,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     if ( dutyCycle > MOD->systemPreferences->maximumDutyCycle  )
     {
         double newPRT = pulseWidthInSeconds / MOD->systemPreferences->maximumDutyCycle;
-        double newPRF = round( 0.01 / newPRT ) * 100.0;
+        double newPRF = round ( 0.01 / newPRT ) * 100.0;
         newPRT = 1.0 / newPRF;
         RKLog( "%s Warning. PRF lowered to %s Hz", MOD->name, RKIntegerToCommaStyleString ( ( long ) round ( 1.0 / newPRT ) ) );
         setPRT( MOD, newPRT );

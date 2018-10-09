@@ -16,7 +16,7 @@ TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     trig->config = 0;
     trig->prt_1 = 100000;
     trig->prt_2 = 100000;
-    trig->invert = 0;
+    trig->inverse = 0;
     for (int i = 0; i < 9; i++) {
         trig->port[i].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
         trig->port[i].delay = TRIG_DEFAULT_DELAY;
@@ -62,7 +62,7 @@ void trigModuleRegDump(const TRIG_REG_ADDR trig) {
     printf("    trig->prt_1         = %d\n", trig->prt_1);
     printf("    trig->prt_2         = %d\n", trig->prt_2);
     printf("    trig->trig_en       = %x\n", trig->trig_en);
-    printf("    trig->invert        = %x\n", trig->invert);
+    printf("    trig->inverse       = %x\n", trig->inverse);
     for (int i = 0; i < TRIG_COUNT; i++) {
         printf("    trig->port[%x].delay = %u\n", i, trig->port[i].delay);
         printf("    trig->port[%x].width = %u\n", i, trig->port[i].width);
@@ -83,6 +83,13 @@ void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t port) {
     trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 
+void trigModuleInvertPort(TRIG_REG_ADDR trig, const uint8_t port) {
+    trig->inverse |= (1 << port);
+    trig->control |= TRIG_CONTROL_UPDATE;
+    BaseboardDelayuS(10);
+    trig->control &= ~TRIG_CONTROL_UPDATE;
+}
+
 void trigModuleMaskedEnable(TRIG_REG_ADDR trig, const uint32_t mask) {
 	uint32_t set_mask = (TRIG_ENABLE_ALL & mask) | (1 << TRIG_PORT_SYNC) | (1 << TRIG_PORT_RX);
 	trig->trig_en = set_mask;
@@ -97,6 +104,14 @@ void trigModuleMaskedDisable(TRIG_REG_ADDR trig, const uint32_t mask) {
 	trig->control |= TRIG_CONTROL_UPDATE;
 	BaseboardDelayuS(10);
 	trig->control &= ~TRIG_CONTROL_UPDATE;
+}
+
+void trigModuleMaskedInvert(TRIG_REG_ADDR trig, const uint32_t mask) {
+    uint32_t set_mask = (TRIG_ENABLE_ALL & ~mask) | (1 << TRIG_PORT_SYNC) | (1 << TRIG_PORT_RX);
+    trig->inverse = set_mask;
+    trig->control |= TRIG_CONTROL_UPDATE;
+    BaseboardDelayuS(10);
+    trig->control &= ~TRIG_CONTROL_UPDATE;
 }
 
 void trigModuleMaskedToggle(TRIG_REG_ADDR trig, const uint32_t mask) {

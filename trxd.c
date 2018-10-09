@@ -62,7 +62,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         k++;
     }
     RKConcludeWaveformCalibrations(myRadar);
-
+    
     // Pulse ring filter
     if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
         RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical1, 0);
@@ -100,6 +100,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         myRadar->desc.positionLatency = systemPreferences->desc.positionLatency;
         RKClockSetOffset(myRadar->positionClock, myRadar->desc.positionLatency);
     }
+
+    // Always refresh trigger parameters
 }
 
 #pragma mark - Main Init, Exec and Free
@@ -138,10 +140,15 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
     MOD->maxRxGateCount = MOD->systemPreferences->rangeGateCapacity;
 
     // Any custom GPIO port delays
+    uint32_t inverse = 0;
     for (j = 0; j < TRIG_COUNT; j++) {
+        inverse |= ((1 & MOD->systemPreferences->triggerInverse[j]) << j);
         MOD->trig->port[j].delay = MOD->systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
         MOD->triggerPadding[j] = MOD->systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
     }
+    //RKLog("%s\n", RKVariableInString("Inverse", &inverse, RKValueTypeUInt32InHex));
+    MOD->trig->inverse = inverse;
+    trigModuleUpdate(MOD->trig);
 
     moduleInit(MOD);
 

@@ -68,11 +68,11 @@ typedef struct TRIG_REG_PTR {
             uint32_t config;              // Configuration.
             uint32_t prt_1;               // PRT counter 1
             uint32_t prt_2;               // PRT counter 2
-            uint32_t word_5_reseved;      // No use
-            uint32_t word_6_reseved;      // No use
-            uint32_t word_7_reseved;      // No use
+            uint32_t word_5_reseved;      // Not use
+            uint32_t word_6_reseved;      // Not use
+            uint32_t word_7_reseved;      // Not use
             uint32_t trig_en;             // Trigger mask, check TRIG_ENABLE_ALL
-            uint32_t invert;              // Active low option
+            uint32_t inverse;             // Active low option
         };
     };
     TRIG_PORT port[TRIG_COUNT];
@@ -91,12 +91,14 @@ void trigModuleStop(TRIG_REG_ADDR trig);
 void trigModuleUpdate(TRIG_REG_ADDR trig);
 void trigModuleRegDump(const TRIG_REG_ADDR trig);
 
-void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t mask);
-void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t mask);
+void trigModuleDisablePort(TRIG_REG_ADDR trig, const uint8_t port);
+void trigModuleEnablePort(TRIG_REG_ADDR trig, const uint8_t port);
+void trigModuleInvertPort(TRIG_REG_ADDR trig, const uint8_t port);
 
 void trigModuleMaskedEnable(TRIG_REG_ADDR trig, const uint32_t mask);
 void trigModuleMaskedDisable(TRIG_REG_ADDR trig, const uint32_t mask);
 void trigModuleMaskedToggle(TRIG_REG_ADDR trig, const uint32_t mask);
+void trigModuleMaskedInvert(TRIG_REG_ADDR trig, const uint32_t mask);
 
 bool trigModuleIsTxEnabled(TRIG_REG_ADDR trig);
 
