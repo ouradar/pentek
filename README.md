@@ -1,7 +1,7 @@
 PX-10k Transceiver Software
 ===
 
-The main program to operate the Pentek 78621 digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific. In order to use the trigger module, a custom FPGA bit stream [p71621-mod] must be loaded to the main board (using the Pentek supplied flash load utility).
+The main program to operate the Pentek [Model 78621] digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific. In order to use the trigger module, a custom FPGA bit stream [p71621-mod] must be loaded to the main board (using the Pentek supplied flash load utility).
 
 ### Key Specifications ###
 - Three 200-MHz 16-bit ADC (Min. x2 decimation, Max. BW = 100 MHz)
@@ -130,6 +130,7 @@ Dependencies
 
 [RadarKit]:https://git.arrc.ou.edu/cheo4524/radarkit
 [p71621-mod]: https://git.arrc.ou.edu/cheo4524/p71621-user-app-container.git
+[Model 78621]: https://www.pentek.com/products/detail.cfm?model=78621
 
 
 ARRC Users
