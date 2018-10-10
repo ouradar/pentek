@@ -2731,10 +2731,10 @@ void updateTriggerInversionFlags ( MODULE_RESRC *MOD )
     int i;
     uint32_t mask = 0;
     for (i = 0; i < TRIG_COUNT; i++) {
-        mask |= ((1 && MOD->systemPreferences->triggerInverse[i]) << i);
+        mask |=  ( ( 1 && MOD->systemPreferences->triggerInverse [ i ] ) << i );
     }
-    printf("Inversion mask = %04x\n", mask);
-    //trigModuleMaskedInvert(MOD->trig, mask);
+    RKLog ( "%s %s\n", MOD->name, RKVariableInString ( "InverseMask", &mask, RKValueTypeUInt32InHex ) );
+    //trigModuleMaskedInvert ( MOD->trig, mask );
 }
 
 void enableDAC ( MODULE_RESRC *MOD )
