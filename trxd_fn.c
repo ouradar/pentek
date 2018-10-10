@@ -2731,7 +2731,7 @@ void updateTriggerInversionFlags ( MODULE_RESRC *MOD )
     int i;
     uint32_t mask = 0;
     for (i = 0; i < TRIG_COUNT; i++) {
-        mask |= ((1 & & MOD->systemPreferences->triggerInverse[i])) << i);
+        mask |= ((1 && MOD->systemPreferences->triggerInverse[i]) << i);
     }
     printf("Inversion mask = %04x\n", mask);
     //trigModuleMaskedInvert(MOD->trig, mask);
@@ -2880,19 +2880,27 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
 
 int makeWaveformX ( MODULE_RESRC *MOD )
 {
-    RKWaveform *X = NULL;
+    RKWaveform *waveform = NULL;
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         // Something that generates TFM around baseband, fc = 0.0
-         RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
     }
     else
     {
         // Somethign that generates TFM around IF
-         RKWaveform *waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
     }
     // Load to Pentek board
-    loadWaveform ( MOD, waveform );
+    if (waveform)
+    {
+        loadWaveform ( MOD, waveform );
+    }
+    else
+    {
+        RKLog ( "%s Unable to generate waveform.\n", MOD->name );
+        return 1;
+    }
 
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
