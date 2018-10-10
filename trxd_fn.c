@@ -2799,7 +2799,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     {
         MOD->trig->port [ j ].width = MOD->txGateCount + MOD->triggerPadding [ j ];
     }
-
+    
     if ( dutyCycle > MOD->systemPreferences->maximumDutyCycle  )
     {
         double newPRT = pulseWidthInSeconds / MOD->systemPreferences->maximumDutyCycle;
