@@ -102,16 +102,10 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     }
 
     // Always refresh trigger parameters
-    MODULE_RESRC *MOD = (MODULE_RESRC *)myRadar->transceiver;
-    uint32_t inverse = 0;
-    for (j = 0; j < TRIG_COUNT; j++) {
-        inverse |= ((1 & MOD->systemPreferences->triggerInverse[j]) << j);
-        MOD->trig->port[j].delay = MOD->systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
-        MOD->triggerPadding[j] = MOD->systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
+    if (myRadar->transceiver) {
+        MODULE_RESRC *MOD = (MODULE_RESRC *)myRadar->transceiver;
+        updateTriggerInversionFlags(MOD);
     }
-    RKLog("%s\n", RKVariableInString("Inverse", &inverse, RKValueTypeUInt32InHex));
-    //MOD->trig->inverse = inverse;
-    trigModuleUpdate(MOD->trig);
 }
 
 #pragma mark - Main Init, Exec and Free
@@ -156,7 +150,8 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         MOD->trig->port[j].delay = MOD->systemPreferences->triggerDelay[j];   // This is actual registers on the Gate array
         MOD->triggerPadding[j] = MOD->systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
     }
-    //RKLog("%s\n", RKVariableInString("Inverse", &inverse, RKValueTypeUInt32InHex));
+    RKLog("%s %s\n", MOD->name, RKVariableInString("InverseMask", &inverse, RKValueTypeUInt32InHex));
+    
     MOD->trig->inverse = inverse;
     trigModuleUpdate(MOD->trig);
 

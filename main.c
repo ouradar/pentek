@@ -318,9 +318,10 @@ int main(int argc, const char **argv) {
             usleep(50000);
         }
 
-        pthread_t tid;
+        pthread_t tid = (pthread_t)0;
 
-        if (systemPreferences->useCPITWT) {
+        // Launch a TWT monitor if tweeta health relay is connected
+        if (myRadar->healthRelay != NULL && systemPreferences->useCPITWT == true) {
             pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
         }
 
@@ -328,7 +329,7 @@ int main(int argc, const char **argv) {
 
         RKFileMonitorFree(preferenceFileMonitor);
 
-        if (systemPreferences->useCPITWT) {
+        if (tid) {
             pthread_join(tid, NULL);
         }
     }
