@@ -1,10 +1,7 @@
-UNAME := $(shell uname)
-UNAME_M := $(shell uname -m)
+KERNEL := $(shell uname)
+MACHINE := $(shell uname -m)
+KERNEL_VER := $(shell uname -v)
 GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
-
-$(info UNAME = $(shell echo -e "\033[38;5;15m")${UNAME}$(shell echo -e "\033[0m"))
-$(info UNAME_M = $(shell echo -e "\033[38;5;220m")${UNAME_M}$(shell echo -e "\033[0m"))
-$(info GIT_BRANCH = $(shell echo -e "\033[38;5;46m")${GIT_BRANCH}$(shell echo -e "\033[0m"))
 
 CFLAGS = -std=gnu99 -O2
 ifeq ($(GIT_BRANCH), beta)
@@ -31,22 +28,45 @@ endif
 
 PROGS = trxd
 
-ifeq ($(UNAME), Darwin)
-	CC = clang
-	CFLAGS += -D_DARWIN_C_SOURCE
-else
-	CC = gcc
+# The command echo from macOS and Ubuntu needs no -e
+ECHO_FLAG = -e
+ifneq (, $(findstring Darwin, $(KERNEL_VER)))
+	ECHO_FLAG =
+endif
+ifneq (, $(findstring Ubuntu, $(KERNEL_VER)))
+	ECHO_FLAG =
 endif
 
-trxd: main.c trxd.c trxd.h trxd_fn.h trxd_fn.c trxd_trig.h trxd_trig.c
+ifeq ($(KERNEL), Darwin)
+	# Mac OS X
+	CC = clang
+	CFLAGS += -D_DARWIN_C_SOURCE -Wno-deprecated-declarations
+else
+	# Old Debian
+	ifeq ($(MACHINE), i686)
+		CFLAGS += -D_GNU_SOURCE -D_EXPLICIT_INTRINSIC -msse -msse2 -msse3 -msse4 -msse4.1
+		LDFLAGS += -L /usr/lib64
+	else
+		CFLAGS += -D_GNU_SOURCE
+		LDFLAGS += -L /usr/lib64
+	endif
+endif
+
+showinfo:
+	@echo $(ECHO_FLAG) "KERNEL_VER = \033[38;5;15m$(KERNEL_VER)\033[0m"
+	@echo $(ECHO_FLAG) "KERNEL = \033[38;5;15m$(KERNEL)\033[0m"
+	@echo $(ECHO_FLAG) "MACHINE = \033[38;5;220m$(MACHINE)\033[0m"
+	@echo $(ECHO_FLAG) "GIT_BRANCH = \033[38;5;46m$(GIT_BRANCH)\033[0m"
+
+trxd: main.c trxd.c trxd.h trxd_fn.h trxd_fn.c trxd_trig.h trxd_trig.c trxd_pref.h trxd_pref.c
 ifdef READYFLOW_71620_LINUX
-	@echo -e "\033[38;5;203m$@\033[0m"
+	@echo $(ECHO_FLAG) "\033[38;5;203m$@\033[0m"
 	$(CC) $(TRXD_CFLAGS) -o $@ $< $(TRXD_LDFLAGS)
 else
 	@echo Not a Transceiver ... skipping trxd
 endif
 
-all: $(PROGS)
+all: showinfo $(PROGS)
 
 clean:
 	rm -f *.o *.a
