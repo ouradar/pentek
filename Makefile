@@ -5,7 +5,7 @@ GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 
 CFLAGS = -std=gnu99 -O2
 ifeq ($(GIT_BRANCH), beta)
-CFLAGS += -ggdb
+	CFLAGS += -ggdb
 endif
 
 CFLAGS += -march=native -mfpmath=sse -Wall -Wno-unknown-pragmas
@@ -28,6 +28,16 @@ endif
 
 PROGS = trxd
 
+CC = gcc
+# Old Debian
+ifeq ($(MACHINE), i686)
+	CFLAGS += -D_GNU_SOURCE -D_EXPLICIT_INTRINSIC -msse -msse2 -msse3 -msse4 -msse4.1
+	LDFLAGS += -L /usr/lib64
+else
+	CFLAGS += -D_GNU_SOURCE
+	LDFLAGS += -L /usr/lib64
+endif
+
 # The command echo from macOS and Ubuntu needs no -e
 ECHO_FLAG = -e
 ifneq (, $(findstring Darwin, $(KERNEL_VER)))
@@ -37,26 +47,7 @@ ifneq (, $(findstring Ubuntu, $(KERNEL_VER)))
 	ECHO_FLAG =
 endif
 
-ifeq ($(KERNEL), Darwin)
-	# Mac OS X
-	CC = clang
-	CFLAGS += -D_DARWIN_C_SOURCE -Wno-deprecated-declarations
-else
-	# Old Debian
-	ifeq ($(MACHINE), i686)
-		CFLAGS += -D_GNU_SOURCE -D_EXPLICIT_INTRINSIC -msse -msse2 -msse3 -msse4 -msse4.1
-		LDFLAGS += -L /usr/lib64
-	else
-		CFLAGS += -D_GNU_SOURCE
-		LDFLAGS += -L /usr/lib64
-	endif
-endif
-
-showinfo:
-	@echo $(ECHO_FLAG) "KERNEL_VER = \033[38;5;15m$(KERNEL_VER)\033[0m"
-	@echo $(ECHO_FLAG) "KERNEL = \033[38;5;15m$(KERNEL)\033[0m"
-	@echo $(ECHO_FLAG) "MACHINE = \033[38;5;220m$(MACHINE)\033[0m"
-	@echo $(ECHO_FLAG) "GIT_BRANCH = \033[38;5;46m$(GIT_BRANCH)\033[0m"
+all: showinfo $(PROGS)
 
 trxd: main.c trxd.c trxd.h trxd_fn.h trxd_fn.c trxd_trig.h trxd_trig.c trxd_pref.h trxd_pref.c
 ifdef READYFLOW_71620_LINUX
@@ -66,7 +57,11 @@ else
 	@echo Not a Transceiver ... skipping trxd
 endif
 
-all: showinfo $(PROGS)
+showinfo:
+	@echo $(ECHO_FLAG) "KERNEL_VER = \033[38;5;15m$(KERNEL_VER)\033[0m"
+	@echo $(ECHO_FLAG) "KERNEL = \033[38;5;15m$(KERNEL)\033[0m"
+	@echo $(ECHO_FLAG) "MACHINE = \033[38;5;220m$(MACHINE)\033[0m"
+	@echo $(ECHO_FLAG) "GIT_BRANCH = \033[38;5;46m$(GIT_BRANCH)\033[0m"
 
 clean:
 	rm -f *.o *.a
