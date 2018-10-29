@@ -6,6 +6,7 @@
 // 1.4.5 - 10/29/2018
 //       - Inversion flags of triggers
 //       - Adopted RadarKit 2.0.3
+//       - Moment method can be changed on the fly using dm[0-4]
 //
 // 1.4.4 - 10/01/2018
 //       - Adopted RadarKit 2.0.2
