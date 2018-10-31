@@ -232,7 +232,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'h':
             if (feedback == NULL) {
-                return -1;
+                return RKResultFailedToExecuteCommand;
             }
             k = sprintf(MOD->response,
                         UNDERLINE("b") " - sets the push button event.\n"
@@ -265,7 +265,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "             [WWW] is assumed 1 if not supplied.\n"
                         "        e.g.,\n"
                         "            s1 - 1-us pulse.\n"
-                        RKEOL);
+                        );
             break;
 
         case 'n':
@@ -656,7 +656,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             RKLog("%s %s\n", MOD->name, MOD->response);
         }
     }
-    return 0;
+    return RKResultSuccess;
 }
 
 int pentekTransceiverFree(RKTransceiver transceiver) {
