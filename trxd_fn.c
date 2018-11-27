@@ -1820,12 +1820,13 @@ static void *moduleInitInBackground ( void *in )
         if ( k )
         {
             RKLog ( ">%s Info. ADC [%d] decimation [%d] reset to %d   fs = %s MHz",
-                   MOD->name, i, actualDecimation, RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
+                   MOD->name, i, actualDecimation,
+                   RKFloatToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
         }
         else if ( MOD->systemPreferences->verbose )
         {
             RKLog ( ">%s ADC [%d] decimation x%s   fs = %s MHz   (x%s, x%s)\n",
-                   MOD->name, i, RKIntegerToCommaStyleString ( MOD->systemPreferences->ddcDecimation ), RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
+                   MOD->name, i, RKIntegerToCommaStyleString ( MOD->systemPreferences->ddcDecimation ), RKFloatToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
                    MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ) : "-",
                    MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) : "-");
         }
