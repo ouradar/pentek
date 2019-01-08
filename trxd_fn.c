@@ -2885,7 +2885,7 @@ int makeWaveformX ( MODULE_RESRC *MOD )
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         // Something that generates TFM around baseband, fc = 0.0
-         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6, 50.0f );
     }
     else
     {
@@ -2987,6 +2987,13 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+    }
+    else if ( name [0] == 'x' )
+    {
+        // TFM
+        makeWaveformX ( MOD );
+        RKLog ( "%s Waveform X - TFM\n", MOD->name );
+        sprintf ( MOD->response, "ACK Waveform X" RKEOL, name );
     }
     else
     {
