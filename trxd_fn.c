@@ -2885,12 +2885,12 @@ int makeWaveformX ( MODULE_RESRC *MOD )
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         // Something that generates TFM around baseband, fc = 0.0
-         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6, 50.0f );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6, 50.0e-6f );
     }
     else
     {
         // Somethign that generates TFM around IF
-         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6, 50.0e-6f );
     }
     // Load to Pentek board
     if (waveform)
@@ -2988,7 +2988,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
     }
-    else if ( name [0] == 'x' )
+    else if ( name [ 0 ] == 'x' )
     {
         // TFM
         makeWaveformX ( MOD );
