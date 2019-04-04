@@ -3,8 +3,11 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.4.7 - 4/4/2019
+//       - Adopted RadarKit 2.1.3
+//
 // 1.4.6 - 11/30/2018
-//       -
+//       - Bug fixes
 //
 // 1.4.5 - 10/29/2018
 //       - Inversion flags of triggers
