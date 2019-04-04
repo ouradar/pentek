@@ -35,6 +35,7 @@
 		B569CDF620C06BF300D862A8 /* trxd_pref.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_pref.h; sourceTree = "<group>"; };
 		B56A7CEB1C0FA07F00133ACF /* trxd_num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_num.h; sourceTree = "<group>"; };
 		B57087631E84338E0048C90D /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
+		B571E00021AC380E004DCC64 /* pref.nov.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.nov.conf; sourceTree = "<group>"; };
 		B57641D11FD98D9F00E92B3E /* pref.px1000.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.px1000.conf; sourceTree = "<group>"; };
 		B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.raxpol.conf; sourceTree = "<group>"; };
 		B588FFEA1E4B6F9C008FF8FA /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
@@ -68,6 +69,7 @@
 				B57641D11FD98D9F00E92B3E /* pref.px1000.conf */,
 				B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */,
 				B5571C1B2034BB72004582D4 /* pref.px10k.conf */,
+				B571E00021AC380E004DCC64 /* pref.nov.conf */,
 				B5E986B21B828E2B00E9B158 /* devinfo.h */,
 				B56A7CEB1C0FA07F00133ACF /* trxd_num.h */,
 				B5A25C961D50DEE600C3C70D /* trxd_trig.h */,

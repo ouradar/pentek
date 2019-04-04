@@ -1820,12 +1820,13 @@ static void *moduleInitInBackground ( void *in )
         if ( k )
         {
             RKLog ( ">%s Info. ADC [%d] decimation [%d] reset to %d   fs = %s MHz",
-                   MOD->name, i, actualDecimation, RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
+                   MOD->name, i, actualDecimation,
+                   RKFloatToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ) );
         }
         else if ( MOD->systemPreferences->verbose )
         {
             RKLog ( ">%s ADC [%d] decimation x%s   fs = %s MHz   (x%s, x%s)\n",
-                   MOD->name, i, RKIntegerToCommaStyleString ( MOD->systemPreferences->ddcDecimation ), RKIntegerToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
+                   MOD->name, i, RKIntegerToCommaStyleString ( MOD->systemPreferences->ddcDecimation ), RKFloatToCommaStyleString ( 1.0e-6 * MOD->p716xGlobalParams.clockAFreq / actualDecimation ),
                    MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE1 ].decimation ) : "-",
                    MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ? RKIntegerToCommaStyleString ( MOD->p716xDdcParams [ i ].stage [ P716x_DDC_STAGE2 ].decimation ) : "-");
         }
@@ -2884,12 +2885,12 @@ int makeWaveformX ( MODULE_RESRC *MOD )
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         // Something that generates TFM around baseband, fc = 0.0
-         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 0.0, 4.0e6, 50.0e-6f );
     }
     else
     {
         // Somethign that generates TFM around IF
-         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6 );
+         waveform = RKWaveformInitAsTimeFrequencyMultiplexing ( MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz, 4.0e6, 50.0e-6f );
     }
     // Load to Pentek board
     if (waveform)
@@ -2986,6 +2987,13 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
         RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
         sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+    }
+    else if ( name [ 0 ] == 'x' )
+    {
+        // TFM
+        makeWaveformX ( MOD );
+        RKLog ( "%s Waveform X - TFM\n", MOD->name );
+        sprintf ( MOD->response, "ACK Waveform X" RKEOL, name );
     }
     else
     {
