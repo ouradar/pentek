@@ -16,6 +16,7 @@
 // 1.4.5 - 10/29/2018
 //       - Inversion flags of triggers
 //       - Adopted RadarKit 2.0.3
+//       - Moment method can be changed on the fly using dm[0-4]
 //
 // 1.4.4 - 10/01/2018
 //       - Adopted RadarKit 2.0.2
@@ -102,7 +103,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "1.4.6" TRXD_BRANCH
+#define TRXD_VERSION                "1.4.5" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
