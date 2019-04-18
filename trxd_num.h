@@ -3,6 +3,10 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.4.8 - 4/20/2019
+//       - Updated XMC 12v thresholds to be +/- 10%, 15% and 20%.
+//       - Bug fixes
+//
 // 1.4.7 - 4/4/2019
 //       - Adopted RadarKit 2.1.3
 //
