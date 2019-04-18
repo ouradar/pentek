@@ -3,12 +3,8 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
-// 1.4.8 - 4/18/2019
-//       - Transmit default waveform at start instead of s01
-//       - Adopted RadarKit 2.1.3
-//
 // 1.4.7 - 4/4/2019
-//       - Adopted RadarKit 2.1.2
+//       - Adopted RadarKit 2.1.3
 //
 // 1.4.6 - 11/30/2018
 //       - Bug fixes
