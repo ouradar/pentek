@@ -1910,8 +1910,8 @@ static void *moduleInitInBackground ( void *in )
     startBoardMonitor ( MOD );
 
     startPulseMonitor ( MOD );
-
-    transmitWaveform ( MOD, "s01" );
+    
+    transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform );
 
     disableTransmitTriggers ( MOD );
 
