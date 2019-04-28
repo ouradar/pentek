@@ -167,7 +167,7 @@ host marina
 Once these are added, you can login to the radar main host through the host alias. For example,
 
 ```shell
-ssh diana
+ssh anastasia
 ```
 
 gets you into the main host of PX-1000, named `anastasia`.
