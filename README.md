@@ -71,10 +71,11 @@ OPTIONS:
      stored in the folder where the transceiver program resides. These options
      are provided as a means to quickly override some of them for quick tests.
 
-  -c (--core) P,M (no space before or after ,)
-         Sets the number of threads for pulse compression to P
-         and the number of threads for moment product generator to M.
-         If not specified, the default core counts are 8 / 4.
+  -c (--core) P,M,F (no space before or after ,)
+         Sets the number of threads for pulse compression to P, the number of
+         threads for moment product generator to M, and the number of threads
+         for ring filter to F.
+         If not specified, the default core counts are 8 / 4 / 2.
 
   -f (--prf) value
          Sets the default PRF to value
@@ -92,11 +93,11 @@ OPTIONS:
 
   -p (--pedzy-host)
          Sets the host of pedzy pedestal controller.
-         This option overrids the host specified in configuration file.
+         This option overrides the host specified in configuration file.
 
   -t (--tweeta-host)
          Sets the host of tweeta health relay.
-         This option overrids the host specified in configuration file.
+         This option overrides the host specified in configuration file.
 
   -s (--system) level
          Overrides the system to one of the following levels:
