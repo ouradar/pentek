@@ -1896,12 +1896,16 @@ static void *moduleInitInBackground ( void *in )
         }
     }
 
-    if ( MOD->systemPreferences->defaultPRF > 0 ) {
-        if ( MOD->radar->desc.initFlags & RKInitFlagVeryVeryVerbose ) {
+    if ( MOD->systemPreferences->defaultPRF > 0 )
+    {
+        if ( MOD->radar->desc.initFlags & RKInitFlagVeryVeryVerbose )
+        {
             RKLog ( ">%s prf = %s Hz", MOD->name, RKIntegerToCommaStyleString ( MOD->systemPreferences->defaultPRF ) );
         }
         setPRT ( MOD, 1.0 / MOD->systemPreferences->defaultPRF );
-    } else {
+    }
+    else
+    {
         setPRT ( MOD, 0.01 );
     }
 
@@ -1911,7 +1915,11 @@ static void *moduleInitInBackground ( void *in )
 
     startPulseMonitor ( MOD );
     
-    transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform );
+    if ( transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform ) )
+    {
+        RKLog ( "Info. Fall back to s01 ...\n" );
+        transmitWaveform ( MOD, "s01" );
+    }
 
     disableTransmitTriggers ( MOD );
 
@@ -2789,8 +2797,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     
     if ( pulseWidthInSeconds > MOD->systemPreferences->maximumPulsewidth )
     {
-        RKLog ( "%s Waveform pulsewidth exceeds the limit.  %.2f us > %.2 us limit.\n", MOD->name, 1.0e6 * pulseWidthInSeconds, 1.0e6f * MOD->systemPreferences->maximumPulsewidth );
-        RKLog ( "%s Waveform not loaded.\n", MOD->name );
+        RKLog ( "%s Error. Waveform pulsewidth exceeds the limit.  %.2f us > %.2f us limit.\n", MOD->name, 1.0e6 * pulseWidthInSeconds, 1.0e6f * MOD->systemPreferences->maximumPulsewidth );
+        RKLog ( "%s Error. Waveform not loaded.\n", MOD->name );
         return 2;
     }
 
@@ -2860,7 +2868,11 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     }
 
     // Load to Pentek board
-    loadWaveform ( MOD, waveform );
+    int r = loadWaveform ( MOD, waveform );
+    if ( r != 0 )
+    {
+        return 1;
+    }
 
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
@@ -2890,7 +2902,11 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     }
 
     // Load to Pentek board
-    loadWaveform ( MOD, waveform );
+    int r = loadWaveform ( MOD, waveform );
+    if ( r != 0 )
+    {
+        return 1;
+    }
 
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
@@ -2920,7 +2936,11 @@ int makeWaveformX ( MODULE_RESRC *MOD )
     // Load to Pentek board
     if (waveform)
     {
-        loadWaveform ( MOD, waveform );
+        int r = loadWaveform ( MOD, waveform );
+        if ( r != 0 )
+        {
+            return 1;
+        }
     }
     else
     {
@@ -2952,7 +2972,7 @@ int makeWaveformX ( MODULE_RESRC *MOD )
 int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 {
     char bb [ 3 ], hh [ 3 ];
-    int hops;
+    int r, hops;
     double bandwidth, pulsewidth;
 
     // strncpy does not insert '\0'
@@ -3027,7 +3047,11 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
         if ( fileWaveform )
         {
-            loadWaveform ( MOD, fileWaveform );
+            r = loadWaveform ( MOD, fileWaveform );
+            if ( r != 0 )
+            {
+                return 1;
+            }
             if ( !MOD->systemPreferences->useDigitalUpConverter )
             {
                 RKWaveformDownConvert ( fileWaveform );
