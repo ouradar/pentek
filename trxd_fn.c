@@ -2999,9 +2999,17 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         {
             pulsewidth = 0.5;
         }
-        makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
-        RKLog ( "%s Waveform '%s' --> Frequency Hopping %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
-        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
+        r = makeHops ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, hops );
+        if (r)
+        {
+            RKLog ( "%s Waveform unchanged.\n", MOD->name );
+            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
+        }
+        else
+        {
+            RKLog ( "%s Waveform '%s' --> Frequency Hopping %.0f MHz in %d hops %.1f us\n", MOD->name, name, bandwidth, hops, pulsewidth );
+            sprintf ( MOD->response, "ACK. Waveform '%s' --> %.0f MHz / %d hops %.1f us." RKEOL, name, bandwidth, hops, pulsewidth );
+        }
     }
     else if ( name [ 0 ] == 'w' )
     {
@@ -3012,9 +3020,17 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         // Rectangular Single Tone
         strncpy ( bb, name + 1, 3 );            // [WWW]
         pulsewidth = atof ( bb );
-        makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
-        RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
-        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        r = makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
+        if (r)
+        {
+            RKLog ( "%s Waveform unchanged.\n", MOD->name );
+            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
+        }
+        else
+        {
+            RKLog ( "%s Waveform '%s' --> Single Tone %.1f us\n", MOD->name, name, pulsewidth );
+            sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        }
     }
     else if ( name [ 0 ] == 'q' )
     {
@@ -3029,16 +3045,32 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         {
             pulsewidth = 1.0;
         }
-        makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
-        RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
-        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+        r = makeLFM ( MOD, 1.0e6 * bandwidth, 1.0e-6 * pulsewidth, 0 );
+        if (r)
+        {
+            RKLog ( "%s Waveform unchanged.\n", MOD->name );
+            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
+        }
+        else
+        {
+            RKLog ( "%s Waveform '%s' --> Linear Frequency Modulation  %.1f MHz %.1f us\n", MOD->name, name, bandwidth, pulsewidth );
+            sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f MHz %.1f us." RKEOL, name, bandwidth, pulsewidth );
+        }
     }
     else if ( name [ 0 ] == 'x' )
     {
         // TFM
-        makeWaveformX ( MOD );
-        RKLog ( "%s Waveform X - TFM\n", MOD->name );
-        sprintf ( MOD->response, "ACK Waveform X" RKEOL, name );
+        r = makeWaveformX ( MOD );
+        if (r)
+        {
+            RKLog ( "%s Waveform unchanged.\n", MOD->name );
+            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
+        }
+        else
+        {
+            RKLog ( "%s Waveform X - TFM\n", MOD->name );
+            sprintf ( MOD->response, "ACK. Waveform X." RKEOL, name );
+        }
     }
     else
     {
@@ -3050,6 +3082,8 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
             r = loadWaveform ( MOD, fileWaveform );
             if ( r != 0 )
             {
+                RKLog ( "%s Waveform unchanged.\n", MOD->name );
+                sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
                 return 1;
             }
             if ( !MOD->systemPreferences->useDigitalUpConverter )
