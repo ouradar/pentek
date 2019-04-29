@@ -4,7 +4,9 @@
 //  Created by Boon Leng Cheong on 12/2/15.
 //
 // 1.4.9 - 4/30/2019
-//       - Added
+//       - Added MaximumPulsewidth to preference
+//       - Added RecorderDataLimitGB to preference
+//       - Added core-count option for ring filter engine
 //
 // 1.4.8 - 4/20/2019
 //       - Updated XMC 12v thresholds to be +/- 10%, 15% and 20%.
