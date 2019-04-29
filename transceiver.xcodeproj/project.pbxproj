@@ -1,0 +1,378 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B562E5B81BFBCA9700640044 /* trxd_fn.c in Sources */ = {isa = PBXBuildFile; fileRef = B562E5B71BFBCA9700640044 /* trxd_fn.c */; };
+		B569CDF720C06BF300D862A8 /* trxd_pref.c in Sources */ = {isa = PBXBuildFile; fileRef = B569CDF520C06BF300D862A8 /* trxd_pref.c */; };
+		B588FFEB1E4B6F9C008FF8FA /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = B588FFEA1E4B6F9C008FF8FA /* main.c */; };
+		B5A25C971D50DEE600C3C70D /* trxd_trig.c in Sources */ = {isa = PBXBuildFile; fileRef = B5A25C951D50DEE600C3C70D /* trxd_trig.c */; };
+		B5E986AF1B82714100E9B158 /* trxd.c in Sources */ = {isa = PBXBuildFile; fileRef = B5C62AA91B7E7A1A0050ADD2 /* trxd.c */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B5E986A71B82712600E9B158 /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = /usr/share/man/man1/;
+			dstSubfolderSpec = 0;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B5109E4D1BEABA74004EC812 /* trxd_fn.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_fn.h; sourceTree = "<group>"; };
+		B5571C1B2034BB72004582D4 /* pref.px10k.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.px10k.conf; sourceTree = "<group>"; };
+		B561BF4B1FED47E100EEBB97 /* pref.example.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.example.conf; sourceTree = "<group>"; };
+		B562E5B71BFBCA9700640044 /* trxd_fn.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_fn.c; sourceTree = "<group>"; };
+		B569CDF520C06BF300D862A8 /* trxd_pref.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_pref.c; sourceTree = "<group>"; };
+		B569CDF620C06BF300D862A8 /* trxd_pref.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_pref.h; sourceTree = "<group>"; };
+		B56A7CEB1C0FA07F00133ACF /* trxd_num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_num.h; sourceTree = "<group>"; };
+		B57087631E84338E0048C90D /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
+		B571E00021AC380E004DCC64 /* pref.nov.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.nov.conf; sourceTree = "<group>"; };
+		B57641D11FD98D9F00E92B3E /* pref.px1000.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.px1000.conf; sourceTree = "<group>"; };
+		B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */ = {isa = PBXFileReference; lastKnownFileType = text; path = pref.raxpol.conf; sourceTree = "<group>"; };
+		B588FFEA1E4B6F9C008FF8FA /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
+		B5A25C951D50DEE600C3C70D /* trxd_trig.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = trxd_trig.c; sourceTree = "<group>"; };
+		B5A25C961D50DEE600C3C70D /* trxd_trig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = trxd_trig.h; sourceTree = "<group>"; };
+		B5C62AA81B7E79180050ADD2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		B5C62AA91B7E7A1A0050ADD2 /* trxd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = trxd.c; sourceTree = "<group>"; };
+		B5C62AAA1B7E7A5C0050ADD2 /* Makefile */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.make; path = Makefile; sourceTree = "<group>"; usesTabs = 1; };
+		B5E986A91B82712600E9B158 /* trxd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = trxd; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5E986B01B82777900E9B158 /* trxd.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = trxd.h; sourceTree = "<group>"; };
+		B5E986B21B828E2B00E9B158 /* devinfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = devinfo.h; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B5E986A61B82712600E9B158 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B5C62AA11B7E78FD0050ADD2 = {
+			isa = PBXGroup;
+			children = (
+				B5C62AAA1B7E7A5C0050ADD2 /* Makefile */,
+				B5C62AA81B7E79180050ADD2 /* README.md */,
+				B561BF4B1FED47E100EEBB97 /* pref.example.conf */,
+				B57641D11FD98D9F00E92B3E /* pref.px1000.conf */,
+				B57641D21FD98D9F00E92B3E /* pref.raxpol.conf */,
+				B5571C1B2034BB72004582D4 /* pref.px10k.conf */,
+				B571E00021AC380E004DCC64 /* pref.nov.conf */,
+				B5E986B21B828E2B00E9B158 /* devinfo.h */,
+				B56A7CEB1C0FA07F00133ACF /* trxd_num.h */,
+				B5A25C961D50DEE600C3C70D /* trxd_trig.h */,
+				B5A25C951D50DEE600C3C70D /* trxd_trig.c */,
+				B569CDF620C06BF300D862A8 /* trxd_pref.h */,
+				B569CDF520C06BF300D862A8 /* trxd_pref.c */,
+				B5109E4D1BEABA74004EC812 /* trxd_fn.h */,
+				B562E5B71BFBCA9700640044 /* trxd_fn.c */,
+				B5E986B01B82777900E9B158 /* trxd.h */,
+				B5C62AA91B7E7A1A0050ADD2 /* trxd.c */,
+				B588FFEA1E4B6F9C008FF8FA /* main.c */,
+				B57087631E84338E0048C90D /* scripts */,
+				B5E986AA1B82712600E9B158 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B5E986AA1B82712600E9B158 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B5E986A91B82712600E9B158 /* trxd */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B5E986A81B82712600E9B158 /* trxd */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5E986AC1B82712600E9B158 /* Build configuration list for PBXNativeTarget "trxd" */;
+			buildPhases = (
+				B5E986A51B82712600E9B158 /* Sources */,
+				B5E986A61B82712600E9B158 /* Frameworks */,
+				B5E986A71B82712600E9B158 /* CopyFiles */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = trxd;
+			productName = trxd;
+			productReference = B5E986A91B82712600E9B158 /* trxd */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B5C62AA21B7E78FD0050ADD2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 0940;
+				TargetAttributes = {
+					B5E986A81B82712600E9B158 = {
+						CreatedOnToolsVersion = 7.0;
+					};
+				};
+			};
+			buildConfigurationList = B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_px10k" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = English;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = B5C62AA11B7E78FD0050ADD2;
+			productRefGroup = B5E986AA1B82712600E9B158 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B5E986A81B82712600E9B158 /* trxd */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B5E986A51B82712600E9B158 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B569CDF720C06BF300D862A8 /* trxd_pref.c in Sources */,
+				B588FFEB1E4B6F9C008FF8FA /* main.c in Sources */,
+				B5A25C971D50DEE600C3C70D /* trxd_trig.c in Sources */,
+				B5E986AF1B82714100E9B158 /* trxd.c in Sources */,
+				B562E5B81BFBCA9700640044 /* trxd_fn.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B5C62AA61B7E78FD0050ADD2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					../ReadyFlow/71620/linux/4.1/include,
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"${HOME}/Developer/pentek/include",
+					"${HOME}/Developer/pentek/x86_64/include",
+					../radarkit/headers,
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+					"-I",
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"-I",
+					../ReadyFlow/71620/linux/4.1/include,
+				);
+			};
+			name = Debug;
+		};
+		B5C62AA71B7E78FD0050ADD2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					../ReadyFlow/71620/linux/4.1/include,
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"${HOME}/Developer/pentek/include",
+					"${HOME}/Developer/pentek/x86_64/include",
+					../radarkit/headers,
+				);
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+					"-I",
+					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					"-I",
+					../ReadyFlow/71620/linux/4.1/include,
+				);
+			};
+			name = Release;
+		};
+		B5E986AD1B82712600E9B158 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = "$(inherited)";
+				MACOSX_DEPLOYMENT_TARGET = 10.11;
+				MTL_ENABLE_DEBUG_INFO = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		B5E986AE1B82712600E9B158 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = "$(inherited)";
+				MACOSX_DEPLOYMENT_TARGET = 10.11;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				OTHER_CFLAGS = (
+					"-DLINUX",
+					"-DP71620",
+					"-DP716x_LNX64_LE",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_px10k" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5C62AA61B7E78FD0050ADD2 /* Debug */,
+				B5C62AA71B7E78FD0050ADD2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B5E986AC1B82712600E9B158 /* Build configuration list for PBXNativeTarget "trxd" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5E986AD1B82712600E9B158 /* Debug */,
+				B5E986AE1B82712600E9B158 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B5C62AA21B7E78FD0050ADD2 /* Project object */;
+}
