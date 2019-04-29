@@ -2874,11 +2874,11 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
 
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
-        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, pulsewidth, bandwidth );
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
     }
     else
     {
-        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz - 0.5 * bandwidth, pulsewidth, bandwidth );
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz - 0.5 * bandwidth, bandwidth );
     }
 
     // Load to Pentek board

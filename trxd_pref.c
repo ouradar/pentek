@@ -347,7 +347,10 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
                 exit(EXIT_SUCCESS);
                 break;
             case 'c':
-                sscanf(optarg, "%d,%d", &systemPreferences->coresForPulseCompression, &systemPreferences->coresForMomentProcessor);
+                sscanf(optarg, "%d,%d,%d",
+                       &systemPreferences->coresForPulseCompression,
+                       &systemPreferences->coresForMomentProcessor,
+                       &systemPreferences->coresForPulseRingFilter);
                 break;
             case 'f':
                 systemPreferences->defaultPRF = (int)atof(optarg);

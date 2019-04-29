@@ -1,4 +1,4 @@
-PX-10k Transceiver Software
+Transceiver Software
 ===
 
 The main program to operate the Pentek [Model 78621] digital transceiver board. This a PCIe variant of the 71621 digital transceiver, which utilizes a Virtex-6 FPGA. This software is hardware specific. In order to use the trigger module, a custom FPGA bit stream [p71621-mod] must be loaded to the main board (using the Pentek supplied flash load utility).
