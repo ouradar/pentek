@@ -32,6 +32,18 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
             RKLog("Setting disk usage limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderDataLimitGB * (unsigned long)(1 << 30)));
             RKFileManagerSetDiskUsageLimit(myRadar->fileManager, systemPreferences->recorderDataLimitGB * (unsigned long)(1 << 30));
         }
+        if (systemPreferences->recorderRawDataLimitGB) {
+            RKLog("Setting recorder raw data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderRawDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetRawDataLimit(myRadar->fileManager, systemPreferences->recorderRawDataLimitGB * (unsigned long)(1 << 30));
+        }
+        if (systemPreferences->recorderMomentDataLimitGB) {
+            RKLog("Setting recorder moment data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderMomentDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetMomentDataLimit(myRadar->fileManager, systemPreferences->recorderMomentDataLimitGB * (unsigned long)(1 << 30));
+        }
+        if (systemPreferences->recorderHealthDataLimitGB) {
+            RKLog("Setting recorder health data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetHealthDataLimit(myRadar->fileManager, systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30));
+        }
         if (systemPreferences->doNotWrite) {
             RKSetDoNotWrite(myRadar, true);
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
