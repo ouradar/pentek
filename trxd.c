@@ -18,7 +18,7 @@ RKRadar *myRadar = NULL;
 void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     int k;
-
+    
     // Some parameters before the radar is live
     if (!myRadar->active) {
         RKSetProcessingCoreCounts(myRadar,
@@ -27,6 +27,22 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                                   systemPreferences->coresForMomentProcessor);
         if (!systemPreferences->recordRawData) {
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
+        }
+        if (systemPreferences->recorderDataLimitGB) {
+            RKLog("Setting disk usage limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetDiskUsageLimit(myRadar->fileManager, systemPreferences->recorderDataLimitGB * (unsigned long)(1 << 30));
+        }
+        if (systemPreferences->recorderRawDataLimitGB) {
+            RKLog("Setting recorder raw data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderRawDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetRawDataLimit(myRadar->fileManager, systemPreferences->recorderRawDataLimitGB * (unsigned long)(1 << 30));
+        }
+        if (systemPreferences->recorderMomentDataLimitGB) {
+            RKLog("Setting recorder moment data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderMomentDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetMomentDataLimit(myRadar->fileManager, systemPreferences->recorderMomentDataLimitGB * (unsigned long)(1 << 30));
+        }
+        if (systemPreferences->recorderHealthDataLimitGB) {
+            RKLog("Setting recorder health data limit to %s B ...\n", RKIntegerToCommaStyleString(systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30)));
+            RKFileManagerSetHealthDataLimit(myRadar->fileManager, systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30));
         }
         if (systemPreferences->doNotWrite) {
             RKSetDoNotWrite(myRadar, true);
@@ -37,6 +53,17 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         }
     }
 
+    // Pulse ring filter
+    if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical1, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e2") || !strcasecmp(systemPreferences->ringFilter, "elliptical2")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical2, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e3") || !strcasecmp(systemPreferences->ringFilter, "elliptical3")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical3, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
+        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical4, 0);
+    }
+    
     // Moment methods
     if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
         int lagChoice = atoi(systemPreferences->momentMethod + 8);
@@ -63,17 +90,6 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     }
     RKConcludeWaveformCalibrations(myRadar);
     
-    // Pulse ring filter
-    if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical1, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e2") || !strcasecmp(systemPreferences->ringFilter, "elliptical2")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical2, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e3") || !strcasecmp(systemPreferences->ringFilter, "elliptical3")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical3, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical4, 0);
-    }
-
     // Update config
     RKAddConfig(myRadar,
                 RKConfigKeyPRF, systemPreferences->defaultPRF,

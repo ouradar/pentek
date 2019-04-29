@@ -120,18 +120,19 @@
 		B5C62AA21B7E78FD0050ADD2 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastUpgradeCheck = 0940;
+				LastUpgradeCheck = 1020;
 				TargetAttributes = {
 					B5E986A81B82712600E9B158 = {
 						CreatedOnToolsVersion = 7.0;
 					};
 				};
 			};
-			buildConfigurationList = B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_px10k" */;
+			buildConfigurationList = B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_transceiver" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = English;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				English,
 				en,
 			);
 			mainGroup = B5C62AA11B7E78FD0050ADD2;
@@ -163,6 +164,7 @@
 		B5C62AA61B7E78FD0050ADD2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -214,6 +216,7 @@
 		B5C62AA71B7E78FD0050ADD2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -354,7 +357,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_px10k" */ = {
+		B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_transceiver" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B5C62AA61B7E78FD0050ADD2 /* Debug */,
