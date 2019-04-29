@@ -30,11 +30,16 @@ typedef struct system_preferences {
     bool                     useDigitalUpConverter;
     float                    intermediateFrequencyMHz;
     float                    maximumDutyCycle;
+    float                    maximumPulsewidth;
     bool                     useLEDButton;
     bool                     useCPITWT;
     bool                     useXLNPowerSupply;
     float                    FPGAFrequencyMHz;
     float                    loopbackOffsetNs;
+    unsigned int             recorderDataLimitGB;
+    unsigned int             recorderRawDataLimitGB;
+    unsigned int             recorderMomentDataLimitGB;
+    unsigned int             recorderHealthDataLimitGB;
     unsigned int             ddcDecimation;
     unsigned int             rangeGateCapacity;
     unsigned int             defaultPRF;

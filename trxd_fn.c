@@ -2764,8 +2764,9 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     if ( waveform->count > NUM_TX_DMA_BUFS )
     {
         RKLog ( "%s Error. Cannot fit %d waveforms in TX buffer.\n", MOD->name );
-        MOD->exitCode = TRXD_EXIT_CODE_TOO_MANY_WAVEFORMS;
-        return moduleFree ( MOD );
+        //MOD->exitCode = TRXD_EXIT_CODE_TOO_MANY_WAVEFORMS;
+        //return moduleFree ( MOD );
+        return 1;
     }
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
@@ -2774,16 +2775,23 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
     MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation;
 
-    double pulseWidthInSeconds = ( double ) MOD->txGateCount / MOD->p716xGlobalParams.clockBFreq;
-    double pulseWidthInKilometers = ( double ) MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq;
-    double dutyCycle = pulseWidthInSeconds / MIN(MOD->prt_1, MOD->prt_2 );
+    float pulseWidthInSeconds = ( float ) MOD->txGateCount / MOD->p716xGlobalParams.clockBFreq;
+    float pulseWidthInKilometers = ( float ) MOD->txGateCount * 1.5e5f / MOD->p716xGlobalParams.clockBFreq;
+    float dutyCycle = pulseWidthInSeconds / MIN(MOD->prt_1, MOD->prt_2 );
     if ( MOD->systemPreferences->verbose )
     {
         RKLog ( "%s Expected pulsewidth = " UNDERLINE ( "%.2f us" ) " / " UNDERLINE ( "%.2f km" ) "\n",
-              MOD->name, 1.0e6 * pulseWidthInSeconds, pulseWidthInKilometers );
+              MOD->name, 1.0e6f * pulseWidthInSeconds, pulseWidthInKilometers );
         RKLog ( ">%s Buffer usage = " UNDERLINE ( "%.2f %" ) " (pwn = %s / %s)\n",
               MOD->name, ( float ) MOD->txGateCount / TRXD_MAX_TX_SAMPLES * 100.0f, RKIntegerToCommaStyleString ( MOD->txGateCount ), RKIntegerToCommaStyleString ( TRXD_MAX_TX_SAMPLES ) );
         RKLog ( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxTxGateCount ) );
+    }
+    
+    if ( pulseWidthInSeconds > MOD->systemPreferences->maximumPulsewidth )
+    {
+        RKLog ( "%s Waveform pulsewidth exceeds the limit.  %.2f us > %.2 us limit.\n", MOD->name, 1.0e6 * pulseWidthInSeconds, 1.0e6f * MOD->systemPreferences->maximumPulsewidth );
+        RKLog ( "%s Waveform not loaded.\n", MOD->name );
+        return 2;
     }
 
     // Convert samples to the required format
