@@ -36,12 +36,11 @@ done
 # Check to make sure message.log reached certain messages
 upmin=$(uptime --pretty | awk {'print $2'})
 if [[ -z "${upmin}" || ${upmin} -lt 1 ]]; then
-echo "3"
     echo "========================= Rebooted =========================" >> ${LOGFILE}
     #log "upmin = ${upmin}" >> ${LOGFILE}
     count=0
     k=0
-    while [ ${count} -lt 1 ]; do
+    while [[ ${count} -lt 1 && ${k} -lt 60 ]]; do
         count=$(tail -n 80 /var/log/messages | grep "Startup finished" | wc -l)
         sleep 1
         k=$((k+1))
