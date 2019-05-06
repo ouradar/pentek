@@ -7,6 +7,8 @@
 //       - Added MaximumPulsewidth to preference
 //       - Added RecorderDataLimitGB to preference
 //       - Added core-count option for ring filter engine
+//       - Mitigated some odd behavior of long waveforms, e.g., s999
+//       - Added log entries for failed waveform change
 //
 // 1.4.8 - 4/20/2019
 //       - Updated XMC 12v thresholds to be +/- 10%, 15% and 20%.
