@@ -125,10 +125,9 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->loopbackOffsetNs = 90.0f;
     systemPreferences->recorderDataLimitGB = 1024;
     // Trigger Ports; external IO pins to have default delay
-    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     for (k = 0; k < 8; k++) {
-        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
-        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+        systemPreferences->triggerDelay[k] = 0;
+        systemPreferences->triggerPadding[k] = 0;
     }
     systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
     systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;

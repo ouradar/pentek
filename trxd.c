@@ -124,9 +124,12 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         uint32_t inverse = 0;
         for (k = 0; k < TRIG_COUNT; k++) {
             inverse |= ((1 & systemPreferences->triggerInverse[k]) << k);
+            if (systemPreferences->triggerDelay[k] == 0 && systemPreferences->triggerPadding[k] == 0) {
+                continue;
+            }
             MOD->trig->port[k].delay = systemPreferences->triggerDelay[k];   // This is actual registers on the Gate array
             MOD->triggerPadding[k] = systemPreferences->triggerPadding[k];   // This is for later adjustments of the width
-            RKLog("%s Trigger[%s]    delay = %d    padding = %d\n", MOD->name,
+            RKLog("%s Trigger[%s]    delay = %s    padding = %s\n", MOD->name,
                   k == TRIG_PORT_SYNC ? "S" : (k == TRIG_PORT_TX ? "T" : (k == TRIG_PORT_RX ? "R" : RKIntegerToCommaStyleString(k))),
                   RKIntegerToCommaStyleString(systemPreferences->triggerDelay[k]),
                   RKIntegerToCommaStyleString(systemPreferences->triggerPadding[k]));
