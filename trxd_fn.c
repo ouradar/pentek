@@ -2900,6 +2900,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     {
         RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz - 0.5 * bandwidth, bandwidth );
     }
+    RKWaveformApplyWindow ( waveform, RKWindowTypeTukey, 0.05f );
 
     // Load to Pentek board
     int r = loadWaveform ( MOD, waveform );
