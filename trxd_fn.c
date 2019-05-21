@@ -2909,6 +2909,9 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
         return 1;
     }
 
+//    RKWaveformApplyWindow ( waveform, RKWindowTypeHamming );
+//    RKWaveformNormalizeNoiseGain ( waveform );
+
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
     {
