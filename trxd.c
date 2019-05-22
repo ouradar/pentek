@@ -91,15 +91,25 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     RKConcludeWaveformCalibrations(myRadar);
     
     // Update config
-    RKAddConfig(myRadar,
-                RKConfigKeyPRF, systemPreferences->defaultPRF,
-                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
-                RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
-                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
-                RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
-                RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
-                RKConfigKeyNull);
+    if (myRadar->active) {
+        RKAddConfig(myRadar,
+                    RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                    RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyNull);
+    } else {
+        RKAddConfig(myRadar,
+                    RKConfigKeyPRF, systemPreferences->defaultPRF,
+                    RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
+                    RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                    RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyNull);
+    }
 
     // Position
     if (systemPreferences->ignoreGPS) {
