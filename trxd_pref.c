@@ -116,6 +116,8 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->noise[1] = 0.1f;
     systemPreferences->systemZCal[0] = -50.0f;
     systemPreferences->systemZCal[1] = -50.0f;
+    systemPreferences->SNRThreshold = 0.0;
+    systemPreferences->SQIThreshold = 0.7;
     systemPreferences->useDigitalUpConverter = true;
     systemPreferences->intermediateFrequencyMHz = 250.0f;
     systemPreferences->maximumDutyCycle = 0.01;
@@ -186,6 +188,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",                &systemPreferences->systemDCal,                   RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemPCal",                &systemPreferences->systemPCal,                   RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SNRThreshold",              &systemPreferences->SNRThreshold,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SQIThreshold",              &systemPreferences->SQIThreshold,                 RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseDigitalUpConverter",     &systemPreferences->useDigitalUpConverter,        RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz",  &systemPreferences->intermediateFrequencyMHz,     RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",          &systemPreferences->maximumDutyCycle,             RKParameterTypeFloat,  1);

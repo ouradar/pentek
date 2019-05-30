@@ -45,7 +45,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
             RKFileManagerSetHealthDataLimit(myRadar->fileManager, systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30));
         }
         if (systemPreferences->doNotWrite) {
-            RKSetDoNotWrite(myRadar, true);
+            //RKSetDoNotWrite(myRadar, true);
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
         if (strlen(systemPreferences->shellScriptAtEndOfSweep)) {
@@ -94,6 +94,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     if (myRadar->active) {
         RKAddConfig(myRadar,
                     RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySQIThreshold, systemPreferences->SQIThreshold,
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
@@ -103,6 +104,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         RKAddConfig(myRadar,
                     RKConfigKeyPRF, systemPreferences->defaultPRF,
                     RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySQIThreshold, systemPreferences->SQIThreshold,
                     RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,

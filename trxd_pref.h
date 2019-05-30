@@ -27,6 +27,7 @@ typedef struct system_preferences {
     float                    systemDCal;
     float                    systemPCal;
     float                    SNRThreshold;
+    float                    SQIThreshold;
     bool                     useDigitalUpConverter;
     float                    intermediateFrequencyMHz;
     float                    maximumDutyCycle;
