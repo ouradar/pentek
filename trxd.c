@@ -112,6 +112,9 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     }
+    
+    // Force waveform reload to propagate the new waveform calibration values
+    RKSetWaveform(myRadar, myRadar->waveform);
 
     // Position
     if (systemPreferences->ignoreGPS) {
