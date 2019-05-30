@@ -234,9 +234,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
     RKRadar *radar = MOD->radar;
 
-    RKPreference *userPreferences = NULL;
-    RKPreferenceObject *object;
-    char keyword[RKNameLength];
+//    RKPreference *userPreferences = NULL;
+//    RKPreferenceObject *object;
+//    char keyword[RKNameLength];
 
     sprintf(MOD->response, "ACK. No op" RKEOL);
 

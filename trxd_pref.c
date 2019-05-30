@@ -117,7 +117,7 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->systemZCal[0] = -50.0f;
     systemPreferences->systemZCal[1] = -50.0f;
     systemPreferences->SNRThreshold = 0.0;
-    systemPreferences->SQIThreshold = 0.7;
+    systemPreferences->SQIThreshold = 0.2;
     systemPreferences->useDigitalUpConverter = true;
     systemPreferences->intermediateFrequencyMHz = 250.0f;
     systemPreferences->maximumDutyCycle = 0.01;
