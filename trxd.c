@@ -119,11 +119,18 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     // Position
     if (systemPreferences->ignoreGPS) {
         myRadar->desc.initFlags |= RKInitFlagIgnoreGPS;
-        myRadar->desc.heading = systemPreferences->desc.heading;
         myRadar->desc.latitude = systemPreferences->desc.latitude;
         myRadar->desc.longitude = systemPreferences->desc.longitude;
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreGPS;
+    }
+    
+    // Heading
+    if (systemPreferences->ignoreHeading) {
+        myRadar->desc.initFlags |= RKInitFlagIgnoreHeading;
+        myRadar->desc.heading = systemPreferences->desc.heading;
+    } else {
+        myRadar->desc.initFlags &= ~RKInitFlagIgnoreHeading;
     }
     
     // Pedestal position latency
