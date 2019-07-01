@@ -3,6 +3,9 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.4.10 - 7/1/2019
+//        - Adopted RadarKit
+//
 // 1.4.9 - 4/30/2019
 //       - Added MaximumPulsewidth to preference
 //       - Added RecorderDataLimitGB to preference
