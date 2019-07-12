@@ -228,7 +228,25 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",            systemPreferences->defaultWaveform,              RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",        systemPreferences->defaultPedestalMode,          RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",    systemPreferences->shellScriptAtEndOfSweep,      RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ArchivedFileExtension",      systemPreferences->arhivedFileExtension,         RKParameterTypeString, 8);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesZip",    &systemPreferences->shellScriptProducesZip,       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTgz",    &systemPreferences->shellScriptProducesTgz,       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTarXz",  &systemPreferences->shellScriptProducesTarXz,     RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptRemovesNCFiles", &systemPreferences->shellScriptRemovesNCFiles,    RKParameterTypeBool, 1);
+
+    // Consolidate the shell script properties
+    systemPreferences->shellScriptProperties = RKScriptPropertyNull;
+    if (systemPreferences->shellScriptProducesZip) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceZip;
+    }
+    if (systemPreferences->shellScriptProducesTgz) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTgz;
+    }
+    if (systemPreferences->shellScriptProducesTarXz) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTarXz;
+    }
+    if (systemPreferences->shellScriptRemovesNCFiles) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyRemoveNCFiles;
+    }
 
     // Shortcuts
     k = 0;

@@ -20,7 +20,11 @@ typedef struct system_preferences {
     RKName                   defaultWaveform;
     RKName                   defaultPedestalMode;
     RKName                   shellScriptAtEndOfSweep;
-    char                     arhivedFileExtension[8];
+    bool                     shellScriptProducesZip;
+    bool                     shellScriptProducesTgz;
+    bool                     shellScriptProducesTarXz;
+    bool                     shellScriptRemovesNCFiles;
+    RKScriptProperty         shellScriptProperties;
     float                    IFtoRFPowerOffsetdB;
     float                    noise[2];
     float                    systemZCal[2];
