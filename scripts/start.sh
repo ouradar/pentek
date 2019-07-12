@@ -27,9 +27,11 @@ export PATH=.:/root/bin:/root/ReadyFlow/WinDriver1180_64/redist:/usr/local/sbin:
 cd /root/trx
 
 # Check to make sure WinDriver is loaded, expect dmesg to report 3 lines: 'loaded', 'unloaed', then another 'loaded'
-count=$(dmesg | grep "WinDriver" | wc -l)
+#count=$(dmesg | grep "WinDriver" | wc -l)
+count=$(dmesg | grep "windrvr" | wc -l)
 while [ ${count} -lt 3 ]; do
-	count=$(dmesg | grep "WinDriver" | wc -l)
+	#count=$(dmesg | grep "WinDriver" | wc -l)
+    count=$(dmesg | grep "windrvr" | wc -l)
 	sleep 1
 done
 

@@ -19,10 +19,10 @@ TRIG_REG_ADDR trigModuleAlloc(BAR_ADDR BAR2Base) {
     trig->inverse = 0;
     for (int i = 0; i < 9; i++) {
         trig->port[i].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
-        trig->port[i].delay = TRIG_DEFAULT_DELAY;
+        trig->port[i].delay = 0;
     }
     // SYNC first, hard-coded to be no delay.
-    trig->port[TRIG_PORT_SYNC].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;
+    trig->port[TRIG_PORT_SYNC].width = 0;
     trig->port[TRIG_PORT_SYNC].delay = 0;
     // Everything else follow by SYNC
     trig->port[TRIG_PORT_TX].width = TRIG_DEFAULT_WIDTH + TRIG_DEFAULT_PADDING;

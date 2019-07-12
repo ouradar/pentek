@@ -45,11 +45,12 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
             RKFileManagerSetHealthDataLimit(myRadar->fileManager, systemPreferences->recorderHealthDataLimitGB * (unsigned long)(1 << 30));
         }
         if (systemPreferences->doNotWrite) {
-            RKSetDoNotWrite(myRadar, true);
+            //RKSetDoNotWrite(myRadar, true);
             RKRawDataRecorderSetDoNotWrite(myRadar->rawDataRecorder, true);
         }
         if (strlen(systemPreferences->shellScriptAtEndOfSweep)) {
-            RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, systemPreferences->arhivedFileExtension);
+            //RKSweepEngineSetHandleFilesScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, systemPreferences->arhivedFileExtension);
+            RKSweepEngineSetFilesHandlingScript(myRadar->sweepEngine, systemPreferences->shellScriptAtEndOfSweep, systemPreferences->shellScriptProperties);
         }
     }
 
@@ -91,24 +92,46 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     RKConcludeWaveformCalibrations(myRadar);
     
     // Update config
-    RKAddConfig(myRadar,
-                RKConfigKeyPRF, systemPreferences->defaultPRF,
-                RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
-                RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
-                RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
-                RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
-                RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
-                RKConfigKeyNull);
+    if (myRadar->active) {
+        RKAddConfig(myRadar,
+                    RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySQIThreshold, systemPreferences->SQIThreshold,
+                    RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                    RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyNull);
+    } else {
+        RKAddConfig(myRadar,
+                    RKConfigKeyPRF, systemPreferences->defaultPRF,
+                    RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
+                    RKConfigKeySQIThreshold, systemPreferences->SQIThreshold,
+                    RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
+                    RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
+                    RKConfigKeySystemDCal, systemPreferences->systemDCal,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyNull);
+    }
+    
+    // Force waveform reload to propagate the new waveform calibration values
+    RKSetWaveform(myRadar, myRadar->waveform);
 
     // Position
     if (systemPreferences->ignoreGPS) {
         myRadar->desc.initFlags |= RKInitFlagIgnoreGPS;
-        myRadar->desc.heading = systemPreferences->desc.heading;
         myRadar->desc.latitude = systemPreferences->desc.latitude;
         myRadar->desc.longitude = systemPreferences->desc.longitude;
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreGPS;
+    }
+    
+    // Heading
+    if (systemPreferences->ignoreHeading) {
+        myRadar->desc.initFlags |= RKInitFlagIgnoreHeading;
+        myRadar->desc.heading = systemPreferences->desc.heading;
+    } else {
+        myRadar->desc.initFlags &= ~RKInitFlagIgnoreHeading;
     }
     
     // Pedestal position latency
@@ -120,8 +143,25 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     // Always refresh trigger parameters
     if (myRadar->transceiver) {
         MODULE_RESRC *MOD = (MODULE_RESRC *)myRadar->transceiver;
-        updateTriggerInversionFlags(MOD);
+        //updateTriggerInversionFlags(MOD);
+        uint32_t inverse = 0;
+        for (k = 0; k < TRIG_COUNT; k++) {
+            inverse |= ((1 & systemPreferences->triggerInverse[k]) << k);
+            if (systemPreferences->triggerDelay[k] == 0 && systemPreferences->triggerPadding[k] == 0) {
+                continue;
+            }
+            MOD->trig->port[k].delay = systemPreferences->triggerDelay[k];   // This is actual registers on the Gate array
+            MOD->triggerPadding[k] = systemPreferences->triggerPadding[k];   // This is for later adjustments of the width
+            RKLog("%s Trigger[%s]    delay = %s    padding = %s\n", MOD->name,
+                  k == TRIG_PORT_SYNC ? "S" : (k == TRIG_PORT_TX ? "T" : (k == TRIG_PORT_RX ? "R" : RKIntegerToCommaStyleString(k))),
+                  RKIntegerToCommaStyleString(systemPreferences->triggerDelay[k]),
+                  RKIntegerToCommaStyleString(systemPreferences->triggerPadding[k]));
+        }
+        RKLog("%s %s\n", MOD->name, RKVariableInString("InverseMask", &inverse, RKValueTypeUInt32InHex));
+        MOD->trig->inverse = inverse;
+        trigModuleUpdate(MOD->trig);
     }
+
 }
 
 #pragma mark - Main Init, Exec and Free
@@ -205,9 +245,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
     RKRadar *radar = MOD->radar;
 
-    RKPreference *userPreferences = NULL;
-    RKPreferenceObject *object;
-    char keyword[RKNameLength];
+//    RKPreference *userPreferences = NULL;
+//    RKPreferenceObject *object;
+//    char keyword[RKNameLength];
 
     sprintf(MOD->response, "ACK. No op" RKEOL);
 

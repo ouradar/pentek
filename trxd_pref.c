@@ -116,6 +116,8 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->noise[1] = 0.1f;
     systemPreferences->systemZCal[0] = -50.0f;
     systemPreferences->systemZCal[1] = -50.0f;
+    systemPreferences->SNRThreshold = 0.0;
+    systemPreferences->SQIThreshold = 0.2;
     systemPreferences->useDigitalUpConverter = true;
     systemPreferences->intermediateFrequencyMHz = 250.0f;
     systemPreferences->maximumDutyCycle = 0.01;
@@ -125,10 +127,9 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->loopbackOffsetNs = 90.0f;
     systemPreferences->recorderDataLimitGB = 1024;
     // Trigger Ports; external IO pins to have default delay
-    systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     for (k = 0; k < 8; k++) {
-        systemPreferences->triggerDelay[k] = TRIG_DEFAULT_DELAY;
-        systemPreferences->triggerPadding[k] = TRIG_DEFAULT_PADDING;
+        systemPreferences->triggerDelay[k] = 0;
+        systemPreferences->triggerPadding[k] = 0;
     }
     systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
     systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
@@ -161,52 +162,54 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     if (verb) {
         RKLog("Reading user preferences ...\n");
     }
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",                       systemPreferences->desc.name,                  RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",                 systemPreferences->desc.filePrefix,            RKParameterTypeString, RKMaximumPrefixLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                   systemPreferences->desc.dataPath,              RKParameterTypeString, RKMaximumPathLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                  systemPreferences->pedzyHost,                  RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                 systemPreferences->tweetaHost,                 RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,               RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                 RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,        RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",           &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreGPS",                 &systemPreferences->ignoreGPS,                  RKParameterTypeBool,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                  &systemPreferences->desc.latitude,              RKParameterTypeDouble, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                 &systemPreferences->desc.longitude,             RKParameterTypeDouble, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Heading",                   &systemPreferences->desc.heading,               RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Wavelength",                &systemPreferences->desc.wavelength,            RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",           &systemPreferences->desc.pulseToRayRatio,       RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseSmoothFactor",         &systemPreferences->desc.pulseSmoothFactor,     RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseTicsPerSecond",        &systemPreferences->desc.pulseTicsPerSecond,    RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionSmoothFactor",      &systemPreferences->desc.positionSmoothFactor,  RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionTicsPerSecond",     &systemPreferences->desc.positionTicsPerSecond, RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionLatency",           &systemPreferences->desc.positionLatency,       RKParameterTypeDouble, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdB",       &systemPreferences->IFtoRFPowerOffsetdB,        RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                      systemPreferences->noise,                      RKParameterTypeFloat,  2);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",                 systemPreferences->systemZCal,                 RKParameterTypeFloat,  2);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",                &systemPreferences->systemDCal,                 RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemPCal",                &systemPreferences->systemPCal,                 RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SNRThreshold",              &systemPreferences->SNRThreshold,               RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseDigitalUpConverter",     &systemPreferences->useDigitalUpConverter,      RKParameterTypeBool,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz",  &systemPreferences->intermediateFrequencyMHz,   RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",          &systemPreferences->maximumDutyCycle,           RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumPulsewidth",         &systemPreferences->maximumPulsewidth,          RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseLEDButton",              &systemPreferences->useLEDButton,               RKParameterTypeBool,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseCPITWT",                 &systemPreferences->useCPITWT,                  RKParameterTypeBool,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseXLNPowerSupply",         &systemPreferences->useXLNPowerSupply,          RKParameterTypeBool,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FPGAFrequencyMHz",          &systemPreferences->FPGAFrequencyMHz,           RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "LoopbackOffsetNs",          &systemPreferences->loopbackOffsetNs,           RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderDataLimitGB",       &systemPreferences->recorderDataLimitGB,        RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderRawDataLimitGB",    &systemPreferences->recorderRawDataLimitGB,     RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderMomentDataLimitGB", &systemPreferences->recorderMomentDataLimitGB,  RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderHealthDataLimitGB", &systemPreferences->recorderHealthDataLimitGB,  RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",             &systemPreferences->ddcDecimation,              RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",         &systemPreferences->rangeGateCapacity,          RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",                &systemPreferences->defaultPRF,                 RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression",  &systemPreferences->coresForPulseCompression,   RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator",  &systemPreferences->coresForMomentProcessor,    RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",            &systemPreferences->triggerDelay[TRIG_PORT_RX], RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",            &systemPreferences->triggerDelay[TRIG_PORT_TX], RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Name",                       systemPreferences->desc.name,                    RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FilePrefix",                 systemPreferences->desc.filePrefix,              RKParameterTypeString, RKMaximumPrefixLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                   systemPreferences->desc.dataPath,                RKParameterTypeString, RKMaximumPathLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                  systemPreferences->pedzyHost,                    RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                 systemPreferences->tweetaHost,                   RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,                 RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                   RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,          RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",           &systemPreferences->desc.pulseToRayRatio,         RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreGPS",                 &systemPreferences->ignoreGPS,                    RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreHeading",             &systemPreferences->ignoreHeading,                RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Latitude",                  &systemPreferences->desc.latitude,                RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Longitude",                 &systemPreferences->desc.longitude,               RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Heading",                   &systemPreferences->desc.heading,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Wavelength",                &systemPreferences->desc.wavelength,              RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",           &systemPreferences->desc.pulseToRayRatio,         RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseSmoothFactor",         &systemPreferences->desc.pulseSmoothFactor,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseTicsPerSecond",        &systemPreferences->desc.pulseTicsPerSecond,      RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionSmoothFactor",      &systemPreferences->desc.positionSmoothFactor,    RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionTicsPerSecond",     &systemPreferences->desc.positionTicsPerSecond,   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionLatency",           &systemPreferences->desc.positionLatency,         RKParameterTypeDouble, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdB",       &systemPreferences->IFtoRFPowerOffsetdB,          RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                      systemPreferences->noise,                        RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",                 systemPreferences->systemZCal,                   RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",                &systemPreferences->systemDCal,                   RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemPCal",                &systemPreferences->systemPCal,                   RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SNRThreshold",              &systemPreferences->SNRThreshold,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "SQIThreshold",              &systemPreferences->SQIThreshold,                 RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseDigitalUpConverter",     &systemPreferences->useDigitalUpConverter,        RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz",  &systemPreferences->intermediateFrequencyMHz,     RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",          &systemPreferences->maximumDutyCycle,             RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumPulsewidth",         &systemPreferences->maximumPulsewidth,            RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseLEDButton",              &systemPreferences->useLEDButton,                 RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseCPITWT",                 &systemPreferences->useCPITWT,                    RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseXLNPowerSupply",         &systemPreferences->useXLNPowerSupply,            RKParameterTypeBool,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "FPGAFrequencyMHz",          &systemPreferences->FPGAFrequencyMHz,             RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "LoopbackOffsetNs",          &systemPreferences->loopbackOffsetNs,             RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderDataLimitGB",       &systemPreferences->recorderDataLimitGB,          RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderRawDataLimitGB",    &systemPreferences->recorderRawDataLimitGB,       RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderMomentDataLimitGB", &systemPreferences->recorderMomentDataLimitGB,    RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderHealthDataLimitGB", &systemPreferences->recorderHealthDataLimitGB,    RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",             &systemPreferences->ddcDecimation,                RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",         &systemPreferences->rangeGateCapacity,            RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",                &systemPreferences->defaultPRF,                   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression",  &systemPreferences->coresForPulseCompression,     RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator",  &systemPreferences->coresForMomentProcessor,      RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",            &systemPreferences->triggerDelay[TRIG_PORT_RX],   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",            &systemPreferences->triggerDelay[TRIG_PORT_TX],   RKParameterTypeUInt,   1);
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
         RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerDelay[k], RKParameterTypeUInt, 1);
@@ -219,13 +222,31 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         sprintf(keyword, "TriggerInverse%d", k);
         RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerInverse[k], RKParameterTypeBool, 1);
     }
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",       &systemPreferences->triggerRXSwitchMask,        RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask",      &systemPreferences->triggerHPASwitchMask,       RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",      &systemPreferences->triggerLNASwitchMask,       RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",            systemPreferences->defaultWaveform,            RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",        systemPreferences->defaultPedestalMode,        RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",    systemPreferences->shellScriptAtEndOfSweep,    RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ArchivedFileExtension",      systemPreferences->arhivedFileExtension,       RKParameterTypeString, 8);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerRXSwitchMask",       &systemPreferences->triggerRXSwitchMask,          RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerHPASwitchMask",      &systemPreferences->triggerHPASwitchMask,         RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerLNASwitchMask",      &systemPreferences->triggerLNASwitchMask,         RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultWaveform",            systemPreferences->defaultWaveform,              RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPedestalMode",        systemPreferences->defaultPedestalMode,          RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",    systemPreferences->shellScriptAtEndOfSweep,      RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesZip",    &systemPreferences->shellScriptProducesZip,       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTgz",    &systemPreferences->shellScriptProducesTgz,       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTarXz",  &systemPreferences->shellScriptProducesTarXz,     RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptRemovesNCFiles", &systemPreferences->shellScriptRemovesNCFiles,    RKParameterTypeBool, 1);
+
+    // Consolidate the shell script properties
+    systemPreferences->shellScriptProperties = RKScriptPropertyNull;
+    if (systemPreferences->shellScriptProducesZip) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceZip;
+    }
+    if (systemPreferences->shellScriptProducesTgz) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTgz;
+    }
+    if (systemPreferences->shellScriptProducesTarXz) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTarXz;
+    }
+    if (systemPreferences->shellScriptRemovesNCFiles) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyRemoveNCFiles;
+    }
 
     // Shortcuts
     k = 0;

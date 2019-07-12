@@ -20,13 +20,18 @@ typedef struct system_preferences {
     RKName                   defaultWaveform;
     RKName                   defaultPedestalMode;
     RKName                   shellScriptAtEndOfSweep;
-    char                     arhivedFileExtension[8];
+    bool                     shellScriptProducesZip;
+    bool                     shellScriptProducesTgz;
+    bool                     shellScriptProducesTarXz;
+    bool                     shellScriptRemovesNCFiles;
+    RKScriptProperty         shellScriptProperties;
     float                    IFtoRFPowerOffsetdB;
     float                    noise[2];
     float                    systemZCal[2];
     float                    systemDCal;
     float                    systemPCal;
     float                    SNRThreshold;
+    float                    SQIThreshold;
     bool                     useDigitalUpConverter;
     float                    intermediateFrequencyMHz;
     float                    maximumDutyCycle;
@@ -63,6 +68,7 @@ typedef struct system_preferences {
     bool                     recordRawData;
     bool                     showHelp;
     bool                     ignoreGPS;
+    bool                     ignoreHeading;
 } SystemPreferences;
 
 SystemPreferences *systemPreferencesInit(void);

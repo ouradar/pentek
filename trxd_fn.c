@@ -2900,6 +2900,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     {
         RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 1.0e6 * MOD->systemPreferences->intermediateFrequencyMHz - 0.5 * bandwidth, bandwidth );
     }
+    RKWaveformApplyWindow ( waveform, RKWindowTypeTukey, 0.05f );
 
     // Load to Pentek board
     int r = loadWaveform ( MOD, waveform );
@@ -2907,6 +2908,9 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     {
         return 1;
     }
+
+//    RKWaveformApplyWindow ( waveform, RKWindowTypeHamming );
+//    RKWaveformNormalizeNoiseGain ( waveform );
 
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
