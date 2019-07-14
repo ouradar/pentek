@@ -3,18 +3,18 @@
 *.xcuserstate
 */*.xcuserstate
 *.o
+*.log
 *.txt
 project.xcworkspace/
 xcuserdata/
 
 data
 moment
+waveforms
 stop.sh
 start.sh
-s
+pref.conf
 
 trxd
-pref.conf
-messages.log
 dac5866-reg.txt
 radarkit-fft-wisdom
