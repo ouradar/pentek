@@ -27,7 +27,7 @@ lines=$((lines - 10))
 
 if [ -f "${HOME}/blib-sh/blib.sh" ]; then
     . ${HOME}/blib-sh/blib.sh
-    check_process rktest trxd tweeta tweeto tweety pedzy | textout "Processes" "\033[38;5;118"
+    check_process rkutil trxd tweeta tweeto tweety pedzy main.py | textout "Processes" "\033[38;5;118"
     fecho
 
     echo "" | textout "Log = ${LOG} (last ${lines} lines)" "\033[38;5;118"
