@@ -589,7 +589,13 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else {
                 disableTransmitTriggers(MOD);
             }
-            transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
+            if (input[1] == 'f') {
+                // Command 'wf FILENAME'
+                transmitWaveformFromFile(MOD, input + (input[2] == ' ' ? 3 : 2));
+            } else {
+                // Command 'w WAVEFORM'
+                transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
+            }
             if (m == k) {
                 // Wait for another chunk of pulses to come in
                 tic = MOD->tic + RKPulseCountForNoiseMeasurement;
