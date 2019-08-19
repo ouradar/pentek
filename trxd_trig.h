@@ -8,6 +8,7 @@
 #define trxd_trig_h
 
 #include <stdio.h>
+#include <stdbool.h>
 #include <716x.h>                                  // 716x-family general header
 
 #define TRIG_COUNT                 12              // Number of output channels, must match TRIGGER_COUNT in trig.vhd

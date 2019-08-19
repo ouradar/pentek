@@ -127,13 +127,13 @@
 					};
 				};
 			};
-			buildConfigurationList = B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_transceiver" */;
+			buildConfigurationList = B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "transceiver" */;
 			compatibilityVersion = "Xcode 3.2";
-			developmentRegion = English;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				English,
 				en,
+				Base,
 			);
 			mainGroup = B5C62AA11B7E78FD0050ADD2;
 			productRefGroup = B5E986AA1B82712600E9B158 /* Products */;
@@ -194,10 +194,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/include,
-					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					../ReadyFlow/71620/linux/4.3/include,
+					../ReadyFlow/71620/linux/4.3/x86_64/include,
 					"${HOME}/Developer/pentek/include",
-					"${HOME}/Developer/pentek/x86_64/include",
+					/usr/local/include,
 					../radarkit/headers,
 				);
 				ONLY_ACTIVE_ARCH = YES;
@@ -245,10 +245,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
-					../ReadyFlow/71620/linux/4.1/include,
-					../ReadyFlow/71620/linux/4.1/x86_64/include,
+					../ReadyFlow/71620/linux/4.3/include,
+					../ReadyFlow/71620/linux/4.3/x86_64/include,
 					"${HOME}/Developer/pentek/include",
-					"${HOME}/Developer/pentek/x86_64/include",
+					/usr/local/include,
 					../radarkit/headers,
 				);
 				OTHER_CFLAGS = (
@@ -357,7 +357,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "_transceiver" */ = {
+		B5C62AA51B7E78FD0050ADD2 /* Build configuration list for PBXProject "transceiver" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B5C62AA61B7E78FD0050ADD2 /* Debug */,

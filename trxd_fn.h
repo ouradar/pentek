@@ -232,5 +232,6 @@ bool isTransmitTriggerEnabled ( MODULE_RESRC * );
 int loadWaveform ( MODULE_RESRC *, RKWaveform * );
 int makeHops ( MODULE_RESRC *, const double bandwidth, const double pulsewidth, const int count );
 int transmitWaveform ( MODULE_RESRC *, const char * );
+int transmitWaveformFromFile ( MODULE_RESRC *, const char * );
 
 #endif // trxd_fn_h

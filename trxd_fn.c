@@ -2983,6 +2983,15 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     bb [ 2 ] = '\0';
     hh [ 2 ] = '\0';
     
+    if ( name [ 0 ] != 'h' &&
+         name [ 0 ] != 'w' && 
+         name [ 0 ] != 's' &&
+         name [ 0 ] != 'q' &&
+         name [ 0 ] != 'x')
+    {
+        return transmitWaveformFromFile ( MOD, name );
+    }
+
     if ( MOD->state & ModuleStateActive )
     {
         stopModule ( MOD );
@@ -3073,44 +3082,61 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
         else
         {
             RKLog ( "%s Waveform X - TFM\n", MOD->name );
-            sprintf ( MOD->response, "ACK. Waveform X." RKEOL, name );
+            sprintf ( MOD->response, "ACK. Waveform X." RKEOL );
         }
     }
     else
     {
-        char file [ 256 ];
-        sprintf( file, "waveforms/%s.rkwav", name );
-        RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
-        if ( fileWaveform )
-        {
-            r = loadWaveform ( MOD, fileWaveform );
-            if ( r != 0 )
-            {
-                RKLog ( "%s Waveform unchanged.\n", MOD->name );
-                sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
-                return 1;
-            }
-            if ( !MOD->systemPreferences->useDigitalUpConverter )
-            {
-                RKWaveformDownConvert ( fileWaveform );
-            }
-            RKWaveformDecimate ( fileWaveform, MOD->systemPreferences->ddcDecimation );
-            RKSetWaveform ( MOD->radar, fileWaveform );
-            pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
-            RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
-            sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-            RKWaveformFree( fileWaveform );
-        }
-        else
-        {
-            RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
-            sprintf ( MOD->response, "NAK. Waveform '%s' not found." RKEOL, name );
-            return 0;
-        }
+        RKLog ( "%s I don't know how did you get here." RKEOL );
     }
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );
     return 0;
 }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+
+//
+// Set the transceiver to transmit waveforms from a file
+//
+int transmitWaveformFromFile ( MODULE_RESRC *MOD, const char *name )
+{
+    double bandwidth, pulsewidth;
+    char file [ 256 ];
+    sprintf( file, "waveforms/%s.rkwav", name );
+
+    if ( MOD->state & ModuleStateActive )
+    {
+        stopModule ( MOD );
+    }
+
+    RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
+    if ( fileWaveform )
+    {
+        r = loadWaveform ( MOD, fileWaveform );
+        if ( r != 0 )
+        {
+            RKLog ( "%s Waveform unchanged.\n", MOD->name );
+            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
+            return 1;
+        }
+        if ( !MOD->systemPreferences->useDigitalUpConverter )
+        {
+            RKWaveformDownConvert ( fileWaveform );
+        }
+        RKWaveformDecimate ( fileWaveform, MOD->systemPreferences->ddcDecimation );
+        RKSetWaveform ( MOD->radar, fileWaveform );
+        pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
+        RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
+        sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        RKWaveformFree( fileWaveform );
+    }
+    else
+    {
+        RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
+        sprintf ( MOD->response, "NAK. Waveform '%s' not found." RKEOL, name );
+        return 0;
+    }
+    txInitWithRetry ( MOD );
+    rxInit ( MOD );
+    startModule ( MOD );
+}
