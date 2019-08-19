@@ -2991,6 +2991,12 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     {
         return transmitWaveformFromFile ( MOD, name );
     }
+    if ( ( name [0] == 'h' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
+         ( name [0] == 'w' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
+         ( name [0] == 's' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) || 
+         ( name [0] == 'q' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) )  {
+        return transmitWaveformFromFile ( MOD, name );
+    }
 
     if ( MOD->state & ModuleStateActive )
     {
