@@ -3146,4 +3146,5 @@ int transmitWaveformFromFile ( MODULE_RESRC *MOD, const char *name )
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );
+    return 0;
 }
