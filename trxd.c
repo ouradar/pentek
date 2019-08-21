@@ -408,10 +408,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 }
             } else if (!strncmp(input, "prf", 3)) {
                 k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
-                fval1 = round(fval1);
                 if (k == 2) {
-                    fval2 = roundf(fval2);
-                    if (fval1 >= 100 && fval2 >= 100) {
+                    if (fval1 >= 100.0 && fval2 >= 100.0) {
                         stopModule(MOD);
                         setDualPRT(MOD, 1.0 / fval1, 1.0 / fval2);
                         rxInit(MOD);
