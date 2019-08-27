@@ -625,6 +625,7 @@ void *boardMonitor ( void *input )
         }
 
         // If there is transmit waveform, say even at amplitude 1000 for one sample, normX ~ 1.0e6
+        //RKLog ( "%s normX = %.2f   %d  %d\n", MOD->name, normX, normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount, rhoIdx );
         if ( normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount && rhoIdx > 0 )
         {
             MOD->triggerCounterOffset += rhoIdx;
@@ -2994,7 +2995,8 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     if ( ( name [0] == 'h' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
          ( name [0] == 'w' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
          ( name [0] == 's' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) || 
-         ( name [0] == 'q' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) )  {
+         ( name [0] == 'q' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
+         ( name [0] == 'x' && strlen(name) > 1 ) )  {
         return transmitWaveformFromFile ( MOD, name );
     }
 
