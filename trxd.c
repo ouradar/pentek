@@ -431,24 +431,24 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             } else if (!strncmp(input, "prc", 3)) {
                 k = sscanf(input + 3, "%lf %lf", &fval1, &fval2);
                 if (k == 2) {
-                    if (fval1 >= 1000.0 && fval2 >= 1000.0) {
+                    if (fval1 >= 10000.0 && fval2 >= 10000.0) {
                         stopModule(MOD);
                         setDualPRTByCount(MOD, (uint32_t)fval1, (uint32_t)fval2);
                         rxInit(MOD);
                         startModule(MOD);
                         sprintf(MOD->response, "ACK. PRC = %s / %s" RKEOL, RKIntegerToCommaStyleString((long)fval1), RKIntegerToCommaStyleString((long)fval2));
                     } else {
-                        sprintf(MOD->response, "NAK. PRC must be >= 1000" RKEOL);
+                        sprintf(MOD->response, "NAK. PRC must be >= 10000" RKEOL);
                     }
                 } else {
-                    if (fval1 >= 1000.0) {
+                    if (fval1 >= 10000.0) {
                         stopModule(MOD);
                         setPRTByCount(MOD, (uint32_t)fval1);
                         rxInit(MOD);
                         startModule(MOD);
                         sprintf(MOD->response, "ACK. PRC = %s" RKEOL, RKIntegerToCommaStyleString((long)fval1));
                     } else {
-                        sprintf(MOD->response, "NAK. PRC must be >= 1000" RKEOL);
+                        sprintf(MOD->response, "NAK. PRC must be >= 10000" RKEOL);
                     }
                 }
             }
