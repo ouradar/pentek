@@ -218,6 +218,8 @@ void regDump ( MODULE_RESRC * );
 // Trigger module
 void setPRT ( MODULE_RESRC *, const double );
 void setDualPRT ( MODULE_RESRC *, const double period1, const double period2 );
+void setPRTByCount ( MODULE_RESRC *MOD, const uint32_t count );
+void setDualPRTByCount ( MODULE_RESRC *MOD, const uint32_t count1, const uint32_t count2 );
 void startPulsing ( MODULE_RESRC * );
 void stopPulsing ( MODULE_RESRC * );
 void disableTransmitTriggers ( MODULE_RESRC * );

@@ -2654,12 +2654,12 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     // Keep a local copy
     MOD->prt_1 = period1;
     MOD->prt_2 = period2;
-    // Set the FPGA registers, which seem to prefer multiples of 32.
+    // Set the FPGA registers, which seem to prefer multiples of bla (still figureing this out).
     MOD->trig->prt_1 = ( uint32_t ) ( round ( MOD->p716xGlobalParams.brdClkFreq * period1 / 256 ) * 256 );
     MOD->trig->prt_2 = ( uint32_t ) ( round ( MOD->p716xGlobalParams.brdClkFreq * period2 / 256 ) * 256 );
     if ( MOD->prt_1 != MOD->prt_2 )
     {
-        RKLog( "%s PRF_1 = " UNDERLINE( "%s Hz) " ) " (%s)   PRF_2 = " UNDERLINE( "%s Hz" ) " (%s)\n",
+        RKLog( "%s PRF_1 = " UNDERLINE ( "%s Hz) " ) " (%s)   PRF_2 = " UNDERLINE ( "%s Hz" ) " (%s)\n",
               MOD->name,
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_1 ),
               RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_2 ) ), RKIntegerToCommaStyleString ( MOD->trig->prt_2 ) );
@@ -2674,6 +2674,31 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
+}
+
+void setPRTByCount ( MODULE_RESRC *MOD, const uint32_t count )
+{
+    return setDualPRTByCount ( MOD, count, count );
+}
+
+void setDualPRTByCount ( MODULE_RESRC *MOD, const uint32_t count1, const uint32_t count2 )
+{
+    MOD->trig->prt_1 = count1;
+    MOD->trig->prt_2 = count2;
+    MOD->prt_1 = (double) count1 / MOD->p716xGlobalParams.brdClkFreq;
+    MOD->prt_2 = (double) count2 / MOD->p716xGlobalParams.brdClkFreq;
+    RKLog ( "%s PRC_1 = %u (" UNDERLINE ( "%s Hz" ) ")   PRC_2 = %u " UNDERLINE ( "%s Hz" ) "\n",
+           MOD->name, 
+           RKIntegerToCommaStyleString ( MOD->trig->prt_1 ), RKIntegerToCommaStyleString ( round ( 1.0 / MOD->prt_1 ) ) );
+    MOD->rxGateCount = MIN ( MOD->prt_1, MOD->prt_2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 128;
+    MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
+    RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
+    trigModuleUpdate ( MOD->trig );
+    // Update RadarKit if the radar is live
+    if ( MOD->radar->active )
+    {
+        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / MOD->prt_1 ), RKConfigKeyNull );
+    }
 }
 
 void startPulsing ( MODULE_RESRC *MOD )
