@@ -41,13 +41,13 @@ typedef struct system_preferences {
     bool                     useXLNPowerSupply;
     float                    FPGAFrequencyMHz;
     float                    loopbackOffsetNs;
+    float                    defaultPRF;
     unsigned int             recorderDataLimitGB;
     unsigned int             recorderRawDataLimitGB;
     unsigned int             recorderMomentDataLimitGB;
     unsigned int             recorderHealthDataLimitGB;
     unsigned int             ddcDecimation;
     unsigned int             rangeGateCapacity;
-    unsigned int             defaultPRF;
     unsigned int             coresForPulseCompression;
     unsigned int             coresForPulseRingFilter;
     unsigned int             coresForMomentProcessor;

@@ -2677,7 +2677,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
     // Update RadarKit if the radar is live
     if ( MOD->radar->active )
     {
-        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / MOD->prt_1 ), RKConfigKeyNull );
+        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( RKFloat ) ( 1.0 / MOD->prt_1 ), RKConfigKeyNull );
     }
 }
 
@@ -2716,7 +2716,7 @@ void setDualPRTByCount ( MODULE_RESRC *MOD, const uint32_t count1, const uint32_
     // Update RadarKit if the radar is live
     if ( MOD->radar->active )
     {
-        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( uint32_t ) ( 1.0 / MOD->prt_1 ), RKConfigKeyNull );
+        RKAddConfig( MOD->radar, RKConfigKeyPRF, ( RKFloat ) ( 1.0 / MOD->prt_1 ), RKConfigKeyNull );
     }
 }
 

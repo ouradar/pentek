@@ -102,6 +102,9 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     } else {
+        // Adjust the default PRF so that it obeys the transceiver behavior
+        uint32_t count = ( uint32_t ) ( floor ( 1.0e6 * systemPreferences->FPGAFrequencyMHz / systemPreferences->defaultPRF / 16.0 ) * 16.0 + 4.0 );
+        systemPreferences->defaultPRF = 1.0e6 * systemPreferences->FPGAFrequencyMHz / count;
         RKAddConfig(myRadar,
                     RKConfigKeyPRF, systemPreferences->defaultPRF,
                     RKConfigKeySNRThreshold, systemPreferences->SNRThreshold,
@@ -747,4 +750,3 @@ int pentekTransceiverFree(RKTransceiver transceiver) {
     stopModule(MOD);
     return moduleFree(MOD);
 }
-

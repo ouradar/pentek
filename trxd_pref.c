@@ -205,7 +205,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RecorderHealthDataLimitGB", &systemPreferences->recorderHealthDataLimitGB,    RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",             &systemPreferences->ddcDecimation,                RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",         &systemPreferences->rangeGateCapacity,            RKParameterTypeUInt,   1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",                &systemPreferences->defaultPRF,                   RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",                &systemPreferences->defaultPRF,                   RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression",  &systemPreferences->coresForPulseCompression,     RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator",  &systemPreferences->coresForMomentProcessor,      RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",            &systemPreferences->triggerDelay[TRIG_PORT_RX],   RKParameterTypeUInt,   1);
@@ -381,7 +381,7 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
                        &systemPreferences->coresForPulseRingFilter);
                 break;
             case 'f':
-                systemPreferences->defaultPRF = (int)atof(optarg);
+                systemPreferences->defaultPRF = atof(optarg);
                 break;
             case 'g':
                 systemPreferences->rangeGateCapacity = (int)atof(optarg);
