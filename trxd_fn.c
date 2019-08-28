@@ -2647,8 +2647,8 @@ void setPRT ( MODULE_RESRC *MOD, const double period )
 void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 )
 {
     // Set the FPGA registers, which seem to prefer multiples of bla (still figureing this out).
-    const uint32_t count1 = ( uint32_t ) ( floor ( MOD->p716xGlobalParams.brdClkFreq * period1 / 16.0 ) * 16.0 + 4.0 );
-    const uint32_t count2 = ( uint32_t ) ( floor ( MOD->p716xGlobalParams.brdClkFreq * period2 / 16.0 ) * 16.0 + 4.0 );
+    const uint32_t count1 = ( uint32_t ) round ( MOD->p716xGlobalParams.brdClkFreq * period1 / 16.0 ) * 16;
+    const uint32_t count2 = ( uint32_t ) round ( MOD->p716xGlobalParams.brdClkFreq * period2 / 16.0 ) * 16;
     MOD->trig->prt_1 = count1;
     MOD->trig->prt_2 = count2;
     // Keep a local copy

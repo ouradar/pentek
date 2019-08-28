@@ -103,7 +103,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeyNull);
     } else {
         // Adjust the default PRF so that it obeys the transceiver behavior
-        uint32_t count = ( uint32_t ) ( floor ( 1.0e6 * systemPreferences->FPGAFrequencyMHz / systemPreferences->defaultPRF / 16.0 ) * 16.0 + 4.0 );
+        uint32_t count = (uint32_t)roundf(1.0e6 * systemPreferences->FPGAFrequencyMHz / systemPreferences->defaultPRF / 16.0) * 16;
         systemPreferences->defaultPRF = 1.0e6 * systemPreferences->FPGAFrequencyMHz / count;
         RKAddConfig(myRadar,
                     RKConfigKeyPRF, systemPreferences->defaultPRF,
