@@ -7,9 +7,14 @@ if [ -z "${pid}" ]; then
 else
 	kill -SIGINT ${pid}
 	sleep 1
+	k=0
 	while [ ! -z $(pgrep ${proc}) ]; do
 		echo "Waiting for process to end ..."
 		sleep 1
+		k=$((k+1))
+		if [ ${k} -ge 3 ]; then
+			kill -SIGINT ${pid}
+		fi
 	done
 fi
 
