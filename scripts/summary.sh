@@ -2,20 +2,20 @@
 
 # Find the log file
 if [ $(uname) == "Darwin" ]; then
-    LOG=$(find data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    LOG=$(find data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     if [ -z ${LOG} ]; then
-        LOG=$(find /data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+        LOG=$(find /data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     fi
     if [ -z ${LOG} ]; then
-        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -exec stat -f '%i %N' {} \; | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     fi
 else
-    LOG=$(find data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+    LOG=$(find data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     if [ -z ${LOG} ]; then
-        LOG=$(find /data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+        LOG=$(find /data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     fi
     if [ -z ${LOG} ]; then
-        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rktest\)" | sort -n | awk '{print $2}' | tail -n 1)
+        LOG=$(find ~/Developer/radarkit/data/log -name '*.log' -printf "%T@ %p\n" | grep -e "\(trxd\|rkutil\)" | sort -n | awk '{print $2}' | tail -n 1)
     fi
 fi
 
@@ -27,7 +27,7 @@ lines=$((lines - 10))
 
 if [ -f "${HOME}/blib-sh/blib.sh" ]; then
     . ${HOME}/blib-sh/blib.sh
-    check_process rkutil trxd tweeta tweeto tweety pedzy main.py | textout "Processes" "\033[38;5;118"
+    check_process rkutil trxd tweeta tweeto tweety pedzy | textout "Processes" "\033[38;5;118"
     fecho
 
     echo "" | textout "Log = ${LOG} (last ${lines} lines)" "\033[38;5;118"
