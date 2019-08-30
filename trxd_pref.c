@@ -149,7 +149,7 @@ void systemPreferencesFree(SystemPreferences *systemPreferences) {
 }
 
 void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences) {
-    int k, s;
+    int j, k, s;
     char keyword[RKNameLength];
     char string[1024];
 
@@ -210,6 +210,8 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator",  &systemPreferences->coresForMomentProcessor,      RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",            &systemPreferences->triggerDelay[TRIG_PORT_RX],   RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayTX",            &systemPreferences->triggerDelay[TRIG_PORT_TX],   RKParameterTypeUInt,   1);
+    // Convert PhiDP calibration into radians as RadarKit prefers it
+    systemPreferences->systemPCal *= M_PI / 180.0f;
     for (k = 0; k < 8; k++) {
         sprintf(keyword, "TriggerDelay%d", k);
         RKPreferenceGetValueOfKeyword(filePreferences, verb, keyword, &systemPreferences->triggerDelay[k], RKParameterTypeUInt, 1);
@@ -269,14 +271,18 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
         RWaveformCalibrationFromPreferenceObject(&systemPreferences->calibrations[k], object);
         if (verb) {
             s = snprintf(string, RKNameLength, "WaveformCal '%s' (%d)", systemPreferences->calibrations[k].name, systemPreferences->calibrations[k].count);
-            for (int i = 0; i < MIN(RKMaximumFilterCount, systemPreferences->calibrations[k].count); i++) {
-                s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", i,
-                              systemPreferences->calibrations[k].ZCal[i][0],
-                              systemPreferences->calibrations[k].ZCal[i][1],
-                              systemPreferences->calibrations[k].DCal[i],
-                              systemPreferences->calibrations[k].PCal[i]);
+            for (j = 0; j < MIN(RKMaximumFilterCount, systemPreferences->calibrations[k].count); j++) {
+                s += snprintf(string + s, RKNameLength - s, "   %d:(%.2f %.2f %.2f %.2f)", j,
+                              systemPreferences->calibrations[k].ZCal[j][0],
+                              systemPreferences->calibrations[k].ZCal[j][1],
+                              systemPreferences->calibrations[k].DCal[j],
+                              systemPreferences->calibrations[k].PCal[j]);
             }
             RKLog(">%s\n", string);
+        }
+        // Convert PhiDP calibration into radians as RadarKit prefers it
+        for (j = 0; j < MIN(RKMaximumFilterCount, systemPreferences->calibrations[k].count); j++) {
+            systemPreferences->calibrations[k].PCal[j] *= M_PI / 180.0f;
         }
         k++;
     }

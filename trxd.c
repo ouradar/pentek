@@ -98,7 +98,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySQIThreshold, systemPreferences->SQIThreshold,
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal,
                     RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     } else {
@@ -112,7 +112,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemNoise, systemPreferences->noise[0], systemPreferences->noise[1],
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
-                    RKConfigKeySystemPCal, systemPreferences->systemPCal * M_PI / 180.0f,
+                    RKConfigKeySystemPCal, systemPreferences->systemPCal,
                     RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     }
