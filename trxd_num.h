@@ -3,6 +3,17 @@
 //
 //  Created by Boon Leng Cheong on 12/2/15.
 //
+// 1.4.11 - 8/31/2019
+//        - Adopted RadarKit 2.3.1
+//        - PX-10k system to operate at 25-MHz at raw pulse level
+//        - PX-10k system to operate at 90-m gate spacing at ray level
+//        - Increased maximum pulsewidth of PX-10k to 97-us
+//        - Added a script to monitor NAS for PX-10k
+//        - Added ArchivedFileExtension for file manager cleanup
+//        - Added IgnoreGPS along with IgnoreHeading
+//        - Added SQI threshold for censoring
+//        - Added PRT rounding and setPRTByCount()
+//
 // 1.4.10 - 7/1/2019
 //        - Adopted RadarKit
 //
