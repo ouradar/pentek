@@ -5,7 +5,7 @@ if [ -z "${pid}" ]; then
 	echo "Uanble to find the process"
 	exit 0;
 else
-	kill -SIGINT ${pid}
+	kill -SIGUSR1 ${pid}
 	sleep 0.2
 	k=0
 	while [ ! -z $(pgrep ${proc}) ]; do

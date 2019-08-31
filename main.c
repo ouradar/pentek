@@ -12,12 +12,12 @@ void *exitAfterAWhile(void *s) {
 }
 
 // Ctrl-C or SIGKILL
-static void handleSignals(int signal) {
+static void handleSignals(int sig) {
     if (myRadar == NULL) {
         return;
     }
     fprintf(stderr, "\n");
-    RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(signal), signal, myRadar->state);
+    RKLog("Caught a %s (%d)  radar->state = 0x%x.\n", RKSignalString(sig), sig, myRadar->state);
     myRadar->pedestalExec(myRadar->pedestal, "stop", NULL);
     RKStop(myRadar);
     pthread_t t;
@@ -271,6 +271,7 @@ int main(int argc, const char **argv) {
     // Catch Ctrl-C and exit gracefully
     signal(SIGINT, handleSignals);
     signal(SIGQUIT, handleSignals);
+    signal(SIGUSR1, handleSignals);
 
     // Make a command center and add the radar to it
     RKCommandCenter *center = RKCommandCenterInit();
