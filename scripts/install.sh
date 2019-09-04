@@ -13,6 +13,8 @@ cmd="cp -p trxd ${target_directory}/trxd-${version}"
 echo $cmd
 eval $cmd
 
+cp -p scripts/warn-if-low.sh ${target_directory}/scripts
+cp -p scripts/summary.sh ${target_directory}/scripts
 cp -p scripts/start.sh ${target_directory}/scripts
 cp -p scripts/stop.sh ${target_directory}/scripts
 
