@@ -23,11 +23,11 @@ clear
 
 # Check the number of lines
 lines=$(tput lines)
-lines=$((lines - 10))
+lines=$((lines - 11))
 
 if [ -f "${HOME}/blib-sh/blib.sh" ]; then
     . ${HOME}/blib-sh/blib.sh
-    check_process rkutil trxd tweeta tweeto tweety pedzy | textout "Processes" "\033[38;5;118"
+    check_process rkutil trxd tweeta tweeto tweety pedzy main.py | textout "Processes" "\033[38;5;118"
     fecho
 
     echo "" | textout "Log = ${LOG} (last ${lines} lines)" "\033[38;5;118"

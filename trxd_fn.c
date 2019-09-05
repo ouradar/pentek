@@ -2670,7 +2670,7 @@ void setDualPRT ( MODULE_RESRC *MOD, const double period1, const double period2 
                   RKFloatToCommaStyleString ( 1.0 / MOD->prt_1 ), RKIntegerToCommaStyleString ( count1 ) );
         }
     }
-    MOD->rxGateCount = MIN ( MOD->prt_1, MOD->prt_2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 128;
+    MOD->rxGateCount = MIN ( MOD->prt_1, MOD->prt_2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 8 * MOD->systemPreferences->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
@@ -2709,7 +2709,7 @@ void setDualPRTByCount ( MODULE_RESRC *MOD, const uint32_t count1, const uint32_
         }
 
     }
-    MOD->rxGateCount = MIN ( MOD->prt_1, MOD->prt_2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 128;
+    MOD->rxGateCount = MIN ( MOD->prt_1, MOD->prt_2 ) * MOD->p716xGlobalParams.clockAFreq / MOD->systemPreferences->ddcDecimation - 8 * MOD->systemPreferences->ddcDecimation;
     MOD->rxGateCount = MIN ( MOD->rxGateCount, MOD->maxRxGateCount );
     RKLog( "%s Maximum sample count = " UNDERLINE ( "%s" ) "\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxGateCount ) );
     trigModuleUpdate ( MOD->trig );
