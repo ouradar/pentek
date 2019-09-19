@@ -720,7 +720,7 @@ void *boardMonitor ( void *input )
                  "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
-                 "\"UnderOver\":[%s,%s], "
+                 "\"UnderOver\":[%ul,%ul], "
                  "\"Lags\":[%d,%d,%d], "
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
@@ -735,7 +735,7 @@ void *boardMonitor ( void *input )
                  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
                  MOD->radar->waveform->name,
-                 RKIntegerToCommaStyleString ( MOD->rxUnderrunCount ), RKIntegerToCommaStyleString ( MOD->rxOverrunCount ),
+                 MOD->rxUnderrunCount, MOD->rxOverrunCount,
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
