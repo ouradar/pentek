@@ -142,7 +142,7 @@ void *monitorTWT(void *in) {
                 if (systemPreferences->useLEDButton) {
                     //printf("w0 = %d\n", wu0);
                     if (wu0 == RKStatusEnumNotOperational) {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led " RED " 2", NULL);
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " RED " 0", NULL);
                     } else if (wu0 == RKStatusEnumNormal) {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
                     } else {
