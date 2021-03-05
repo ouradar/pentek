@@ -5,6 +5,7 @@
 #include <RadarKit.h>
 #include "trxd_fn.h"
 
+#define RED     "ff0000"
 #define ORANGE  "ff9900"
 #define GREEN   "00ff00"
 

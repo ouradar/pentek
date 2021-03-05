@@ -114,6 +114,7 @@ void *monitorTWT(void *in) {
     }
     myRadar->healthRelayExec(myRadar->healthRelay, "exint close", response);
 
+    int tic = 0;
     while (myRadar->active) {
         s0 = RKGetEnumFromLatestHealth(myRadar, "TWT Interlock");
         p0 = RKGetEnumFromLatestHealth(myRadar, "TWT Power");
@@ -130,14 +131,19 @@ void *monitorTWT(void *in) {
         wu0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
         hv0 = RKGetEnumFromLatestHealth(myRadar, "TWT High Voltage");
         tx0 = RKGetEnumFromLatestHealth(myRadar, "PRF");
+        //printf("w0 = %d   hv0 = %d   tic = %d\n", wu0, hv0, tic);
 
-        if (hv0 == RKStatusEnumOff) {
-            if (wu1 != wu0) {
+        if (hv0 == RKStatusEnumOff || hv0 == RKStatusEnumStandby) {
+            if (wu1 != wu0 || tic % 10 == 0) {
+                wu1 = wu0;
                 if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                     RKLog("TWT Warmed Up state change: %s -> %s\n", TWT_STATE(wu1), TWT_STATE(wu0));
                 }
                 if (systemPreferences->useLEDButton) {
-                    if (wu0 == RKStatusEnumNormal) {
+                    //printf("w0 = %d\n", wu0);
+                    if (wu0 == RKStatusEnumNotOperational) {
+                        myRadar->healthRelayExec(myRadar->healthRelay, "led " RED " 2", NULL);
+                    } else if (wu0 == RKStatusEnumNormal) {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
                     } else {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
@@ -147,11 +153,13 @@ void *monitorTWT(void *in) {
         } else {
             if (hv1 != hv0 || tx1 != tx0) {
                 if (tx1 != tx0) {
+                    tx1 = tx0;
                     if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
                         RKLog("PRF state change: %s -> %s\n", PRF_STATE(tx1), PRF_STATE(tx0));
                     }
                 }
-                if (hv1 != hv0) {
+                if (hv1 != hv0 || tic % 10 == 0) {
+                    hv1 = hv0;
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
                         RKLog("TWT High Voltage state change: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
                     }
@@ -166,12 +174,8 @@ void *monitorTWT(void *in) {
                 }
             }
         }
-
-        wu1 = wu0;
-        hv1 = hv0;
-        tx1 = tx0;
-        
         usleep(500000);
+        tic++;
     }
 }
 

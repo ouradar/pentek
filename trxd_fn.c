@@ -720,7 +720,7 @@ void *boardMonitor ( void *input )
                  "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
-                 "\"UnderOver\":[%ul,%ul], "
+                 "\"UnderOver\":[%u,%u], "
                  "\"Lags\":[%d,%d,%d], "
                  "\"NULL\":[%lu]}",
                  refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
