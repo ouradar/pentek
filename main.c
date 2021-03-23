@@ -135,9 +135,9 @@ void *monitorTWT(void *in) {
 
         if (hv0 == RKStatusEnumOff || hv0 == RKStatusEnumStandby) {
             if (wu1 != wu0 || tic % 10 == 0) {
-                wu1 = wu0;
-                if (myRadar->desc.initFlags & RKInitFlagVerbose) {
-                    RKLog("TWT Warmed Up state change: %s -> %s\n", TWT_STATE(wu1), TWT_STATE(wu0));
+                if (wu1 != wu0 && myRadar->desc.initFlags & RKInitFlagVerbose) {
+                    RKLog("TWT Warmed Up state update: %d (%s) -> %d (%s)\n",
+                    wu1, TWT_STATE(wu1), wu0, TWT_STATE(wu0));
                 }
                 if (systemPreferences->useLEDButton) {
                     //printf("w0 = %d\n", wu0);
@@ -145,23 +145,22 @@ void *monitorTWT(void *in) {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " RED " 0", NULL);
                     } else if (wu0 == RKStatusEnumNormal) {
                         myRadar->healthRelayExec(myRadar->healthRelay, "led " ORANGE " 2", NULL);
-                    } else {
-                        myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 2", NULL);
                     }
                 }
+                wu1 = wu0;
             }
         } else {
             if (hv1 != hv0 || tx1 != tx0) {
                 if (tx1 != tx0) {
-                    tx1 = tx0;
                     if (myRadar->desc.initFlags & RKInitFlagVeryVerbose) {
-                        RKLog("PRF state change: %s -> %s\n", PRF_STATE(tx1), PRF_STATE(tx0));
+                        RKLog("PRF state update: %s -> %s\n", PRF_STATE(tx1), PRF_STATE(tx0));
                     }
+                    tx1 = tx0;
                 }
                 if (hv1 != hv0 || tic % 10 == 0) {
                     hv1 = hv0;
                     if (myRadar->desc.initFlags & RKInitFlagVerbose) {
-                        RKLog("TWT High Voltage state change: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
+                        RKLog("TWT High Voltage state update: %s -> %s\n", TWT_STATE(hv1), TWT_STATE(hv0));
                     }
                     if (systemPreferences->useLEDButton) {
                         if (hv0 == RKStatusEnumNormal && tx0 == RKStatusEnumNormal) {
@@ -172,6 +171,8 @@ void *monitorTWT(void *in) {
                         }
                     }
                 }
+            } else if (tic % 10 == 0 && systemPreferences->useLEDButton && hv0 == RKStatusEnumNormal) {
+                myRadar->healthRelayExec(myRadar->healthRelay, "led " GREEN " 0", NULL);
             }
         }
         usleep(500000);
