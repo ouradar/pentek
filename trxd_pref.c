@@ -170,6 +170,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                   RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,          RKParameterTypeUInt,   1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "TransitionGateCount",       &systemPreferences->transitionGateCount,          RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PulseToRayRatio",           &systemPreferences->desc.pulseToRayRatio,         RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreGPS",                 &systemPreferences->ignoreGPS,                    RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IgnoreHeading",             &systemPreferences->ignoreHeading,                RKParameterTypeBool,   1);
