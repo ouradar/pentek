@@ -99,7 +99,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
                     RKConfigKeyNull);
     } else {
@@ -114,7 +114,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
                     RKConfigKeyNull);
     }
