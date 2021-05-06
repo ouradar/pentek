@@ -99,8 +99,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     } else {
         // Adjust the default PRF so that it obeys the transceiver behavior
@@ -114,8 +114,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     }
     
