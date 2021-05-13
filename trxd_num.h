@@ -1,7 +1,13 @@
 //
 //  trxd_num.h
 //
-//  Created by Boon Leng Cheong on 12/2/15.
+//  Created by Boonleng Cheong on 12/2/15.
+//
+// 2.0    - 5/6/2021
+//        - Incorporated Progressive Pulse Compressive (PPC)
+//        - Adopted RadarKit 2.5.1
+//        - New waveform file format
+//        - New I/Q data file format, build no 6
 //
 // 1.5    - 5/20/2021
 //        - Adopted RadarKit 2.5

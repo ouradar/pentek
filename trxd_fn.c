@@ -739,6 +739,11 @@ void *boardMonitor ( void *input )
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
+        
+        if ( probeCount % 100 == 0 )
+        {
+            RKLog ( "%s %s", MOD->name, RKVariableInString ( "DAC QI", &rhoMax, RKValueTypeFloat ) );
+        }
 
         //printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
         if ( MOD->systemPreferences->verbose > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )

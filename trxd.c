@@ -326,6 +326,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "             [WWW] is assumed 1 if not supplied.\n"
                         "        e.g.,\n"
                         "            s1 - 1-us pulse.\n"
+                        UNDERLINE("wf") " [WAVEFORM_FILENAME] - sets the waveform from FILENAME\n"
                         );
             break;
 
