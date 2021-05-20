@@ -2850,8 +2850,9 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Convert samples to the required format
     for ( j = 0; j < waveform->count; j++ )
     {
-        waveform->iSamples[0][0].i = 0; waveform->iSamples[0][0].q = 0;
-        memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof( RKInt16C ) );
+        waveform->iSamples [ j ][ 0 ].i = 0;
+        waveform->iSamples [ j ][ 0 ].q = 0;
+        memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C ) );
         memcpy ( MOD->txDmaBuf [ j ].usrBuf, waveform->iSamples [ j ], waveform->depth * sizeof ( RKInt16C ) );
     }
     MOD->txDmaCount = waveform->count;
@@ -3180,8 +3181,8 @@ int transmitWaveformFromFile ( MODULE_RESRC *MOD, const char *name )
         RKSetWaveform ( MOD->radar, fileWaveform );
         pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
         RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
-        sprintf( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
-        RKWaveformFree( fileWaveform );
+        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        RKWaveformFree ( fileWaveform );
     }
     else
     {
