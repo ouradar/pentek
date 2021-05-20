@@ -566,14 +566,14 @@ void *boardMonitor ( void *input )
         // k = the pulse index to inspect
         // p = the waveform index to evaluate against
         //
-        k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseCompressionEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
+        k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
         pulse = RKGetPulseFromBuffer( radar->pulses, k0 );                            // The first pulse to inspect
-        p0 = pulse->header.i % radar->pulseCompressionEngine->filterGroupCount;       // Current designated filter to use
+        p0 = pulse->header.i % radar->pulseEngine->filterGroupCount;       // Current designated filter to use
 
         rhoMax = 0.0f;
         rhoIdx = -1;
 
-        for ( n = 0; n < radar->pulseCompressionEngine->filterGroupCount; n++ )
+        for ( n = 0; n < radar->pulseEngine->filterGroupCount; n++ )
         {
             k = k0;                                                                          // Always restore to pulse index to inspect
             p = p0;                                                                          // Filter index to use
@@ -582,12 +582,12 @@ void *boardMonitor ( void *input )
             normX = 0.0f;
             normW = 0.0f;
             int m = 0;
-            for ( j = 0; j < radar->pulseCompressionEngine->filterGroupCount; j++ )
+            for ( j = 0; j < radar->pulseEngine->filterGroupCount; j++ )
             {
                 pulse = RKGetPulseFromBuffer( radar->pulses, k );                            // The pulse to inspect
                 u = RKGetInt16CDataFromPulse( pulse, 0 );                                    // Only look at H channel, V is the same.
-                w = radar->pulseCompressionEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
-                for ( i = 0; i < radar->pulseCompressionEngine->filterAnchors [ p ] [ 0 ].length; i++ )
+                w = radar->pulseEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
+                for ( i = 0; i < radar->pulseEngine->filterAnchors [ p ] [ 0 ].length; i++ )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
@@ -609,11 +609,11 @@ void *boardMonitor ( void *input )
                     w++;
                 }
                 k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
-                p = RKNextModuloS ( p, radar->pulseCompressionEngine->filterGroupCount );
+                p = RKNextModuloS ( p, radar->pulseEngine->filterGroupCount );
             }
-            if ( normW - ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount > 1.0e-2 )
+            if ( normW - ( RKFloat ) radar->pulseEngine->filterGroupCount > 1.0e-2 )
             {
-                RKLog ( "WARNING. The filter has a noise gain %.2f >> 1.0\n", normW / ( RKFloat ) radar->pulseCompressionEngine->filterGroupCount );
+                RKLog ( "WARNING. The filter has a noise gain %.2f >> 1.0\n", normW / ( RKFloat ) radar->pulseEngine->filterGroupCount );
             }
             rho = sqrtf ( ( c.i * c.i + c.q * c.q ) / ( normW * normX ) );
             if ( rhoMax < rho )
@@ -621,12 +621,12 @@ void *boardMonitor ( void *input )
                 rhoMax = rho;
                 rhoIdx = n;
             }
-            p0 = RKNextModuloS( p0, radar->pulseCompressionEngine->filterGroupCount );
+            p0 = RKNextModuloS( p0, radar->pulseEngine->filterGroupCount );
         }
 
         // If there is transmit waveform, say even at amplitude 1000 for one sample, normX ~ 1.0e6
-        //RKLog ( "%s normX = %.2f   %d  %d\n", MOD->name, normX, normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount, rhoIdx );
-        if ( normX > 1.0e6 * radar->pulseCompressionEngine->filterGroupCount && rhoIdx > 0 )
+        //RKLog ( "%s normX = %.2f   %d  %d\n", MOD->name, normX, normX > 1.0e6 * radar->pulseEngine->filterGroupCount, rhoIdx );
+        if ( normX > 1.0e6 * radar->pulseEngine->filterGroupCount && rhoIdx > 0 )
         {
             MOD->triggerCounterOffset += rhoIdx;
             MOD->sampleCounter += rhoIdx;
@@ -739,6 +739,11 @@ void *boardMonitor ( void *input )
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
+        
+        if ( probeCount % 100 == 0 )
+        {
+            RKLog ( "%s %s", MOD->name, RKVariableInString ( "DAC QI", &rhoMax, RKValueTypeFloat ) );
+        }
 
         //printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
         if ( MOD->systemPreferences->verbose > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )

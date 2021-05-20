@@ -58,6 +58,7 @@ typedef struct system_preferences {
     unsigned int             triggerHPASwitchMask;
     unsigned int             triggerLNASwitchMask;
     unsigned int             ringFilterGateCount;
+    unsigned int             transitionGateCount;
     RKControl                controls[RKMaximumControlCount];
     RKWaveformCalibration    calibrations[RKMaximumWaveformCalibrationCount];
     uint8_t                  engineVerbose[256];

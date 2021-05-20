@@ -1,7 +1,16 @@
 //
 //  trxd_num.h
 //
-//  Created by Boon Leng Cheong on 12/2/15.
+//  Created by Boonleng Cheong on 12/2/15.
+//
+// 2.0    - 5/6/2021
+//        - Incorporated Progressive Pulse Compressive (PPC)
+//        - Adopted RadarKit 2.5.1
+//        - New waveform file format
+//        - New I/Q data file format, build no 6
+//
+// 1.5    - 5/20/2021
+//        - Adopted RadarKit 2.5
 //
 // 1.4.11 - 8/31/2019
 //        - Adopted RadarKit 2.3.1
@@ -15,7 +24,7 @@
 //        - Added PRT rounding and setPRTByCount()
 //
 // 1.4.10 - 7/1/2019
-//        - Adopted RadarKit
+//        - Adopted RadarKit 2.2
 //
 // 1.4.9 - 4/30/2019
 //       - Added MaximumPulsewidth to preference
@@ -124,7 +133,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "1.4.11" TRXD_BRANCH
+#define TRXD_VERSION                "1.5" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)

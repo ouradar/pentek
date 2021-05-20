@@ -316,6 +316,10 @@ int main(int argc, const char **argv) {
                          RKHealthRelayTweetaFree);
     }
 
+    // Use custom pulse compressor and moment calibrator from the PWD library
+    RKSetPulseCompressor(myRadar, &PPCCompressor);
+    RKSetMomentCalibrator(myRadar, &PPCCalibrator);
+
     k = RKGoLive(myRadar);
 
     if (k == RKResultSuccess) {

@@ -3,6 +3,7 @@
 
 #include <ptk_osdep.h>                             // OS depedency. This should be included first
 #include <RadarKit.h>
+#include <ppc.h>
 #include "trxd_fn.h"
 
 #define RED     "ff0000"

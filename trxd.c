@@ -99,7 +99,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     } else {
         // Adjust the default PRF so that it obeys the transceiver behavior
@@ -113,7 +114,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeySystemZCal, systemPreferences->systemZCal[0], systemPreferences->systemZCal[1],
                     RKConfigKeySystemDCal, systemPreferences->systemDCal,
                     RKConfigKeySystemPCal, systemPreferences->systemPCal,
-                    RKConfigKeyPulseRingFilterGateCount, systemPreferences->ringFilterGateCount,
+                    RKConfigKeyTransitionGateCount, systemPreferences->transitionGateCount,
+                    RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     }
     
@@ -324,6 +326,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "             [WWW] is assumed 1 if not supplied.\n"
                         "        e.g.,\n"
                         "            s1 - 1-us pulse.\n"
+                        UNDERLINE("wf") " [WAVEFORM_FILENAME] - sets the waveform from FILENAME\n"
                         );
             break;
 
