@@ -137,8 +137,15 @@ Dependencies
 ARRC Users
 ===
 
-Reverse tunneling through `bumblebee.arrc.ou.edu` by adding the following lines to your `~/.ssh/config`. The private key `radar_id_rsa` is part of repository. Be sure the file permission is 600 in your `~/.ssh` folder.
+If you want it now and don't want to setup your computer for future use, do this:
 
+```
+ssh -o ProxyCommand="ssh -i ~/.ssh/radar_id_rsa -l radar -N -W %h:%p bumblebee.arrc.ou.edu" -l root -p 2201 localhost
+```
+
+where `~/.ssh/radar_id_rsa` is the private key, which may be stored somewhere else in your computer.
+
+If you want to make your life easier for the future, setup reverse tunneling through `bumblebee.arrc.ou.edu` by adding the following lines to your `~/.ssh/config`. The private key `radar_id_rsa` is part of repository. Be sure the file permission is 600 in your `~/.ssh` folder.
 
 ```
 Host anastasia burne pibridge azure diana merida belle marina peyton talia
