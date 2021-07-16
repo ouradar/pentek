@@ -137,35 +137,38 @@ Dependencies
 ARRC Users
 ===
 
-Reverse tunneling through `bumblebee.arrc.ou.edu` by adding the following lines to `.ssh/config`
-
-NOTE: This set assumes the project is stored under `~/Developer/px10k`. You would need to chnage the path of the private SSH key if you made a copy to somewhere else.
+Reverse tunneling through `bumblebee.arrc.ou.edu` by adding the following lines to your `~/.ssh/config`. The private key `radar_id_rsa` is part of repository. Be sure the file permission is 600 in your `~/.ssh` folder.
 
 
 ```
-host anastasia
-    Hostname localhost
-    User root
-    Port 2201
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
-    LocalForward 10000 localhost:10000
+Host anastasia burne pibridge azure diana merida belle marina peyton talia
+	User root
+	HostName localhost
+	ProxyCommand ssh -i ~/.ssh/radar_id_rsa -l radar -N -W %h:%p bumblebee.arrc.ou.edu
 
-host diana
-    Hostname localhost
-    User root
-    Port 2206
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
-    LocalForward 10000 localhost:10000
+Host anastasia
+	Port 2201
+Host burne
+	Port 2202
+Host pibridge
+	Port 2205
 
-host marina
-    Hostname localhost
-    User root
-    Port 2211
-    ProxyCommand ssh radar@bumblebee.arrc.ou.edu -i ~/.ssh/radar_id_rsa -W %h:%p
-    LocalForward 10000 localhost:10000
+Host marina
+	Port 2206
+Host peyton
+	Port 2207
+Host talia
+	Port 2208
+
+Host diana
+	Port 2211
+Host merida
+	Port 2212
+Host belle
+	Port 2213
 ```
 
-Once these are added, you can login to the radar main host through the host alias. For example,
+Once these are added, you can login to any of the radar machines through the host alias. For example,
 
 ```shell
 ssh anastasia
