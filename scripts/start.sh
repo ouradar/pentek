@@ -21,48 +21,57 @@ function log() {
 
 LOGFILE=messages.log
 
-export PATH=.:/root/bin:/root/ReadyFlow/WinDriver1180_64/redist:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+export PATH=.:/bin:/root/bin:/root/ReadyFlow/WinDriver1180_64/redist:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 
 # Go to the folder where the program is located
 cd /root/trx
 
-# Check to make sure WinDriver is loaded, expect dmesg to report 3 lines: 'loaded', 'unloaed', then another 'loaded'
+fresh=$(cat /proc/uptime | awk {'print $1 < 60'})
+if [ ${fresh} == 1 ]; then
+    echo "========================= Rebooted =========================" >> ${LOGFILE}
+fi
+
+# Check to make sure WinDriver is loaded, expect dmesg to report 3 lines: 'loaded', 'unloaded', then another 'loaded'
 #count=$(dmesg | grep "WinDriver" | wc -l)
 count=$(dmesg | grep "windrvr" | wc -l)
-while [ ${count} -lt 3 ]; do
-	#count=$(dmesg | grep "WinDriver" | wc -l)
+while [[ ${fresh} == 1 && ${count} -lt 3 ]]; do
+    fresh=$(cat /proc/uptime | awk {'print $1 < 60'})
+    #count=$(dmesg | grep "WinDriver" | wc -l)
     count=$(dmesg | grep "windrvr" | wc -l)
-	sleep 1
+    echo "fresh = ${fresh}   count = ${count}"
+    sleep 1
 done
 
 # Check to make sure message.log reached certain messages
-upmin=$(uptime --pretty | awk {'print $2'})
-if [[ -z "${upmin}" || ${upmin} -lt 1 ]]; then
-echo "3"
-    echo "========================= Rebooted =========================" >> ${LOGFILE}
-    #log "upmin = ${upmin}" >> ${LOGFILE}
-    count=0
-    k=0
-    while [ ${count} -lt 1 ]; do
-        count=$(tail -n 80 /var/log/messages | grep "Startup finished" | wc -l)
-        sleep 1
-        k=$((k+1))
-        if [  $(expr ${k} % 10) == 0 ]; then
-            log "Waited ${k} seconds for system startup to finish ..."
-        fi
-    done
-fi
+k=0
+count=0
+while [[ ${fresh} == 1  && ${count} == 0 ]]; do
+    fresh=$(cat /proc/uptime | awk {'print $1 < 90'})
+    count=$(tail -n 80 /var/log/messages | grep "Startup finished" | wc -l)
+    sleep 1
+    k=$((k+1))
+    if [  $(expr ${k} % 10) == 0 ]; then
+        log "Waited ${k} seconds for system startup to finish ..."
+    fi
+done
 
 # Pentek related environment variables
 export XILINXD_LICENSE_FILE=@arrc.ou.edu
 export READYFLOW_71620_LINUX=/root/ReadyFlow/71620/linux/4.2
 export WD_BASEDIR=/root/ReadyFlow/WinDriver1180_64
 export LD_LIBRARY_PATH=${READYFLOW_71620_LINUX}/x86_64/lib:${WD_BASEDIR}/lib:${WD_BASEDIR}/kplugin:/usr/local/lib
-
 export TERM=xterm-256color
-trxd -v &
 
-if [ -z $(pgrep main.py) ]; then
-    /root/Developer/boonleng/pyradarkit/main.py &
+# Exit early if there is already one running
+if [ ! -z $(pgrep trxd) ]; then
+    echo "There is already an instance running with pid $(pgrep trxd)"
+    exit 0
 fi
 
+echo "Starting trxd ..."
+
+trxd -v &
+
+# if [ -z $(pgrep main.py) ]; then
+#     /root/Developer/boonleng/pyradarkit/main.py &
+# fi
