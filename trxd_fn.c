@@ -549,7 +549,7 @@ void *boardMonitor ( void *input )
         }
 
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-        if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
+    if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
         {
             pllLock = DAC5688_REG_READ ( ( unsigned int * ) MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
             if ( ! pllLock )
