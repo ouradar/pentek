@@ -2855,7 +2855,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Convert samples to the required format
     for ( j = 0; j < waveform->count; j++ )
     {
-        #ifdef(_DEBUG_RECORDED_SAMPLES_)
+        #ifdef _DEBUG_RECORDED_SAMPLES_
         for ( int m = 0; m < 10; m++ ) {
             printf("TRANSCEIVER: iSamples[%d] = %d / %d\n", j, waveform->iSamples [ j ][ m ].i, waveform->iSamples [ j ][ m ].q);
         }
