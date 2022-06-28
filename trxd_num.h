@@ -3,6 +3,14 @@
 //
 //  Created by Boonleng Cheong on 12/2/15.
 //
+// 2.2    - 6/28/2022
+//        - Incoporated RadarKit 3
+//
+// 2.1    - 12/25/2021
+//        - Minor updates on waveform file format
+//        - Improved handling of alternate transmission
+//        - Improved handling of short waveforms
+//
 // 2.0    - 5/6/2021
 //        - Incorporated Progressive Pulse Compressive (PPC)
 //        - Adopted RadarKit 2.5.1
@@ -133,7 +141,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "1.5" TRXD_BRANCH
+#define TRXD_VERSION                "2.2" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
