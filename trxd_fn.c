@@ -2855,6 +2855,11 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     // Convert samples to the required format
     for ( j = 0; j < waveform->count; j++ )
     {
+        #ifdef _DEBUG_RECORDED_SAMPLES_
+        for ( int m = 0; m < 10; m++ ) {
+            printf("TRANSCEIVER: iSamples[%d] = %d / %d\n", j, waveform->iSamples [ j ][ m ].i, waveform->iSamples [ j ][ m ].q);
+        }
+        #endif
         waveform->iSamples [ j ][ 0 ].i = 0;
         waveform->iSamples [ j ][ 0 ].q = 0;
         memset ( MOD->txDmaBuf [ j ].usrBuf, 0, TRXD_MAX_TX_SAMPLES * sizeof ( RKInt16C ) );
