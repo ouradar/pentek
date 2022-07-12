@@ -11,7 +11,7 @@ endif
 CFLAGS += -march=native -mfpmath=sse -Wall -Wno-unknown-pragmas
 CFLAGS += -I headers -I /usr/local/include -I /usr/include -fPIC
 
-LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lradarkit -lppc -lfftw3f -lnetcdf -lm -lpthread -lrt
+LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lradarkit -lppc -lfftw3f -lnetcdf -lm -lssl -lpthread -lrt
 
 ifdef READYFLOW_71620_LINUX
 	numeral := $(shell echo ${WD_BASEDIR} | awk -F'/' '{print $$NF}' |  sed -r 's/.+([0-9]{4}).+/\1/')

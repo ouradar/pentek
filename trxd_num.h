@@ -11,6 +11,9 @@
 //        - Improved handling of alternate transmission
 //        - Improved handling of short waveforms
 //
+// 2.0.1  - 6/20/2022
+//        - Incorporated RadarKit 3.0
+//
 // 2.0    - 5/6/2021
 //        - Incorporated Progressive Pulse Compressive (PPC)
 //        - Adopted RadarKit 2.5.1
