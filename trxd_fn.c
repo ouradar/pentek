@@ -2301,7 +2301,7 @@ int txInit ( MODULE_RESRC *MOD )
         BaseboardDelayuS ( 1000 );
         if ( k++ > 1000 )
         {
-            RKLog( "%s I was stuck in infinite loop #1.  %08x\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag );
+            RKLog( "%s I was stuck in the infinite loop #1.  %08x\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].interruptFlag );
             break;
         }
     } while ( status != P716x_DAC_INTR_CHAIN_END );
@@ -2317,7 +2317,7 @@ int txInit ( MODULE_RESRC *MOD )
         BaseboardDelayuS ( 1000 );
         if ( k++ > 1000 )
         {
-            RKLog( "%s I was stuck in infinite loop #2.  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
+            RKLog( "%s I was stuck in the infinite loop #2.  %08x.\n", MOD->name, *MOD->p716xRegs.dacRegs [ dacChan ].dmaStatus );
             break;
         }
     } while ( status != P716x_DAC_DMA_STAT_ALL_DATA_RCV );
