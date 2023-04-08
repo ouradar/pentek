@@ -3,6 +3,9 @@
 //
 //  Created by Boonleng Cheong on 12/2/15.
 //
+// 3.0    - 4/1/2022
+//        - Incorporated RadarKit 4
+//
 // 2.2    - 6/28/2022
 //        - Incoporated RadarKit 3
 //
@@ -144,7 +147,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "3.0.0" TRXD_BRANCH
+#define TRXD_VERSION                "3.0" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
