@@ -215,7 +215,7 @@ void *dataCollector ( void *input )
 {
     int i, k;
     int status;
-    
+
     MODULE_RESRC *MOD = ( MODULE_RESRC * ) input;
 
     RKRadar *radar = MOD->radar;
@@ -275,7 +275,7 @@ void *dataCollector ( void *input )
     pthread_mutex_lock ( &MOD->mutex );
     MOD->state |= ModuleStateDataCollectorReady;
     pthread_mutex_unlock ( &MOD->mutex );
-    
+
     RKLog ( "%s <DataCollector> Started.   triggerCounter = %d   state = 0x%x", MOD->name , MOD->triggerCounter, MOD->state );
 
     const int stride = 1;
@@ -532,7 +532,7 @@ void *boardMonitor ( void *input )
         {
             refClock = true;
         }
-        
+
         status = P716xGetDacInterruptStatus ( MOD->p716xRegs.dacRegs [ 0 ].interruptStatus, P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT );
         if ( status == P716x_DAC_INTR_FPGA_CLKB_NOT_DETECT )
         {
@@ -634,7 +634,7 @@ void *boardMonitor ( void *input )
         }
 
         // The pulse index to inspect
-        k = RKPreviousNModuloS ( radar->pulseIndex, 500, radar->desc.pulseBufferDepth );
+        k = RKPreviousNModuloS ( radar->pulseIndex, radar->desc.pulseBufferDepth / 4, radar->desc.pulseBufferDepth );
 
         N = 0;
         for ( p = 0; p < 2; p++ )
@@ -739,7 +739,7 @@ void *boardMonitor ( void *input )
                  lag [ 0 ], lag [ 1 ], lag [ 2 ],
                  probeCount++ );
         RKSetHealthReady ( radar, health );
-        
+
         if ( probeCount % 100 == 0 )
         {
             RKLog ( "%s %s", MOD->name, RKVariableInString ( "DAC QI", &rhoMax, RKValueTypeFloat ) );
@@ -932,7 +932,7 @@ int startDMAs ( MODULE_RESRC *MOD )
     }
 
 #endif
-    
+
     P716xDacFifoFlush ( &MOD->p716xRegs, dacChan );
 
     // Release Output DMA
@@ -1055,35 +1055,35 @@ int verifyModule ( MODULE_RESRC *MOD, const int verb )
 int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
 {
     int i, k;
-    
+
     // Get actual module ID
     moduleResrc->moduleId = P716xGetFPGACodeTypeFPGAModuleId ( ( volatile unsigned int * )( moduleResrc->BAR0Base + P716x_FPGA_CODE_TYPE ) );
-    
+
     // Set BAR4 to NULL, for 78110 or Onyx modules
     if ( ( moduleResrc->moduleId == P78110_MODULE_ID ) || ( ( moduleResrc->moduleId & 0x000FFF00 ) == 0x71700 ) )
     {
         moduleResrc->BAR4Base = ( BAR_ADDR ) NULL;
     }
-    
+
     // Initialize register address and board resource tables
     P716xInitRegAddr ( moduleResrc->BAR0Base, &moduleResrc->p716xRegs, &moduleResrc->p716xBrdResrc, ( unsigned int )moduleResrc->moduleId );
-    
+
     P716xInitDdcRegAddr ( moduleResrc->BAR2Base, &moduleResrc->p716xDdcRegs );
 
     //P716xInitBFormRegAddr ( moduleResrc->BAR2Base, &moduleResrc->p716xBFormRegs );
-    
+
     // Reset all registers to default values
     P716xResetRegs ( &moduleResrc->p716xRegs );
 
     // Load global parameter table with default values
     P716xSetGlobalDefaults ( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xGlobalParams );
-    
+
     // Load DAC parameter tables with default values
     P716xSetDacDefaults ( &moduleResrc->p716xBrdResrc, &moduleResrc->p716xDacParams );
-    
+
     // Load DAC5688 parameter tables with default values;
     DAC5688SetParamsDefaults ( &moduleResrc->dac5688Params );
-    
+
     // Set all buffers to NULL
     for ( k = 0; k < NUM_TX_DMA_BUFS; k++ )
     {
@@ -1101,9 +1101,9 @@ int PTKHLL_DeviceInit ( MODULE_RESRC *moduleResrc )
             moduleResrc->mdDmaBuf [ i ][ k ].usrBuf = NULL;
         }
     }
-    
+
     BaseboardDelayuS ( 100 );
-    
+
     return 0;
 }
 
@@ -1115,7 +1115,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     DWORD                status;
 
     int                 *IDTable = ( int * )&P716xValidIdTable;
-    
+
     char                name [64];
 
     // A name with color for RadarKit logging
@@ -1185,34 +1185,34 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
     if ( verb > 1 )
     {
         printf ( "\n" );
-        
+
         // Report BAR addresses
         PTKHLL_DisplayBarAddresses ( PROGRAM_ID, MOD );
-        
+
         // Display PCIe information
         displayPcieLinkStatus ( MOD );
-        
+
         // Display board information
         displayBoardInfo ( MOD );
-        
+
         // Display some other information of the board
         if ( verb > 2 )
         {
             // check for available channels
             displayChannels ( MOD );
-            
+
             // display EEPROM values
             displayEEPromValues ( MOD );
         }
-        
+
         printf ( "\n" );
-        
+
         RKLog ( ">%s p716xRegs @ %p   p716xBrdResrc @ %p   moduleId = %lu",
               MOD->name, &MOD->p716xRegs, &MOD->p716xBrdResrc, MOD->moduleId );
-        
+
         RKLog ( ">%s DAC Default @ %s Hz    ADC Default @ %s Hz",
               MOD->name, RKIntegerToCommaStyleString ( MOD->p716xBrdResrc.dacDefaultFreq ), RKIntegerToCommaStyleString ( MOD->p716xBrdResrc.adcDefaultFreq ) );
-        
+
         RKLog ( ">%s numDAC = %d   numDDC = %d (DecMin = %d)",
               MOD->name, MOD->p716xBrdResrc.numDAC, MOD->p716xBrdResrc.numDDC, MOD->p716xBrdResrc.DDCDecMin );
     }
@@ -1226,7 +1226,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
                RKIntegerToCommaStyleString(MOD->rxBufSize));
 
     }
-    
+
     // Open a DMA channel for each receive channel (ADC input)
     for ( i = 0; i < NUM_RX; i++ )
     {
@@ -1257,7 +1257,7 @@ int moduleAlloc ( MODULE_RESRC **modRes, const int verb )
                 RKLog ( ">%s - buf [%d][%d] @ %p", MOD->name, i, k, &MOD->rxDmaBuf [ i ][ k ] );
             }
             memset ( MOD->rxDmaBuf [ i ][ k ].usrBuf, 0x0F, MOD->rxBufSize );
-            
+
             // Metadata for input [ i ]
             status = PTK716X_DMAAllocMem ( MOD->rxDmaHandle [ i ], P716x_META_DATA_BUF_SIZE, &MOD->mdDmaBuf [ i ][ k ], P716x_FALSE );
             if ( status != PTK716X_STATUS_OK )
@@ -1384,7 +1384,7 @@ int moduleFree ( MODULE_RESRC *MOD )
     {
         RKLog ( "%s Closing device ...", MOD->name );
     }
-    
+
     // Release my creations
     pthread_mutex_destroy( &MOD->mutex );
     if ( MOD->systemPreferences->verbose )
@@ -1397,10 +1397,10 @@ int moduleFree ( MODULE_RESRC *MOD )
     }
     // Close the devices
     PTKHLL_DeviceClose ( MOD );
-    
+
     // Library was initialized, uninit now
     PTK716X_LibUninit();
-    
+
     return TRXD_EXIT_CODE_NO_ERROR;
 }
 
@@ -1920,7 +1920,7 @@ static void *moduleInitInBackground ( void *in )
     startBoardMonitor ( MOD );
 
     startPulseMonitor ( MOD );
-    
+
     if ( transmitWaveform ( MOD, MOD->systemPreferences->defaultWaveform ) )
     {
         RKLog ( "Info. Fall back to s01 ...\n" );
@@ -2006,17 +2006,17 @@ int rxInit ( MODULE_RESRC *MOD )
         P716xSetAdcGateTrigCtrlTriggerClearState ( MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_CLR_RESET );
         P716xSetAdcGateTrigCtrlTriggerMode (       MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_MODE_TRIG );
         P716xSetAdcGateTrigCtrlTrigLinkListState ( MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RESET );
-        
+
         // NOTE: .length is in number of 32−bit words.
         rxLListDef.delay = 1;
         rxLListDef.repeat = 1;                                                         // Repetitions per trigger
         rxLListDef.length = MOD->rxGateCount - 1;                                      // The last index
         rxLListDef.linkCtrl = P716x_ADC_ICTRL_LLIST_NEXT_LINK_CTRL_TRIG;
-        
+
         // Apply the link list definition, set the link list start index to 0
         P716xInitAdcTrigCtrlLListLink ( &rxLListDef, &MOD->p716xRegs, P716x_ADC1 + i, 0 );
         P716xSetAdcTrigLinkedListStart ( MOD->p716xRegs.adcRegs [ i ].trigCtrlLListStart, 0 );
-        
+
         // Return the trigger clear bit to 0, release trigger linked list state machine from reset
         P716xSetAdcGateTrigCtrlPpsLatchState (     MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_PPS_LATCH_ENABLE );
         P716xSetAdcGateTrigCtrlTrigLinkListState ( MOD->p716xRegs.adcRegs [ i ].gateTriggerControl, P716x_ADC_GATE_TRIG_CTRL_TRIG_LLIST_RUN );
@@ -2024,7 +2024,7 @@ int rxInit ( MODULE_RESRC *MOD )
 
         // Reset the DMA linked list engine and FIFO
         P716xAdcDmaReset ( &MOD->p716xRegs, P716x_ADC1 + i );
-        
+
         // Setup and apply the descriptor
         int dnum = 0;
         for ( k = 0; k < NUM_RX_DMA_BUFS; k++ )
@@ -2059,7 +2059,7 @@ int rxInit ( MODULE_RESRC *MOD )
             }
             // Apply the descriptor parameters
             P716xInitAdcDmaLListDescriptor ( &rxDmaDesc, &MOD->p716xRegs, P716x_ADC1 + i, dnum++ );
-            
+
             // Descriptors for corresponding metadata
             if ( k < ( NUM_RX_DMA_BUFS - 1 ) )
             {
@@ -2421,7 +2421,7 @@ void startModule ( MODULE_RESRC *MOD )
     {
         RKLog( "%s MOD->state = 0x08%x\n", MOD->name, MOD->state );
     }
-    
+
     if ( pthread_create ( &MOD->tidDataCollector, NULL, dataCollector, ( void * ) MOD ) > 0 )
     {
         RKLog ( "%s Error. Failed setting up <DataCollector>.\n", MOD->name );
@@ -2629,7 +2629,7 @@ void regDump ( MODULE_RESRC *MOD )
     struct timeval currentTime;
     time_t time;
     char filename[256];
-    
+
     gettimeofday ( &currentTime, NULL );
     time = ( time_t ) currentTime.tv_sec;
     k = sprintf ( filename, "reg-" );
@@ -2702,14 +2702,14 @@ void setDualPRTByCount ( MODULE_RESRC *MOD, const uint32_t count1, const uint32_
         if ( count1 != count2 )
         {
             RKLog ( "%s PRC_1 = %s (" UNDERLINE ( "%s Hz" ) ")   PRC_2 = %s " UNDERLINE ( "%s Hz" ) "\n",
-                   MOD->name, 
+                   MOD->name,
                    RKFloatToCommaStyleString ( count1 ), RKFloatToCommaStyleString ( 1.0 / MOD->prt_1 ),
                    RKFloatToCommaStyleString ( count2 ), RKFloatToCommaStyleString ( 1.0 / MOD->prt_2 ) );
         }
         else
         {
             RKLog ( "%s PRC = %s (" UNDERLINE ( "%s Hz" ) ")\n",
-                   MOD->name, 
+                   MOD->name,
                    RKFloatToCommaStyleString ( count1 ), RKFloatToCommaStyleString ( 1.0 / MOD->prt_1 ) );
         }
 
@@ -2844,7 +2844,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
               MOD->name, ( float ) MOD->txGateCount / TRXD_MAX_TX_SAMPLES * 100.0f, RKIntegerToCommaStyleString ( MOD->txGateCount ), RKIntegerToCommaStyleString ( TRXD_MAX_TX_SAMPLES ) );
         RKLog ( ">%s Loop-back TX sample count = %s\n", MOD->name, RKIntegerToCommaStyleString ( MOD->rxTxGateCount ) );
     }
-    
+
     if ( pulseWidthInSeconds > MOD->systemPreferences->maximumPulsewidth )
     {
         RKLog ( "%s Error. Waveform pulsewidth exceeds the limit.  %.2f us > %.2f us limit.\n", MOD->name, 1.0e6 * pulseWidthInSeconds, 1.0e6f * MOD->systemPreferences->maximumPulsewidth );
@@ -2872,7 +2872,7 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
     {
         MOD->trig->port [ j ].width = MOD->txGateCount + MOD->triggerPadding [ j ];
     }
-    
+
     if ( dutyCycle > MOD->systemPreferences->maximumDutyCycle  )
     {
         double newPRT = pulseWidthInSeconds / MOD->systemPreferences->maximumDutyCycle;
@@ -3038,9 +3038,9 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     // strncpy does not insert '\0'
     bb [ 2 ] = '\0';
     hh [ 2 ] = '\0';
-    
+
     if ( name [ 0 ] != 'h' &&
-         name [ 0 ] != 'w' && 
+         name [ 0 ] != 'w' &&
          name [ 0 ] != 's' &&
          name [ 0 ] != 'q' &&
          name [ 0 ] != 'x')
@@ -3049,7 +3049,7 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     }
     if ( ( name [0] == 'h' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
          ( name [0] == 'w' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
-         ( name [0] == 's' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) || 
+         ( name [0] == 's' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
          ( name [0] == 'q' && ( name [ 1 ] < '0' || name [ 1 ] > '9' ) ) ||
          ( name [0] == 'x' && strlen(name) > 1 ) )  {
         return transmitWaveformFromFile ( MOD, name );
