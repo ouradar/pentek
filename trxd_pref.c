@@ -134,12 +134,13 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
     systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     sprintf(systemPreferences->defaultWaveform, "s01");
-    k = sprintf(systemPreferences->defaultPedestalMode, "vol");
-    for (k = 0; k < 11; k++) {
-        k += sprintf(systemPreferences->defaultPedestalMode + k, "p %d 20 180/", k * 2);
-    }
-    // Erase the last '/'
-    systemPreferences->defaultPedestalMode[k] = '\0';
+    // k = sprintf(systemPreferences->defaultPedestalMode, "vol");
+    // for (k = 0; k < 11; k++) {
+    //     k += sprintf(systemPreferences->defaultPedestalMode + k, "p %d 20 180/", k * 2);
+    // }
+    // // Erase the last '/'
+    // systemPreferences->defaultPedestalMode[k] = '\0';
+    sprintf(systemPreferences->defaultPedestalMode, "v pp 2,4,6,8,10,12 40 18");
 
     return systemPreferences;
 }

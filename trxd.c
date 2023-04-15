@@ -18,7 +18,7 @@ RKRadar *myRadar = NULL;
 void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     int k;
-    
+
     // Some parameters before the radar is live
     if (!myRadar->active) {
         RKSetProcessingCoreCounts(myRadar,
@@ -64,7 +64,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
         RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical4, 0);
     }
-    
+
     // Moment methods
     if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
         int lagChoice = atoi(systemPreferences->momentMethod + 8);
@@ -90,7 +90,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         k++;
     }
     RKConcludeWaveformCalibrations(myRadar);
-    
+
     // Update config
     if (myRadar->active) {
         RKAddConfig(myRadar,
@@ -118,7 +118,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
                     RKConfigKeyRingFilterGateCount, systemPreferences->ringFilterGateCount,
                     RKConfigKeyNull);
     }
-    
+
     // Force waveform reload to propagate the new waveform calibration values
     RKSetWaveform(myRadar, myRadar->waveform);
 
@@ -130,7 +130,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreGPS;
     }
-    
+
     // Heading
     if (systemPreferences->ignoreHeading) {
         myRadar->desc.initFlags |= RKInitFlagIgnoreHeading;
@@ -138,7 +138,7 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
     } else {
         myRadar->desc.initFlags &= ~RKInitFlagIgnoreHeading;
     }
-    
+
     // Pedestal position latency
     if (myRadar->desc.positionLatency != systemPreferences->desc.positionLatency) {
         myRadar->desc.positionLatency = systemPreferences->desc.positionLatency;
@@ -212,7 +212,7 @@ RKTransceiver pentekTransceiverInit(RKRadar *radar, void *input) {
         MOD->triggerPadding[j] = MOD->systemPreferences->triggerPadding[j];   // This is for later adjustments of the width
     }
     RKLog("%s %s\n", MOD->name, RKVariableInString("InverseMask", &inverse, RKValueTypeUInt32InHex));
-    
+
     MOD->trig->inverse = inverse;
     trigModuleUpdate(MOD->trig);
 
@@ -663,7 +663,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             }
             sprintf(MOD->response, "NAK. Waveform '%s' failed" RKEOL, input + (input[1] == ' ' ? 2 : 1));
             break;
-            
+
         case 'x':
             // Experiments for developer
             MOD->rxBurstCount++;
@@ -674,8 +674,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             k = 0;
             m = 2;
             //printf("pedestalMode = '%s'\n", MOD->systemPreferences->defaultPedestalMode);
-            radar->pedestalExec(radar->pedestal, MOD->systemPreferences->defaultPedestalMode, MOD->response);
+            //radar->pedestalExec(radar->pedestal, MOD->systemPreferences->defaultPedestalMode, MOD->response);
             //RKLog("%s Pedestal raw response = '%s'\n", MOD->name, MOD->response);
+            RKSteerEngineExecuteString(radar->steerEngine, MOD->systemPreferences->defaultPedestalMode, MOD->response);
             // Find the last line
             lastLine = RKLastLine(MOD->response);
             RKStripTail(lastLine);
