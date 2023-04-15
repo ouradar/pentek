@@ -140,7 +140,7 @@ SystemPreferences *systemPreferencesInit(void) {
     // }
     // // Erase the last '/'
     // systemPreferences->defaultPedestalMode[k] = '\0';
-    sprintf(systemPreferences->defaultPedestalMode, "v pp 2,4,6,8,10,12 40 18");
+    sprintf(systemPreferences->defaultPedestalMode, "pp 2,4,6,8,10,12 40 18");
 
     return systemPreferences;
 }

@@ -675,8 +675,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             m = 2;
             //printf("pedestalMode = '%s'\n", MOD->systemPreferences->defaultPedestalMode);
             //radar->pedestalExec(radar->pedestal, MOD->systemPreferences->defaultPedestalMode, MOD->response);
-            //RKLog("%s Pedestal raw response = '%s'\n", MOD->name, MOD->response);
             RKSteerEngineExecuteString(radar->steerEngine, MOD->systemPreferences->defaultPedestalMode, MOD->response);
+            RKLog("%s Pedestal raw response = '%s'\n", MOD->name, MOD->response);
             // Find the last line
             lastLine = RKLastLine(MOD->response);
             RKStripTail(lastLine);
