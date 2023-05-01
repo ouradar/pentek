@@ -707,7 +707,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
         case 'z':
             k = 0;
             m = 1;
-            radar->pedestalExec(radar->pedestal, "stop", MOD->response);
+            // radar->pedestalExec(radar->pedestal, "stop", MOD->response);
+            RKSteerEngineExecuteString(radar->steerEngine, "stop");
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
