@@ -680,7 +680,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Find the last line
             lastLine = RKLastLine(MOD->response);
             RKStripTail(lastLine);
-            RKLog("%s Pedestal response = '%s'\n", MOD->name, lastLine);
+            RKLog("%s Steer engine response = '%s'\n", MOD->name, lastLine);
             if (!strncmp(lastLine, "ACK", 3)) {
                 k++;
             }
