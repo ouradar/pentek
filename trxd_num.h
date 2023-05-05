@@ -3,7 +3,16 @@
 //
 //  Created by Boonleng Cheong on 12/2/15.
 //
-// 3.0    - 4/1/2022
+// 3.3    - 5/5/2023
+//        - Incorporated RadarKit 4.3
+//
+// 3.2    - 5/4/2023
+//        - Incorporated RadarKit 4.2
+//
+// 3.1    - 4/15/2023
+//        - Incorporated RadarKit 4.1
+//
+// 3.0    - 4/1/2023
 //        - Incorporated RadarKit 4
 //
 // 2.2    - 6/28/2022
@@ -64,7 +73,7 @@
 //
 // 1.4.4 - 10/01/2018
 //       - Adopted RadarKit 2.0.2
-//       
+//
 // 1.4.3 - 8/31/2018
 //       - Incorporated RadarKit 2.0.1
 //       - Hard coded 12v XMC voltage thresholds
