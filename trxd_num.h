@@ -3,7 +3,16 @@
 //
 //  Created by Boonleng Cheong on 12/2/15.
 //
-// 3.0    - 4/1/2022
+// 3.3    - 5/7/2023
+//        - Incorporated RadarKit 4.3
+//
+// 3.2    - 5/4/2023
+//        - Incorporated RadarKit 4.2
+//
+// 3.1    - 4/15/2023
+//        - Incorporated RadarKit 4.1
+//
+// 3.0    - 4/1/2023
 //        - Incorporated RadarKit 4
 //
 // 2.2    - 6/28/2022
@@ -147,7 +156,7 @@
 #define TRXD_BRANCH ""
 #endif
 
-#define TRXD_VERSION                "3.1" TRXD_BRANCH
+#define TRXD_VERSION                "3.3" TRXD_BRANCH
 
 #define TRXD_REF_CLK_FREQ           10.0e6         // This can only be 10.0 MHz or 5.0 MHz for 7x621
 #define TRXD_MAX_TX_SAMPLES      20000             // 20k samples = 100 us   (200 Msps). Multiple of 8 (pg 483)
