@@ -317,8 +317,10 @@ int main(int argc, const char **argv) {
     }
 
     // Use custom pulse compressor and moment calibrator from the PWD library
-    RKSetPulseCompressor(myRadar, &PPCCompressor);
-    RKSetMomentCalibrator(myRadar, &PPCCalibrator);
+    //RKSetPulseCompressor(myRadar, &PPCCompressor);
+    //RKSetMomentCalibrator(myRadar, &PPCCalibrator);
+    RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+    //RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressorV1, &PPCCalibratorV1);
 
     k = RKGoLive(myRadar);
 
