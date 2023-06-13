@@ -237,7 +237,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTgz",    &systemPreferences->shellScriptProducesTgz,       RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTarXz",  &systemPreferences->shellScriptProducesTarXz,     RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptRemovesNCFiles", &systemPreferences->shellScriptRemovesNCFiles,    RKParameterTypeBool, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UsePPC",                    &systemPreferences->usePPC,                       RKParameterTypeBool, 1);)
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UsePPC",                    &systemPreferences->usePPC,                       RKParameterTypeBool, 1);
 
     // Consolidate the shell script properties
     systemPreferences->shellScriptProperties = RKScriptPropertyNull;
