@@ -603,14 +603,14 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             k = 0;
             m = 0;
             if (MOD->systemPreferences->useCPITWT) {
-                value = RKGetEnumFromLatestHealth(radar, "High Voltage");
-                if (value == RKStatusEnumActive) {
-                    radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-                    if (!strncmp(MOD->response, "ACK", 3)) {
-                        k++;
-                    }
-                    m++;
+                //value = RKGetEnumFromLatestHealth(radar, "High Voltage");
+                //if (value == RKStatusEnumActive) {
+                radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+                if (!strncmp(MOD->response, "ACK", 3)) {
+                    k++;
                 }
+                m++;
+                //}
                 disableTransmitTriggersExceptHPA(MOD);
             } else {
                 disableTransmitTriggers(MOD);
@@ -630,7 +630,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     usleep(10000);
                 }
                 if (u32 >= 1000){
-                    sprintf(MOD->response, "NAK. Something wrong." RKEOL);
+                    sprintf(MOD->response, "NAK. Something went wrong." RKEOL);
                     break;
                 }
                 RKMeasureNoise(radar);
