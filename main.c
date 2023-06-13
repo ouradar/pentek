@@ -316,6 +316,16 @@ int main(int argc, const char **argv) {
                          RKHealthRelayTweetaFree);
     }
 
+    for (k = 0; k < RKHealthNodeCount; k++) {
+        if (strlen(systemPreferences->userDevices[k])) {
+            RKSeUserDevice(myRadar, k,
+            (void *)systemPreferences->userDevices[k],
+            RKHealthRelayNaveenInit,
+            RKHealthRelayNaveenExec,
+            RKHealthRelayNaveenFree);
+        }
+    }
+
     // Use custom pulse compressor and moment calibrator from the PWD library
     //RKSetPulseCompressor(myRadar, &PPCCompressor);
     //RKSetMomentCalibrator(myRadar, &PPCCalibrator);

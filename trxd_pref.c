@@ -168,6 +168,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                   systemPreferences->desc.dataPath,                RKParameterTypeString, RKMaximumPathLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                  systemPreferences->pedzyHost,                    RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                 systemPreferences->tweetaHost,                   RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubHost",               systemPreferences->radarhubHost,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                   RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,          RKParameterTypeUInt,   1);
@@ -251,6 +252,13 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     if (systemPreferences->shellScriptRemovesNCFiles) {
         systemPreferences->shellScriptProperties |= RKScriptPropertyRemoveNCFiles;
     }
+
+    // User devices
+    k = 0;
+    memset(systemPreferences->userDevices, 0, RKHealthNodeCount * sizeof(RKNameLength));
+    do {
+        s = RKPreferenceGetValueOfKeyword(filePreferences, verb, "UserDevice", systemPreferences->userDevices[k++], RKParameterTypeString, RKNameLength);
+    } while (s == RKResultSuccess);
 
     // Shortcuts
     k = 0;
