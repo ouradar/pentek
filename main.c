@@ -105,7 +105,7 @@ void *monitorTWT(void *in) {
     int tx0, tx1 = RKStatusEnumInvalid;
 
     SystemPreferences *systemPreferences = (SystemPreferences *)in;
-    
+
     // Turn on TWT
     char response[256];
     myRadar->healthRelayExec(myRadar->healthRelay, "twt on", response);
@@ -127,7 +127,7 @@ void *monitorTWT(void *in) {
         } else {
             openCount = 0;
         }
-        
+
         wu0 = RKGetEnumFromLatestHealth(myRadar, "TWT Warmed Up");
         hv0 = RKGetEnumFromLatestHealth(myRadar, "TWT High Voltage");
         tx0 = RKGetEnumFromLatestHealth(myRadar, "PRF");
@@ -224,7 +224,7 @@ int main(int argc, const char **argv) {
         showHelp();
         exit(EXIT_SUCCESS);
     }
-    
+
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
     RKSetRootFolder(systemPreferences->desc.dataPath);
@@ -327,10 +327,9 @@ int main(int argc, const char **argv) {
     }
 
     // Use custom pulse compressor and moment calibrator from the PWD library
-    //RKSetPulseCompressor(myRadar, &PPCCompressor);
-    //RKSetMomentCalibrator(myRadar, &PPCCalibrator);
-    RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
-    //RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressorV1, &PPCCalibratorV1);
+    if (systemPreferences->usePPC) {
+        RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+    }
 
     k = RKGoLive(myRadar);
 

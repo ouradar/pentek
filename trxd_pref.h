@@ -72,6 +72,7 @@ typedef struct system_preferences {
     bool                     showHelp;
     bool                     ignoreGPS;
     bool                     ignoreHeading;
+    bool                     usePPC;
 } SystemPreferences;
 
 SystemPreferences *systemPreferencesInit(void);
