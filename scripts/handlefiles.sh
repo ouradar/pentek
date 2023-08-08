@@ -49,11 +49,11 @@ eval ${cmd}
 #log ${cmd}
 
 # Make a copy to the NAS
-if grep -qs 'nas' /proc/mounts; then
-    if [ ! -d /nas/${folder} ]; then
-        mkdir -p /nas/${folder}
+if grep -qs '/mnt/nas' /proc/mounts; then
+    if [ ! -d /mnt/nas/${folder} ]; then
+        mkdir -p /mnt/nas/${folder}
     fi
-    cmd="cp -p ${folder}/${afile} /nas/${folder}/${afile}"
+    cmd="cp -p ${folder}/${afile} /mnt/nas/${folder}/${afile}"
     eval ${cmd}
     #log ${cmd}
 fi

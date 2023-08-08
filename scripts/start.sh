@@ -70,7 +70,7 @@ fi
 
 echo "Starting trxd ..."
 
-trxd -v &
+trxd &
 
 # if [ -z $(pgrep main.py) ]; then
 #     /root/Developer/boonleng/pyradarkit/main.py &
