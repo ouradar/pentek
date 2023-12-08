@@ -3166,7 +3166,7 @@ int transmitWaveformFromFile ( MODULE_RESRC *MOD, const char *name )
     int r;
     char file [ 256 ];
     double bandwidth, pulsewidth;
-    sprintf( file, "waveforms/%s.rkwav", name );
+    sprintf( file, "data/waveform/%s.rkwav", name );
 
     if ( MOD->state & ModuleStateActive )
     {
