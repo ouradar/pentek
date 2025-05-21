@@ -3094,8 +3094,14 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
     else if ( name [ 0 ] == 's' )
     {
         // Rectangular Single Tone
-        strncpy ( bb, name + 1, 3 );            // [WWW]
-        pulsewidth = atof ( bb );
+        if ( name [ 1 ] != '\0' )
+        {
+            pulsewidth = atof ( name + 1 );  // pulsewidth
+        }
+        else
+        {
+            pulsewidth = 0.5;
+        }
         r = makeHops ( MOD, 0.0f, 1.0e-6 * pulsewidth, 1 );
         if (r)
         {
