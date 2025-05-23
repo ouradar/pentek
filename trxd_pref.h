@@ -24,6 +24,7 @@ typedef struct system_preferences {
     RKName                   shellScriptAtEndOfSweep;
     bool                     shellScriptProducesZip;
     bool                     shellScriptProducesTgz;
+    bool                     shellScriptProducesTxz;
     bool                     shellScriptProducesTarXz;
     bool                     shellScriptRemovesNCFiles;
     RKScriptProperty         shellScriptProperties;

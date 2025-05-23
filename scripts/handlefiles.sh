@@ -15,10 +15,16 @@ LOGFILE=/data/log/handlefiles-$(date +'%Y%m%d').log
 # Location of LDM bin folder where pqinsert is
 LDMBIN=/home/ldm/bin
 
-# slog $@
+# log $@
 
 # Use the first file as template for the archive filename
-afile="${1%%-[ZVWDPR].nc}.tar.xz"
+if [[ ${1} == *-Z.nc ]]; then
+    afile="${1%%-Z.nc}.txz"
+elif [[ ${1} == *.nc ]]; then
+    afile="${1%%.nc}.txz"
+else
+    afile="${1}.txz"
+fi
 folder=${1%/*}
 if [ ! -z ${folder} ]; then
     cd ${folder}

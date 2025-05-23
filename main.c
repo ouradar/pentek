@@ -227,7 +227,7 @@ int main(int argc, const char **argv) {
 
     // Set the root folder for raw data, moment, health log, etc.
     RKSetUseDailyLog(true);
-    RKSetRootFolder(systemPreferences->desc.dataPath);
+    RKSetRootDataFolder(systemPreferences->desc.dataPath);
 
     // Initial screen output based on verbosity level
     if (!systemPreferences->verbose) {
