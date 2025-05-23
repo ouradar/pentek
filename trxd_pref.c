@@ -235,6 +235,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptAtEndOfSweep",    systemPreferences->shellScriptAtEndOfSweep,      RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesZip",    &systemPreferences->shellScriptProducesZip,       RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTgz",    &systemPreferences->shellScriptProducesTgz,       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTxz",    &systemPreferences->shellScriptProducesTxz,       RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTarXz",  &systemPreferences->shellScriptProducesTarXz,     RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptRemovesNCFiles", &systemPreferences->shellScriptRemovesNCFiles,    RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UsePPC",                    &systemPreferences->usePPC,                       RKParameterTypeBool, 1);
@@ -246,6 +247,9 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     }
     if (systemPreferences->shellScriptProducesTgz) {
         systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTgz;
+    }
+    if (systemPreferences->shellScriptProducesTxz) {
+        systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTxz;
     }
     if (systemPreferences->shellScriptProducesTarXz) {
         systemPreferences->shellScriptProperties |= RKScriptPropertyProduceTarXz;

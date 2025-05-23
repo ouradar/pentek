@@ -26,33 +26,36 @@ export PATH=.:/bin:/root/bin:/root/ReadyFlow/WinDriver1180_64/redist:/usr/local/
 # Go to the folder where the program is located
 cd /root/trx
 
-fresh=$(cat /proc/uptime | awk {'print $1 < 60'})
+fresh=$(cat /proc/uptime | awk {'print $1 < 30'})
 if [ ${fresh} == 1 ]; then
     echo "========================= Rebooted =========================" >> ${LOGFILE}
 fi
 
 # Check to make sure WinDriver is loaded, expect dmesg to report 3 lines: 'loaded', 'unloaded', then another 'loaded'
-#count=$(dmesg | grep "WinDriver" | wc -l)
-count=$(dmesg | grep "windrvr" | wc -l)
-while [[ ${fresh} == 1 && ${count} -lt 3 ]]; do
-    fresh=$(cat /proc/uptime | awk {'print $1 < 60'})
-    #count=$(dmesg | grep "WinDriver" | wc -l)
-    count=$(dmesg | grep "windrvr" | wc -l)
-    echo "fresh = ${fresh}   count = ${count}"
-    sleep 1
-done
+#count=$(dmesg | grep "windrvr.*loaded" | wc -l)
+#while [[ ${fresh} == 1 && ${count} -lt 3 ]]; do
+#    fresh=$(cat /proc/uptime | awk {'print $1 < 30'})
+#    count=$(dmesg | grep "windrvr.*loaded" | wc -l)
+#    echo "fresh = ${fresh}   count = ${count}"
+#    sleep 1
+#done
 
 # Check to make sure message.log reached certain messages
-k=0
-count=0
-while [[ ${fresh} == 1  && ${count} == 0 ]]; do
-    fresh=$(cat /proc/uptime | awk {'print $1 < 90'})
-    count=$(tail -n 80 /var/log/messages | grep "Startup finished" | wc -l)
+#k=0
+#count=0
+#while [[ ${fresh} == 1  && ${count} == 0 ]]; do
+#    fresh=$(cat /proc/uptime | awk {'print $1 < 30'})
+#    count=$(tail -n 80 /var/log/messages | grep "Startup finished" | wc -l)
+#    sleep 1
+#    k=$((k+1))
+#    if [  $(expr ${k} % 10) == 0 ]; then
+#        log "Waited ${k} seconds for system startup to finish ..."
+#    fi
+#done
+
+# Check if the string 'RadarKit' appears in dmesg (check rc.local for echo 'RadarKit' > /dev/kmsg)
+while [ -z "$(dmesg | grep RadarKit)" ]; do
     sleep 1
-    k=$((k+1))
-    if [  $(expr ${k} % 10) == 0 ]; then
-        log "Waited ${k} seconds for system startup to finish ..."
-    fi
 done
 
 # Pentek related environment variables
@@ -71,7 +74,3 @@ fi
 echo "Starting trxd ..."
 
 trxd &
-
-# if [ -z $(pgrep main.py) ]; then
-#     /root/Developer/boonleng/pyradarkit/main.py &
-# fi
