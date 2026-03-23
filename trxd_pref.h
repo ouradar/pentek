@@ -15,7 +15,8 @@ typedef struct system_preferences {
     RKRadarDesc              desc;
     RKName                   pedzyHost;
     RKName                   tweetaHost;
-    RKName                   radarhubHost;
+    RKName                   radarHubHost;
+    RKName                   radarHubPathway;
     RKName                   userDevices[RKHealthNodeCount];
     RKName                   ringFilter;
     RKName                   momentMethod;

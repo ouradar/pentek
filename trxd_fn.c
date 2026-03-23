@@ -713,7 +713,7 @@ void *boardMonitor ( void *input )
                  "\"DAC PLL\":{\"Value\":%s,\"Enum\":%d}, "
                  "\"FPGA Temp\":{\"Value\":\"%.1fdegC\",\"Enum\":%d}, "
                  "\"Core Volt\":{\"Value\":\"%.2f V\",\"Enum\":%d}, "
-                 "\"Aux. Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
+                 "\"Aux Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"Transmit H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
@@ -722,7 +722,7 @@ void *boardMonitor ( void *input )
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
                  "\"UnderOver\":[%u,%u], "
                  "\"Lags\":[%d,%d,%d], "
-                 "\"NULL\":[%lu]}",
+                 "\"Probe\":%lu}",
                  refClock ? "true" : "false", refClock ? RKStatusEnumNormal : RKStatusEnumFault,
                  pllLock ? "true" : "false", pllLock ? RKStatusEnumNormal : RKStatusEnumFault,
                  MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),

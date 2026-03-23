@@ -100,7 +100,7 @@ SystemPreferences *systemPreferencesInit(void) {
     memset(systemPreferences, 0, sizeof(SystemPreferences));
 
     // Set some initial values that aren't 0 or False
-    systemPreferences->desc.initFlags = RKInitFlagAllocEverythingQuiet;
+    systemPreferences->desc.initFlags = RKInitFlagAllocStartEverythingQuiet;
     systemPreferences->desc.pulseBufferDepth = 10000;
     systemPreferences->desc.rayBufferDepth = 3600;
     systemPreferences->desc.latitude = 35.181251;
@@ -168,7 +168,8 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DataPath",                   systemPreferences->desc.dataPath,                RKParameterTypeString, RKMaximumPathLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                  systemPreferences->pedzyHost,                    RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                 systemPreferences->tweetaHost,                   RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubHost",               systemPreferences->radarhubHost,                 RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubHost",               systemPreferences->radarHubHost,                 RKParameterTypeString, RKNameLength);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubPathway",            systemPreferences->radarHubPathway,              RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                   RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,          RKParameterTypeUInt,   1);

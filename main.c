@@ -284,6 +284,17 @@ int main(int argc, const char **argv) {
     RKCommandCenterAddRadar(center, myRadar);
     RKCommandCenterStart(center);
 
+    // Make a reporter and have it call a RadarHub
+    RKReporter *reporter = RKReporterInitWithHost(systemPreferences->radarHubHost);
+    if (reporter == NULL) {
+        RKLog("Error. Unable to initiate reporter\n");
+    } else {
+        int v = MAX(systemPreferences->verbose, systemPreferences->engineVerbose['w']);
+        RKReporterSetVerbose(reporter, v);
+        RKReporterSetRadar(reporter, myRadar, systemPreferences->radarHubPathway);
+        RKReporterStart(reporter);
+    }
+
     // -------------------------------------------- other threads ------------------------------------------------
 
     // Copy over some relevant parameters
@@ -362,6 +373,9 @@ int main(int argc, const char **argv) {
     RKCommandCenterRemoveRadar(center, myRadar);
     RKCommandCenterStop(center);
     RKCommandCenterFree(center);
+
+    RKReporterStop(reporter);
+    RKReporterFree(reporter);
 
     RKFree(myRadar);
 
