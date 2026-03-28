@@ -91,9 +91,10 @@ static void showHelp() {
 (s == RKStatusEnumStandby ? "Standby" : "Other"))))
 
 #define SSPA_STATE(s) \
+(s == RKStatusEnumOff ? "Off" : \
 (s == RKStatusEnumCritical ? "Critical" : \
 (s == RKStatusEnumStandby ? "Standby" : \
-(s == RKStatusEnumNormal ? "Normal" : "Other")))
+(s == RKStatusEnumNormal ? "Normal" : "Other"))))
 
 #define PRF_STATE(s)  \
 (s == RKStatusEnumInvalid ? "(NULL)" : \
@@ -190,24 +191,32 @@ void *monitorTWT(void *in) {
 void *monitorSSPA(void *in) {
     SystemPreferences *systemPreferences = (SystemPreferences *)in;
 
-    int s0, s1;
+    int p0, p1;
     int v0, v1;
+    int t0, t1;
     RKUserDevice *led = NULL;
     if (systemPreferences->useLEDButton >=0 && systemPreferences->useLEDButton <= 2) {
         led = &myRadar->userDevices[systemPreferences->useLEDButton];
         RKLog("SSPA monitor started for LED at u%u.\n", systemPreferences->useLEDButton);
     }
 
+    p1 = RKStatusEnumNormal;
     v1 = RKStatusEnumStandby;
-    s1 = RKStatusEnumStandby;
+    t1 = RKStatusEnumStandby;
     bool changeLed = false;
     while (myRadar->active) {
-        s0 = RKGetEnumFromLatestHealth(myRadar, "Transmit H");
+        p0 = RKGetEnumFromLatestHealth(myRadar, "TX1 Power");
         v0 = RKGetEnumFromLatestHealth(myRadar, "TX 50V1");
-        if (s1 != s0) {
-            RKLog("SSPA Transmit H state update: %s -> %s\n", SSPA_STATE(s1), SSPA_STATE(s0));
+        t0 = RKGetEnumFromLatestHealth(myRadar, "Transmit H");
+        if (p1 != p0) {
+            RKLog("SSPA TX1 Power state update: %s -> %s\n", SSPA_STATE(p1), SSPA_STATE(p0));
             changeLed = true;
-            s1 = s0;
+            p1 = p0;
+        }
+        if (t1 != t0) {
+            RKLog("SSPA Transmit H state update: %s -> %s\n", SSPA_STATE(t1), SSPA_STATE(t0));
+            changeLed = true;
+            t1 = t0;
         }
         if (v1 != v0) {
             RKLog("SSPA TX 50V1 state update: %s -> %s\n", SSPA_STATE(v1), SSPA_STATE(v0));
@@ -215,14 +224,20 @@ void *monitorSSPA(void *in) {
             v1 = v0;
         }
         if (led != NULL && changeLed) {
-            if (s0 == RKStatusEnumNormal) {
-                led->exec(led->device, "led " GREEN " 0", NULL);
-            } else if (v0 == RKStatusEnumNormal) {
-                led->exec(led->device, "led " ORANGE " 2", NULL);
-            } else if (v0 == RKStatusEnumOff || s0 == RKStatusEnumOff) {
+            if (p0 == RKStatusEnumNormal) {
+                if (t0 == RKStatusEnumNormal) {
+                    led->exec(led->device, "led " GREEN " 0", NULL);
+                } else if (v0 == RKStatusEnumNormal) {`
+                   led->exec(led->device, "led " ORANGE " 2", NULL);
+                } else if (v0 == RKStatusEnumOff || t0 == RKStatusEnumOff) {
+                    led->exec(led->device, "led " ORANGE " 0", NULL);
+                } else {
+                    led->exec(led->device, "led " BLUE " 1", NULL);
+                }
+            } else if (p0 == RKStatusEnumOff) {
                 led->exec(led->device, "led " RED " 0", NULL);
             } else {
-                led->exec(led->device, "led " BLUE " 2", NULL);
+                led->exec(led->device, "led " BLUE " 1", NULL);
             }
             changeLed = false;
         }
