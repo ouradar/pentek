@@ -26,11 +26,24 @@ void stopBoardMonitor ( MODULE_RESRC *MOD );
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Local Functions
 
-static int healthToEnum ( double x, double lowLevel, double warningLevel, double criticalLevel)
+static int powerToEnum ( double x, double tooLow, double low )
+{
+    if ( x < tooLow || !isfinite ( x ) )
+    {
+        return RKStatusEnumOff;
+    }
+    else if ( x < low )
+    {
+        return RKStatusEnumStandby;
+    }
+    return RKStatusEnumNormal;
+}
+
+static int healthToEnum ( double x, double lowLevel, double warningLevel, double criticalLevel )
 {
     if (x < lowLevel)
     {
-        return RKStatusEnumLow;
+        return RKStatusEnumStandby;
     }
     else if (x < warningLevel)
     {
@@ -38,13 +51,13 @@ static int healthToEnum ( double x, double lowLevel, double warningLevel, double
     }
     else if (x < criticalLevel)
     {
-        return RKStatusEnumHigh;
+        return RKStatusEnumCritical;
     }
     else if (isfinite(x))
     {
-        return RKStatusEnumTooHigh;
+        return RKStatusEnumBeyondCritical;
     }
-    return RKStatusEnumInvalid;
+    return RKStatusEnumNotWired;
 }
 
 static int healthToEnumWithCritical ( double x, double criticallyLow, double tooLow, double normalLow, double normalHigh, double tooHigh, double criticallyHigh )
@@ -55,11 +68,11 @@ static int healthToEnumWithCritical ( double x, double criticallyLow, double too
     }
     else if ( x <= tooLow)
     {
-        return RKStatusEnumTooLow;
+        return RKStatusEnumStandby;
     }
     else if ( x <= normalLow )
     {
-        return RKStatusEnumLow;
+        return RKStatusEnumStandby;
     }
     else if ( x > normalLow && x <= normalHigh)
     {
@@ -67,11 +80,11 @@ static int healthToEnumWithCritical ( double x, double criticallyLow, double too
     }
     else if ( x > normalHigh )
     {
-        return RKStatusEnumHigh;
+        return RKStatusEnumStandby;
     }
     else if ( x > tooHigh )
     {
-        return RKStatusEnumTooHigh;
+        return RKStatusEnumStandby;
     }
     else if ( x > criticallyHigh )
     {
@@ -405,7 +418,7 @@ void *dataCollector ( void *input )
             memcpy ( xh, rxh, MOD->rxGateCount * sizeof ( RKInt16C ) );
             memcpy ( xv, rxv, MOD->rxGateCount * sizeof ( RKInt16C ) );
         }
-        RKSetPulseHasData ( radar, pulse);
+        RKSetPulseHasData ( radar, pulse );
 
         if ( even )
         {
@@ -507,7 +520,7 @@ void *boardMonitor ( void *input )
     int idxMax [ 2 ];
 
     struct timeval t0, t;
-    double dt = 0.5;
+    double dt = 0.25;
     double expectedPRF = 0.0;
 
     unsigned long rxTic [ PRF_MEASURE_STRIDE ];
@@ -549,7 +562,7 @@ void *boardMonitor ( void *input )
         }
 
         // Bit 7 (MSG) of the first register STATUS0 of DAC5688 is PLL_lock (pg 15 of DAC5688 manual)
-    if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
+        if ( ( MOD->dac5688Params.pllEna & DAC5688_CONFIG26_PLL_ENA_MASK ) == DAC5688_CONFIG26_PLL_ENABLE )
         {
             pllLock = DAC5688_REG_READ ( ( unsigned int * ) MOD->p716xRegs.dacRegs [ 0 ].serialAddr, 0 ) & 0x80;
             if ( ! pllLock )
@@ -634,7 +647,7 @@ void *boardMonitor ( void *input )
         }
 
         // The pulse index to inspect
-        k = RKPreviousNModuloS ( radar->pulseIndex, radar->desc.pulseBufferDepth / 4, radar->desc.pulseBufferDepth );
+        k = RKPreviousNModuloS ( radar->pulseIndex, MOD->txDmaCount + 1, radar->desc.pulseBufferDepth );
 
         N = 0;
         for ( p = 0; p < 2; p++ )
@@ -716,8 +729,8 @@ void *boardMonitor ( void *input )
                  "\"Aux Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
-                 "\"Transmit H\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
-                 "\"Transmit V\":{\"Value\":\"%.3f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"Transmit H\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"Transmit V\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
                  "\"UnderOver\":[%u,%u], "
@@ -731,8 +744,10 @@ void *boardMonitor ( void *input )
                  //MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnumWithCritical ( MOD->sysMonValues.xmcVolts, 9.6, 10.2, 10.8, 13.2, 13.8, 14.4 ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                 powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                //  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                //  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, powerToEnum ( powAvg [ 0 ] - 10.0, -9.0f, -6.0 ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                 powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, powerToEnum ( powAvg [ 1 ] - 10.0, -9.0f, -6.0 ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
                  MOD->radar->waveform->name,
                  MOD->rxUnderrunCount, MOD->rxOverrunCount,
@@ -2829,6 +2844,8 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 
     // (2 x int16_t) = (RKInt16C) = (4 bytes) per I/Q samples
     MOD->txGateCount = min ( waveform->depth, MOD->maxRxGateCount * MOD->systemPreferences->ddcDecimation );
+    RKLog ( "%s Waveform depth = %s samples.  Setting txGateCount = %s samples.\n",
+        MOD->name, RKIntegerToCommaStyleString ( waveform->depth ), RKIntegerToCommaStyleString ( MOD->txGateCount ) );
 
     MOD->txBufSize = MOD->txGateCount * sizeof( RKInt16C );
     MOD->rxTxGateCount = MOD->txGateCount * MOD->p716xGlobalParams.clockAFreq / MOD->p716xGlobalParams.clockBFreq / MOD->systemPreferences->ddcDecimation;
@@ -2911,7 +2928,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     {
         if ( pulsewidth < 1.0e-6 )
         {
-            sprintf ( waveform->name, "s.%.1f", round ( 10.0e6 * pulsewidth ) );
+            sprintf ( waveform->name, "s%.1f", 0.1 * round ( 10.0e6 * pulsewidth ) );
         }
         else if ( fmod ( 1.0e6 * pulsewidth, 1.0 ) < 0.1 )
         {
@@ -2950,6 +2967,8 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
 
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
+        RKLog( "%s LFM   fs = %.2f MHz   fc %.2f MHz   bw %.2f MHz   pw = %d -> %d\n", MOD->name,
+            1.0e-6 * (float)MOD->p716xGlobalParams.clockAFreq, -0.5e-6 * (float)bandwidth, 1.0e-6 * (float)bandwidth, pwn, pwn / MOD->systemPreferences->ddcDecimation );
         RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
     }
     else

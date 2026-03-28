@@ -9,6 +9,7 @@
 #define RED     "ff0000"
 #define ORANGE  "ff9900"
 #define GREEN   "00ff00"
+#define BLUE    "0099ff"
 
 #define MAX_NOISE_POW 100.0f
 

@@ -112,6 +112,7 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->coresForMomentProcessor = 4;
     systemPreferences->rangeGateCapacity = 16000;
     systemPreferences->defaultPRF = 2000;
+    systemPreferences->useLEDButton = (unsigned int)-1;
     systemPreferences->noise[0] = 0.1f;
     systemPreferences->noise[1] = 0.1f;
     systemPreferences->systemZCal[0] = -50.0f;
@@ -169,7 +170,6 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PedzyHost",                  systemPreferences->pedzyHost,                    RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TweetaHost",                 systemPreferences->tweetaHost,                   RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubHost",               systemPreferences->radarHubHost,                 RKParameterTypeString, RKNameLength);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "RadarHubPathway",            systemPreferences->radarHubPathway,              RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MomentMethod",               systemPreferences->momentMethod,                 RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilter",                 systemPreferences->ringFilter,                   RKParameterTypeString, RKNameLength);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RingFilterGateCount",       &systemPreferences->ringFilterGateCount,          RKParameterTypeUInt,   1);
@@ -198,7 +198,6 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "IntermediateFrequencyMHz",  &systemPreferences->intermediateFrequencyMHz,     RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumDutyCycle",          &systemPreferences->maximumDutyCycle,             RKParameterTypeFloat,  1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "MaximumPulsewidth",         &systemPreferences->maximumPulsewidth,            RKParameterTypeFloat,  1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseLEDButton",              &systemPreferences->useLEDButton,                 RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseCPITWT",                 &systemPreferences->useCPITWT,                    RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseXLNPowerSupply",         &systemPreferences->useXLNPowerSupply,            RKParameterTypeBool,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "FPGAFrequencyMHz",          &systemPreferences->FPGAFrequencyMHz,             RKParameterTypeFloat,  1);
@@ -210,6 +209,7 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DDCDecimation",             &systemPreferences->ddcDecimation,                RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "RangeGateCapacity",         &systemPreferences->rangeGateCapacity,            RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "DefaultPRF",                &systemPreferences->defaultPRF,                   RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseLEDButton",              &systemPreferences->useLEDButton,                 RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForPulseCompression",  &systemPreferences->coresForPulseCompression,     RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "CoresForProductGenerator",  &systemPreferences->coresForMomentProcessor,      RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "TriggerDelayRX",            &systemPreferences->triggerDelay[TRIG_PORT_RX],   RKParameterTypeUInt,   1);

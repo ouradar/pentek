@@ -82,13 +82,18 @@ static void showHelp() {
            );
 }
 
-#pragma mark - TWT Monitor
+#pragma region TWT Monitor
 
 #define TWT_STATE(s)  \
 (s == RKStatusEnumInvalid ? "(NULL)" : \
 (s == RKStatusEnumNotOperational ? "Off" : \
 (s == RKStatusEnumActive ? "On" : \
 (s == RKStatusEnumStandby ? "Standby" : "Other"))))
+
+#define SSPA_STATE(s) \
+(s == RKStatusEnumCritical ? "Critical" : \
+(s == RKStatusEnumStandby ? "Standby" : \
+(s == RKStatusEnumNormal ? "Normal" : "Other")))
 
 #define PRF_STATE(s)  \
 (s == RKStatusEnumInvalid ? "(NULL)" : \
@@ -177,6 +182,51 @@ void *monitorTWT(void *in) {
         }
         usleep(500000);
         tic++;
+    }
+}
+
+#pragma region SSPA Monitor
+
+void *monitorSSPA(void *in) {
+    SystemPreferences *systemPreferences = (SystemPreferences *)in;
+
+    int s0, s1;
+    int v0, v1;
+    RKUserDevice *led = NULL;
+    if (systemPreferences->useLEDButton >=0 && systemPreferences->useLEDButton <= 2) {
+        led = &myRadar->userDevices[systemPreferences->useLEDButton];
+        RKLog("SSPA monitor started for LED at u%u.\n", systemPreferences->useLEDButton);
+    }
+
+    v1 = RKStatusEnumStandby;
+    s1 = RKStatusEnumStandby;
+    bool changeLed = false;
+    while (myRadar->active) {
+        s0 = RKGetEnumFromLatestHealth(myRadar, "Transmit H");
+        v0 = RKGetEnumFromLatestHealth(myRadar, "TX 50V1");
+        if (s1 != s0) {
+            RKLog("SSPA Transmit H state update: %s -> %s\n", SSPA_STATE(s1), SSPA_STATE(s0));
+            changeLed = true;
+            s1 = s0;
+        }
+        if (v1 != v0) {
+            RKLog("SSPA TX 50V1 state update: %s -> %s\n", SSPA_STATE(v1), SSPA_STATE(v0));
+            changeLed = true;
+            v1 = v0;
+        }
+        if (led != NULL && changeLed) {
+            if (s0 == RKStatusEnumNormal) {
+                led->exec(led->device, "led " GREEN " 0", NULL);
+            } else if (v0 == RKStatusEnumNormal) {
+                led->exec(led->device, "led " ORANGE " 2", NULL);
+            } else if (v0 == RKStatusEnumOff || s0 == RKStatusEnumOff) {
+                led->exec(led->device, "led " RED " 0", NULL);
+            } else {
+                led->exec(led->device, "led " BLUE " 2", NULL);
+            }
+            changeLed = false;
+        }
+        usleep(500000);
     }
 }
 
@@ -285,13 +335,12 @@ int main(int argc, const char **argv) {
     RKCommandCenterStart(center);
 
     // Make a reporter and have it call a RadarHub
-    RKReporter *reporter = RKReporterInitWithHost(systemPreferences->radarHubHost);
+    RKReporter *reporter = RKReporterInitWithRadarAndHostPathway(myRadar, systemPreferences->radarHubHost);
     if (reporter == NULL) {
         RKLog("Error. Unable to initiate reporter\n");
     } else {
         int v = MAX(systemPreferences->verbose, systemPreferences->engineVerbose['w']);
         RKReporterSetVerbose(reporter, v);
-        RKReporterSetRadar(reporter, myRadar, systemPreferences->radarHubPathway);
         RKReporterStart(reporter);
     }
 
@@ -327,13 +376,33 @@ int main(int argc, const char **argv) {
                          RKHealthRelayTweetaFree);
     }
 
-    for (k = 0; k < RKHealthNodeCount; k++) {
+    for (k = 0; k < 8; k++) {
         if (strlen(systemPreferences->userDevices[k])) {
-            RKSeUserDevice(myRadar, k,
-            (void *)systemPreferences->userDevices[k],
-            RKHealthRelayNaveenInit,
-            RKHealthRelayNaveenExec,
-            RKHealthRelayNaveenFree);
+            char *space = strrchr(systemPreferences->userDevices[k], ' ');
+            if (space) {
+                *space++ = '\0';
+                if (!strcmp("NMEA", space)) {
+                    RKSetUserDevice(myRadar, k,
+                                    (void *)systemPreferences->userDevices[k],
+                                    RKHealthRelayNaveenInit,
+                                    RKHealthRelayNaveenExec,
+                                    RKHealthRelayNaveenFree);
+                } else if (!strcmp("RKHealth", space)) {
+                    RKSetUserDevice(myRadar, k,
+                                    (void *)systemPreferences->userDevices[k],
+                                    RKHealthRelayTweetaInit,
+                                    RKHealthRelayTweetaExec,
+                                    RKHealthRelayTweetaFree);
+                } else {
+                    RKLog("Warning. Unrecognized user device type '%s' for device '%s'. Ignoring ...\n", space + 1, systemPreferences->userDevices[k]);
+                }
+            } else {
+                RKSetUserDevice(myRadar, k,
+                                (void *)systemPreferences->userDevices[k],
+                                RKHealthRelayTweetaInit,
+                                RKHealthRelayTweetaExec,
+                                RKHealthRelayTweetaFree);
+            }
         }
     }
 
@@ -357,8 +426,12 @@ int main(int argc, const char **argv) {
         pthread_t tid = (pthread_t)0;
 
         // Launch a TWT monitor if tweeta health relay is connected
-        if (myRadar->healthRelay != NULL && systemPreferences->useCPITWT == true) {
-            pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
+        if (myRadar->healthRelay != NULL) {
+            if (systemPreferences->useCPITWT == true) {
+                pthread_create(&tid, NULL, &monitorTWT, systemPreferences);
+            } else if (systemPreferences->useLEDButton >=0 && systemPreferences->useLEDButton <= 2) {
+                pthread_create(&tid, NULL, &monitorSSPA, systemPreferences);
+            }
         }
 
         RKWaitWhileActive(myRadar);

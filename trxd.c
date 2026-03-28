@@ -272,8 +272,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'b':
             // Button event
-            radar->healthRelayExec(radar->healthRelay, "state", MOD->response);
-            value = atoi(MOD->response);
+            // radar->healthRelayExec(radar->healthRelay, "state", MOD->response);
+            // value = atoi(MOD->response);
             radar->pedestalExec(radar->pedestal, "state", MOD->response);
             value += atoi(MOD->response);
             if (value) {
@@ -577,7 +577,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
                 case 'x':
                     toggleTransmitTriggers(MOD);
-                    sprintf(MOD->response, "ACK. TX trigger toggled." RKEOL);
+                    k = isTransmitTriggerEnabled(MOD);
+                    sprintf(MOD->response, "ACK. TX trigger %s." RKEOL, k ? "enabled" : "disabled");
                     break;
 
                 case 'y':
@@ -684,8 +685,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(lastLine, "ACK", 3)) {
                 k++;
             }
-            if (MOD->systemPreferences->useLEDButton) {
-                radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
+            if (MOD->systemPreferences->useLEDButton >=0 && MOD->systemPreferences->useLEDButton <= 2) {
+                // radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
+                RKUserDevice *device = &radar->userDevices[MOD->systemPreferences->useLEDButton];
+                device->exec(device, "led " GREEN " 0", MOD->response);
                 if (!strncmp(MOD->response, "ACK", 3)) {
                     k++;
                 }
@@ -712,15 +715,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
-            if (MOD->systemPreferences->useCPITWT) {
-                radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
-                if (!strncmp(MOD->response, "ACK", 3)) {
-                    k++;
-                }
-                m++;
-            }
-            if (MOD->systemPreferences->useLEDButton) {
-                radar->healthRelayExec(radar->healthRelay, "led " ORANGE " 2", MOD->response);
+            // if (MOD->systemPreferences->useCPITWT) {
+            //     radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
+            //     if (!strncmp(MOD->response, "ACK", 3)) {
+            //         k++;
+            //     }
+            //     m++;
+            // }
+            if (MOD->systemPreferences->useLEDButton >=0 && MOD->systemPreferences->useLEDButton <= 2) {
+                RKUserDevice *device = &radar->userDevices[MOD->systemPreferences->useLEDButton];
+                device->exec(device, "led " ORANGE " 2", MOD->response);
                 if (!strncmp(MOD->response, "ACK", 3)) {
                     k++;
                 }
