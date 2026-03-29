@@ -274,9 +274,15 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // Button event
             // radar->healthRelayExec(radar->healthRelay, "state", MOD->response);
             // value = atoi(MOD->response);
-            radar->pedestalExec(radar->pedestal, "state", MOD->response);
-            value += atoi(MOD->response);
-            if (value) {
+            // radar->pedestalExec(radar->pedestal, "state", MOD->response);
+            // value += atoi(MOD->response);
+            // if (value) {
+            //     radar->masterControllerExec(radar->masterController, "z", MOD->response);
+            // } else {
+            //     radar->masterControllerExec(radar->masterController, "y", MOD->response);
+            // }
+            k = RKGetEnumFromLatestHealth(radar, "Transmit H");
+            if (k == RKStatusEnumNormal) {
                 radar->masterControllerExec(radar->masterController, "z", MOD->response);
             } else {
                 radar->masterControllerExec(radar->masterController, "y", MOD->response);
