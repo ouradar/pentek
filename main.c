@@ -194,20 +194,26 @@ void *monitorSSPA(void *in) {
     int p0, p1;
     int v0, v1;
     int t0, t1;
+    RKClientState c0, c1;
     RKUserDevice *led = NULL;
+    RKHealthRelayTweeta *ledDevice = NULL;
+
     if (systemPreferences->useLEDButton >=0 && systemPreferences->useLEDButton <= 2) {
         led = &myRadar->userDevices[systemPreferences->useLEDButton];
-        RKLog("SSPA monitor started for LED at u%u.\n", systemPreferences->useLEDButton);
+        ledDevice = (RKHealthRelayTweeta *)led->device;
+        RKLog("SSPA monitor started for LED at RKHealthNodeUser%u.\n", systemPreferences->useLEDButton);
     }
 
     p1 = RKStatusEnumNormal;
     v1 = RKStatusEnumStandby;
     t1 = RKStatusEnumStandby;
+    c1 = RKClientStateConnected;
     bool changeLed = false;
     while (myRadar->active) {
         p0 = RKGetEnumFromLatestHealth(myRadar, "TX1 Power");
         v0 = RKGetEnumFromLatestHealth(myRadar, "TX 50V1");
         t0 = RKGetEnumFromLatestHealth(myRadar, "Transmit H");
+        c0 = ledDevice->client->state;
         if (p1 != p0) {
             RKLog("SSPA TX1 Power state update: %s -> %s\n", SSPA_STATE(p1), SSPA_STATE(p0));
             changeLed = true;
@@ -223,11 +229,16 @@ void *monitorSSPA(void *in) {
             changeLed = true;
             v1 = v0;
         }
+        if (c1 != c0) {
+            RKLog("LED device client state update: %d -> %d\n", c1, c0);
+            changeLed = true;
+            c1 = c0;
+        }
         if (led != NULL && changeLed) {
             if (p0 == RKStatusEnumNormal) {
                 if (t0 == RKStatusEnumNormal) {
                     led->exec(led->device, "led " GREEN " 0", NULL);
-                } else if (v0 == RKStatusEnumNormal) {`
+                } else if (v0 == RKStatusEnumNormal) {
                    led->exec(led->device, "led " ORANGE " 2", NULL);
                 } else if (v0 == RKStatusEnumOff || t0 == RKStatusEnumOff) {
                     led->exec(led->device, "led " ORANGE " 0", NULL);
