@@ -361,13 +361,17 @@ int main(int argc, const char **argv) {
     RKCommandCenterStart(center);
 
     // Make a reporter and have it call a RadarHub
-    RKReporter *reporter = RKReporterInitWithRadarAndHostPathway(myRadar, systemPreferences->radarHubHost);
-    if (reporter == NULL) {
-        RKLog("Error. Unable to initiate reporter\n");
-    } else {
-        int v = MAX(systemPreferences->verbose, systemPreferences->engineVerbose['w']);
-        RKReporterSetVerbose(reporter, v);
-        RKReporterStart(reporter);
+    RKReporter *reporter = NULL;
+    if (strlen(systemPreferences->radarHubHost)) {
+        RKLog("RadarHub host = '%s'\n", systemPreferences->radarHubHost);
+        reporter = RKReporterInitWithRadarAndHostPathway(myRadar, systemPreferences->radarHubHost);
+        if (reporter == NULL) {
+            RKLog("Error. Unable to initiate reporter\n");
+        } else {
+            int v = MAX(systemPreferences->verbose, systemPreferences->engineVerbose['w']);
+            RKReporterSetVerbose(reporter, v);
+            RKReporterStart(reporter);
+        }
     }
 
     // -------------------------------------------- other threads ------------------------------------------------
@@ -473,8 +477,10 @@ int main(int argc, const char **argv) {
     RKCommandCenterStop(center);
     RKCommandCenterFree(center);
 
-    RKReporterStop(reporter);
-    RKReporterFree(reporter);
+    if (reporter) {
+        RKReporterStop(reporter);
+        RKReporterFree(reporter);
+    }
 
     RKFree(myRadar);
 
