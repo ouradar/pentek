@@ -2,6 +2,10 @@
 
 #include "trxd.c"
 
+#if !defined(__RKVersionNumber__) || (__RKVersionNumber__ < 60500)
+#error "RadarKit version 6.5.0 or later is required."
+#endif
+
 #pragma mark - Static Functions
 
 // Functions
@@ -473,17 +477,15 @@ int main(int argc, const char **argv) {
         }
     }
 
+    // Clean up
     RKCommandCenterRemoveRadar(center, myRadar);
     RKCommandCenterStop(center);
     RKCommandCenterFree(center);
-
     if (reporter) {
         RKReporterStop(reporter);
         RKReporterFree(reporter);
     }
-
     RKFree(myRadar);
-
     free(systemPreferences);
 
     // done
