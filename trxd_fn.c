@@ -747,7 +747,7 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
-                 MOD->sysMonValues.xmcVolts, healthToEnumWithCritical ( MOD->sysMonValues.xmcVolts, 9.6, 10.2, 10.8, 13.2, 13.8, 14.4 ),
+                 MOD->sysMonValues.xmcVolts, healthToEnumWithCritical ( MOD->sysMonValues.xmcVolts, 9.5, 10.0, 10.5, 13.2, 13.8, 14.4 ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
                  powAvg [ 0 ], powerToEnum ( powAvg [ 0 ], expectedTXPowerdBm [ 0 ] - 10.0, expectedTXPowerdBm [ 0 ] - 6.0 ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
                  powAvg [ 1 ], powerToEnum ( powAvg [ 1 ], expectedTXPowerdBm [ 1 ] - 10.0, expectedTXPowerdBm [ 1 ] - 6.0 ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
