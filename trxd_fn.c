@@ -528,8 +528,10 @@ void *boardMonitor ( void *input )
 
     // Correction factors measured on March, 2017 to get true power measurements to the ADC.
     // const float powCor [ 2 ] = { -80.9f, -80.3f };
+
     // Opted to use the design value ~80.0
-    const float powCor = -80.0f;
+    // const float powCor = -80.0f; // This is the value from ADU to normalized unit
+    const float expectedTXPowerdBm [ 2 ] = { MOD->systemPreferences->expectedTXPowerdBm [ 0 ], MOD->systemPreferences->expectedTXPowerdBm [ 1 ] };
 
     while ( MOD->state & ModuleStateBoardMonitorActive )
     {
@@ -694,10 +696,14 @@ void *boardMonitor ( void *input )
 
         for ( p = 0; p < 2; p++ )
         {
-            powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + powCor;
-            powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + powCor;
-            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / ( N / 2 ) ) + powCor;  // Normal number should be 3.0 dBm
+            powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
+            powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
+            powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / N ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
+            if ( powAvg [ p ] < 0.0f )
+                powAvg [ p ] = -INFINITY;
         }
+
+        // powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ];
 
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
@@ -741,13 +747,10 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.internTemp, healthToEnumWithCritical( MOD->sysMonValues.internTemp, -40.0, -20.0, 0.0, 80.0, P716x_SYS_MON_TEMP_ALARM_LO_THRESHOLD, P716x_SYS_MON_TEMP_ALARM_HI_THRESHOLD ),
                  MOD->sysMonValues.coreVolts, healthToEnum ( MOD->sysMonValues.coreVolts, P716x_SYS_MON_CORE_VOLTS_LO_THRESHOLD, 1.025 , P716x_SYS_MON_CORE_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
-                 //MOD->sysMonValues.xmcVolts, healthToEnum ( MOD->sysMonValues.xmcVolts, P716x_SYS_MON_XMC_12VPWR_LO_THRESHOLD, 12.4, P716x_SYS_MON_XMC_12VPWR_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnumWithCritical ( MOD->sysMonValues.xmcVolts, 9.6, 10.2, 10.8, 13.2, 13.8, 14.4 ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                //  powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 0 ], -6.0f, 6.0, 9.0f ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                //  powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, healthToEnum ( -powAvg [ 1 ], -6.0f, 6.0, 9.0f ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
-                 powAvg [ 0 ] < -40.0 ? -INFINITY : powAvg [ 0 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, powerToEnum ( powAvg [ 0 ] - 10.0, -9.0f, -6.0 ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                 powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ] + MOD->systemPreferences->IFtoRFPowerOffsetdB, powerToEnum ( powAvg [ 1 ] - 10.0, -9.0f, -6.0 ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 powAvg [ 0 ], powerToEnum ( powAvg [ 0 ], expectedTXPowerdBm [ 0 ] - 10.0, expectedTXPowerdBm [ 0 ] - 6.0 ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
+                 powAvg [ 1 ], powerToEnum ( powAvg [ 1 ], expectedTXPowerdBm [ 1 ] - 10.0, expectedTXPowerdBm [ 1 ] - 6.0 ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
                  MOD->radar->waveform->name,
                  MOD->rxUnderrunCount, MOD->rxOverrunCount,

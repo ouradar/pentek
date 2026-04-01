@@ -187,7 +187,8 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionSmoothFactor",      &systemPreferences->desc.positionSmoothFactor,    RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionTicsPerSecond",     &systemPreferences->desc.positionTicsPerSecond,   RKParameterTypeUInt,   1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "PositionLatency",           &systemPreferences->desc.positionLatency,         RKParameterTypeDouble, 1);
-    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdB",       &systemPreferences->IFtoRFPowerOffsetdB,          RKParameterTypeFloat,  1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "IFtoRFPowerOffsetdBm",      &systemPreferences->IFtoRFPowerOffsetdBm,         RKParameterTypeFloat,  2);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "ExpectedTXPowerdBm",        &systemPreferences->expectedTXPowerdBm,           RKParameterTypeFloat,  2);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "Noise",                      systemPreferences->noise,                        RKParameterTypeFloat,  2);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemZCal",                 systemPreferences->systemZCal,                   RKParameterTypeFloat,  2);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "SystemDCal",                &systemPreferences->systemDCal,                   RKParameterTypeFloat,  1);

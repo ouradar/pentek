@@ -6,6 +6,10 @@
 #include <ppc.h>
 #include "trxd_fn.h"
 
+#if !defined(__RKVersionNumber__) || (__RKVersionNumber__ < 60500)
+#error "RadarKit version 6.5.0 or later is required."
+#endif
+
 #define RED     "ff0000"
 #define ORANGE  "ff9900"
 #define GREEN   "00ff00"

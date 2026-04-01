@@ -52,15 +52,16 @@ log ${afile}
 
 cmd="${LDMBIN}/pqinsert ${folder}/${afile}"
 eval ${cmd}
-#log ${cmd}
+log ${cmd}
 
 # Make a copy to the NAS
 if grep -qs '/mnt/nas' /proc/mounts; then
-    if [ ! -d /mnt/nas/${folder} ]; then
-        mkdir -p /mnt/nas/${folder}
+    dst_folder=${folder#/data/moment/}
+    if [ ! -d /mnt/nas/${dst_folder} ]; then
+        mkdir -p /mnt/nas/${dst_folder}
     fi
-    cmd="cp -p ${folder}/${afile} /mnt/nas/${folder}/${afile}"
+    cmd="cp -p ${folder}/${afile} /mnt/nas/${dst_folder}/${afile}"
     eval ${cmd}
-    #log ${cmd}
+    log ${cmd}
 fi
 

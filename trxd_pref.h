@@ -29,7 +29,8 @@ typedef struct system_preferences {
     bool                     shellScriptProducesTarXz;
     bool                     shellScriptRemovesNCFiles;
     RKScriptProperty         shellScriptProperties;
-    float                    IFtoRFPowerOffsetdB;
+    float                    IFtoRFPowerOffsetdBm[2];
+    float                    expectedTXPowerdBm[2];
     float                    noise[2];
     float                    systemZCal[2];
     float                    systemDCal;
