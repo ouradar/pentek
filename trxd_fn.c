@@ -26,13 +26,22 @@ void stopBoardMonitor ( MODULE_RESRC *MOD );
 // ----------------------------------------------------------------------------------------------------
 #pragma mark - Local Functions
 
-static int powerToEnum ( double x, double tooLow, double low )
+static double powerPretty ( double x, double normal )
 {
-    if ( x < tooLow || !isfinite ( x ) )
+    if ( x < normal - 60.0 )
+    {
+        return -INFINITY;
+    }
+    return x;
+}
+
+static int powerToEnum ( double x, double normal )
+{
+    if ( x < normal - 12.0 || !isfinite ( x ) )
     {
         return RKStatusEnumOff;
     }
-    else if ( x < low )
+    else if ( x < normal - 6.0 )
     {
         return RKStatusEnumStandby;
     }
@@ -531,7 +540,7 @@ void *boardMonitor ( void *input )
 
     // Opted to use the design value ~80.0
     // const float powCor = -80.0f; // This is the value from ADU to normalized unit
-    const float expectedTXPowerdBm [ 2 ] = { MOD->systemPreferences->expectedTXPowerdBm [ 0 ], MOD->systemPreferences->expectedTXPowerdBm [ 1 ] };
+    const float *expectedTXPowerdBm = MOD->systemPreferences->expectedTXPowerdBm;
 
     while ( MOD->state & ModuleStateBoardMonitorActive )
     {
@@ -699,11 +708,7 @@ void *boardMonitor ( void *input )
             powMax [ p ] = 10.0f * log10f ( powMax [ p ] ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
             powMin [ p ] = 10.0f * log10f ( powMin [ p ] ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
             powAvg [ p ] = 10.0f * log10f ( powAvg [ p ] / N ) + MOD->systemPreferences->IFtoRFPowerOffsetdBm [ p ] - 80.0f;
-            if ( powAvg [ p ] < 0.0f )
-                powAvg [ p ] = -INFINITY;
         }
-
-        // powAvg [ 1 ] < -40.0 ? -INFINITY : powAvg [ 1 ];
 
         // PRF from received pulses from channel 0
         j =  RKPreviousModuloS( MOD->dmaIndices [ 0 ], NUM_RX_DMA_BUFS );
@@ -735,8 +740,8 @@ void *boardMonitor ( void *input )
                  "\"Aux Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
-                 "\"Transmit H\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
-                 "\"Transmit V\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"MaxIndex\":%d,\"Max\":\"%.3f dBm\",\"Min\":\"%.3f dBm\"}, "
+                 "\"Transmit H\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"Max\":\"%.2f dBm\",\"Min\":\"%.2f dBm\",\"Avg\":\"%.2f dBm\"}, "
+                 "\"Transmit V\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"Max\":\"%.2f dBm\",\"Min\":\"%.2f dBm\",\"Avg\":\"%.2f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
                  "\"UnderOver\":[%u,%u], "
@@ -749,8 +754,8 @@ void *boardMonitor ( void *input )
                  MOD->sysMonValues.auxVolts, healthToEnum ( MOD->sysMonValues.auxVolts, P716x_SYS_MON_AUX_VOLTS_LO_THRESHOLD, 2.55, P716x_SYS_MON_AUX_VOLTS_HI_THRESHOLD ),
                  MOD->sysMonValues.xmcVolts, healthToEnumWithCritical ( MOD->sysMonValues.xmcVolts, 9.5, 10.0, 10.5, 13.2, 13.8, 14.4 ),
                  MOD->sysMonValues.xmcV3p3, healthToEnum ( MOD->sysMonValues.xmcV3p3, P716x_SYS_MON_XMC_3p3V_LO_THRESHOLD, 3.35, P716x_SYS_MON_XMC_3p3V_HI_THRESHOLD ),
-                 powAvg [ 0 ], powerToEnum ( powAvg [ 0 ], expectedTXPowerdBm [ 0 ] - 10.0, expectedTXPowerdBm [ 0 ] - 6.0 ), idxMax [ 0 ], powMax [ 0 ], powMin [ 0 ],
-                 powAvg [ 1 ], powerToEnum ( powAvg [ 1 ], expectedTXPowerdBm [ 1 ] - 10.0, expectedTXPowerdBm [ 1 ] - 6.0 ), idxMax [ 1 ], powMax [ 1 ], powMin [ 1 ],
+                 powerPretty ( powAvg [ 0 ], expectedTXPowerdBm [ 0 ] ), powerToEnum ( powAvg [ 0 ], expectedTXPowerdBm [ 0 ] ), powMax [ 0 ], powMin [ 0 ], powAvg [ 0 ],
+                 powerPretty ( powAvg [ 1 ], expectedTXPowerdBm [ 1 ] ), powerToEnum ( powAvg [ 1 ], expectedTXPowerdBm [ 1 ] ), powMax [ 1 ], powMin [ 1 ], powAvg [ 1 ],
                  rhoMax, rhoMax > 0.6f ? RKStatusEnumNormal : RKStatusEnumOutOfRange,
                  MOD->radar->waveform->name,
                  MOD->rxUnderrunCount, MOD->rxOverrunCount,
