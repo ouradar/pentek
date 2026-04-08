@@ -679,7 +679,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'y':
             k = 0;
-            m = 2;
+            m = 0;
             //printf("pedestalMode = '%s'\n", MOD->systemPreferences->defaultPedestalMode);
             //radar->pedestalExec(radar->pedestal, MOD->systemPreferences->defaultPedestalMode, MOD->response);
             RKSteerEngineExecuteString(radar->steerEngine, MOD->systemPreferences->defaultPedestalMode, MOD->response);
@@ -691,10 +691,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(lastLine, "ACK", 3)) {
                 k++;
             }
+            m++;
             if (MOD->systemPreferences->useLEDButton >=0 && MOD->systemPreferences->useLEDButton <= 2) {
-                // radar->healthRelayExec(radar->healthRelay, "led " GREEN " 0", MOD->response);
                 RKUserDevice *device = &radar->userDevices[MOD->systemPreferences->useLEDButton];
-                device->exec(device, "led " GREEN " 0", MOD->response);
+                device->exec(device->device, "led " GREEN " 0", MOD->response);
                 if (!strncmp(MOD->response, "ACK", 3)) {
                     k++;
                 }
@@ -706,6 +706,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
+            m++;
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything starts." RKEOL);
             } else {
@@ -715,12 +716,12 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
 
         case 'z':
             k = 0;
-            m = 1;
-            // radar->pedestalExec(radar->pedestal, "stop", MOD->response);
+            m = 0;
             RKSteerEngineExecuteString(radar->steerEngine, "stop", MOD->response);
             if (!strncmp(MOD->response, "ACK", 3)) {
                 k++;
             }
+            m++;
             // if (MOD->systemPreferences->useCPITWT) {
             //     radar->healthRelayExec(radar->healthRelay, "hv off", MOD->response);
             //     if (!strncmp(MOD->response, "ACK", 3)) {
@@ -730,7 +731,8 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             // }
             if (MOD->systemPreferences->useLEDButton >=0 && MOD->systemPreferences->useLEDButton <= 2) {
                 RKUserDevice *device = &radar->userDevices[MOD->systemPreferences->useLEDButton];
-                device->exec(device, "led " ORANGE " 2", MOD->response);
+                RKLog("LED using userDevice[%d] ...\n", MOD->systemPreferences->useLEDButton);
+                device->exec(device->device, "led " ORANGE " 2", MOD->response);
                 if (!strncmp(MOD->response, "ACK", 3)) {
                     k++;
                 }
@@ -740,7 +742,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
             if (k == m) {
                 sprintf(MOD->response, "ACK. Everything stops." RKEOL);
             } else {
-                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d)." RKEOL, k);
+                sprintf(MOD->response, "NAK. Some errors occurred  (k = %d / %d)." RKEOL, k, m);
             }
             break;
 

@@ -28,7 +28,7 @@ void stopBoardMonitor ( MODULE_RESRC *MOD );
 
 static double powerPretty ( double x, double normal )
 {
-    if ( x < normal - 60.0 )
+    if ( x < normal - 50.0 )
     {
         return -INFINITY;
     }
@@ -143,12 +143,6 @@ static void waitForReceiveSamples ( MODULE_RESRC *MOD, const int count )
     {
         RKLog( "%s Checked. rxTic = {%s, %s} (x %d) (j = %d, k = %d)\n",
               MOD->name, RKIntegerToCommaStyleString ( MOD->rxTic [ 0 ] [ j ] ), RKIntegerToCommaStyleString ( MOD->rxTic [ 1 ] [ j ] ), INTR_GROUP, j, k );
-        //        RKPulse *pulse = RKGetLatestPulse ( MOD->radar );
-        //        RKFloat noise [ 2 ];
-        //        if ( RKMeasureNoiseFromPulse ( noise, pulse ) == RKResultSuccess )
-        //        {
-        //            RKLog ( "Noise = %.4f %.4f  (j = %d)\n", noise [ 0 ], noise [ 1 ], j );
-        //        }
         RKMeasureNoise ( MOD->radar );
     }
 }
@@ -529,7 +523,7 @@ void *boardMonitor ( void *input )
     int idxMax [ 2 ];
 
     struct timeval t0, t;
-    double dt = 0.25;
+    double dt = 0.2;
     double expectedPRF = 0.0;
 
     unsigned long rxTic [ PRF_MEASURE_STRIDE ];
@@ -675,14 +669,9 @@ void *boardMonitor ( void *input )
             {
                 u = RKGetInt16CDataFromPulse( pulse, p );        // Current polarization of interest at index p
                 u += (MAX(0, MOD->rxTxGateCount / 2 - 1));       // Jump to N gates to be at the middle of a pulse
-//                if (p == 1)
-//                    printf ( "pow [%2d] =", j );
                 for ( i = 0; i < 3; i++ )
                 {
-                    //pow = w->i * w->i + w->q * w->q;
                     pow = u->i * u->i + u->q * u->q;
-//                    if (p == 1)
-//                        printf ( " %6.2f (%6.2f)", 10.0f * log10f ( pow ) - pow_cor [ p ], 10.0 * log10f ( pow_min [ p ] ) - pow_cor );
                     if ( powMax [ p ] < pow )
                     {
                         powMax [ p ] = pow;
@@ -697,8 +686,6 @@ void *boardMonitor ( void *input )
                     u++;
                     N++;
                 }
-//                if (p == 1)
-//                    printf ( "\n" );
             }
             k = RKNextModuloS ( k, radar->desc.pulseBufferDepth );
         }
@@ -740,8 +727,8 @@ void *boardMonitor ( void *input )
                  "\"Aux Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC Volt\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
                  "\"XMC 3p3\":{\"Value\":\"%.3f V\",\"Enum\":%d}, "
-                 "\"Transmit H\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"Max\":\"%.2f dBm\",\"Min\":\"%.2f dBm\",\"Avg\":\"%.2f dBm\"}, "
-                 "\"Transmit V\":{\"Value\":\"%.2f dBm\",\"Enum\":%d,\"Max\":\"%.2f dBm\",\"Min\":\"%.2f dBm\",\"Avg\":\"%.2f dBm\"}, "
+                 "\"Transmit H\":{\"Value\":\"%.1f dBm\",\"Enum\":%d,\"Max\":\"%.1f dBm\",\"Min\":\"%.1f dBm\",\"Avg\":\"%.1f dBm\"}, "
+                 "\"Transmit V\":{\"Value\":\"%.1f dBm\",\"Enum\":%d,\"Max\":\"%.1f dBm\",\"Min\":\"%.1f dBm\",\"Avg\":\"%.1f dBm\"}, "
                  "\"DAC QI\":{\"Value\":\"%.3f\",\"Enum\":%d}, "
                  "\"Waveform\":{\"Value\":\"%s\",\"Enum\":0}, "
                  "\"UnderOver\":[%u,%u], "
@@ -763,20 +750,14 @@ void *boardMonitor ( void *input )
                  probeCount++ );
         RKSetHealthReady ( radar, health );
 
-        if ( probeCount % 100 == 0 )
+        if ( probeCount % 300 == 0 )
         {
             RKLog ( "%s %s", MOD->name, RKVariableInString ( "DAC QI", &rhoMax, RKValueTypeFloat ) );
         }
 
-        //printf("-powAvg = %.2f  %.2f\n", powAvg[0], powAvg[1]);
         if ( MOD->systemPreferences->verbose > 1 && MOD->triggerCounter > 10000 && powMin [ 0 ] < -30.0 )
         {
             RKLog ( "%s Lost power to %.2f dBm   count = %d  (probeCount = %d).\n", MOD->name,  powMin[ 1 ], lowPowerCount++, probeCount );
-            //            if ( lowPowerCount++ > 3 )
-            //            {
-            //                RKLog ( "%s Stopping radar ... pow_min = %.2f\n", MOD->name, pow_min [ 1 ] );
-            //                RKStop ( radar );
-            //            }
         }
         else
         {
