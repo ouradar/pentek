@@ -367,7 +367,7 @@ int main(int argc, const char **argv) {
     // Make a reporter and have it call a RadarHub
     RKReporter *reporter = NULL;
     if (strlen(systemPreferences->radarHubHost)) {
-        RKLog("RadarHub host = '%s'\n", systemPreferences->radarHubHost);
+        RKLog("systemPreferences->radarHubHost = '%s'\n", systemPreferences->radarHubHost);
         reporter = RKReporterInitWithRadarAndHostPathway(myRadar, systemPreferences->radarHubHost);
         if (reporter == NULL) {
             RKLog("Error. Unable to initiate reporter\n");
