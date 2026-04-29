@@ -387,7 +387,6 @@ void updateSystemPreferencesFromCommandLine(SystemPreferences *systemPreferences
             case 'V':
                 c = optarg;
                 do {
-                    //printf("-> %c\n", *c);
                     systemPreferences->engineVerbose[(int)*c]++;
                 } while (*++c != '\0');
                 break;

@@ -82,6 +82,19 @@ static void showHelp() {
            "  -v (--verbose)\n"
            "         Increases verbosity level, which can be specified multiple times.\n"
            "\n"
+           "  -V (--engine-verbose) " UNDERLINE("value") "\n"
+           "         Increases verbosity level of specific engines.\n"
+           "          0 - Clock of position\n"
+           "          1 - Clock of transceiver\n"
+           "          a - Position engine\n"
+           "          d - Data recorder\n"
+           "          m - Moment engine\n"
+           "          p - Pulse engine\n"
+           "          r - Ring filter engine\n"
+           "          s - Sweep engine\n"
+           "          v - Steer engine (VCP)\n"
+           "          w - WebSocket Reporter (RadarHub)\n"
+           "\n",
            "trxd v" TRXD_VERSION "\n\n"
            );
 }
