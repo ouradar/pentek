@@ -234,8 +234,9 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
     double fval1, fval2;
     unsigned long tic;
     unsigned long offset;
-    char *lastLine;
+//    char *lastLine;
     RKConfig *config;
+    char *c;
 
 //    if ((MOD->state & ModuleStateTransceiverReady) != ModuleStateTransceiverReady) {
 //        RKLog("%s Not ready yet.\n", MOD->name);
@@ -617,8 +618,10 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 //}
                 disableTransmitTriggersExceptHPA(MOD);
             } else {
+                RKLog("%s Disabling transmit triggers for waveform change.\n", MOD->name);
                 disableTransmitTriggers(MOD);
             }
+            RKLog("%s Setting waveform to '%s' ...\n", MOD->name, input + (input[1] == ' ' ? 2 : 1));
             if (input[1] == 'f') {
                 // Command 'wf FILENAME'
                 transmitWaveformFromFile(MOD, input + (input[2] == ' ' ? 3 : 2));
@@ -642,9 +645,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 u32 = 0;
                 // Measure again (up to 5 times) if it exceeds our expected maximum noise
                 while (u32++ < 5 && (config->noise[0] > MAX_NOISE_POW || config->noise[1] > MAX_NOISE_POW)) {
+                    RKLog("%s Noise measurement %d: noise = %.2f, %.2f\n", MOD->name, u32, config->noise[0], config->noise[1]);
                     usleep(10000);
                     RKMeasureNoise(radar);
                     config = RKGetLatestConfig(radar);
+                }
+                RKLog("%s Noise measurement done. noise = %.2f, %.2f\n", MOD->name, config->noise[0], config->noise[1]);
+                if (config->noise[0] < 1.0 || config->noise[1] < 1.0) {
+                    config->noise[0] = MOD->systemPreferences->noise[0];
+                    config->noise[1] = MOD->systemPreferences->noise[1];
+                    sprintf(MOD->response, "NAK. Noise measurement failed. Default to %+.2f %+.2f." RKEOL, config->noise[0], config->noise[1]);
                 }
                 // Turn on the TWT back now if it was on (value RKStatusEnumActive from "High Voltage")
                 if (MOD->systemPreferences->useCPITWT) {
@@ -659,6 +669,7 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                     }
                     m++;
                 }
+                RKLog("%s Enabling transmit triggers for waveform ...\n", MOD->name);
                 enableTransmitTriggers(MOD);
                 if (k == m) {
                     sprintf(MOD->response, "ACK. Waveform '%s' noise %.2f %.2f ADU^2" RKEOL, config->waveform, config->noise[0], config->noise[1]);

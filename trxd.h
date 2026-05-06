@@ -15,7 +15,7 @@
 #define GREEN   "00ff00"
 #define BLUE    "0099ff"
 
-#define MAX_NOISE_POW 100.0f
+#define MAX_NOISE_POW 500.0f
 
 void updateRadarParameters(SystemPreferences *);
 

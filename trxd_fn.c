@@ -609,9 +609,8 @@ void *boardMonitor ( void *input )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
-                    // Conjugate the waveform filter w
-                    c.i += ( x.i * w->i + x.q * w->q );
-                    c.q += ( x.q * w->i - x.i * w->q );
+                    c.i += ( x.i * w->i - x.q * w->q );
+                    c.q += ( x.i * w->q + x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
@@ -2820,7 +2819,7 @@ bool isTransmitTriggerEnabled ( MODULE_RESRC *MOD )
 // This function should follow by txInit()
 int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 {
-    int j;
+    int j, k;
 
     // Remember: Number of hops is limited by NUM_TX_DMA_BUFS
     if ( waveform->count > NUM_TX_DMA_BUFS )
@@ -2898,6 +2897,9 @@ int loadWaveform ( MODULE_RESRC *MOD, RKWaveform *waveform )
 // This function should follow by setPRT(), txInit() and rxInit()
 int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int count )
 {
+    int j, k;
+    RKInt16C v;
+
     const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( count <= 1 ? 1 : 2 * count, pwn );
@@ -2906,6 +2908,16 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
+
+        for ( j = 0; j < waveform->count; j++ )
+        {
+            RKComplex *s = waveform->samples [ j ];
+            for ( k = 0; k < waveform->depth; k++ )
+            {
+                s->q = -s->q;
+                s++;
+            }
+        }
     }
     else
     {
@@ -2950,15 +2962,31 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
 
 int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth, const int flag )
 {
+    int j, k;
+    RKInt16C v;
+
     const int pwn = ceil ( pulsewidth * MOD->fs_dac );
 
     RKWaveform *waveform = RKWaveformInitWithCountAndDepth ( 1, pwn );
+
+    // Q: Is there different convention when using digital up converter?
 
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         RKLog( "%s LFM   fs = %.2f MHz   fc %.2f MHz   bw %.2f MHz   pw = %d -> %d\n", MOD->name,
             1.0e-6 * (float)MOD->p716xGlobalParams.clockAFreq, -0.5e-6 * (float)bandwidth, 1.0e-6 * (float)bandwidth, pwn, pwn / MOD->systemPreferences->ddcDecimation );
-        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
+        // RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.5 * bandwidth, -bandwidth );
+
+        for ( j = 0; j < waveform->count; j++ )
+        {
+            RKComplex *s = waveform->samples [ j ];
+            for ( k = 0; k < waveform->depth; k++ )
+            {
+                s->q = -s->q;
+                s++;
+            }
+        }
     }
     else
     {
@@ -2973,8 +3001,8 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
         return 1;
     }
 
-//    RKWaveformApplyWindow ( waveform, RKWindowTypeHamming );
-//    RKWaveformNormalizeNoiseGain ( waveform );
+   RKWaveformApplyWindow ( waveform, RKWindowTypeHamming );
+   RKWaveformNormalizeNoiseGain ( waveform );
 
     // Derive match filter: The rate of DAC to ADC is MOD->systemPreferences->ddcDecimation; we must decimate the transmit waveform to get the match filter waveform
     if ( !MOD->systemPreferences->useDigitalUpConverter )
