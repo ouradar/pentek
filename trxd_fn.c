@@ -585,8 +585,8 @@ void *boardMonitor ( void *input )
         // p = the waveform index to evaluate against
         //
         k0 = RKPreviousNModuloS ( radar->pulseIndex, radar->pulseEngine->filterGroupCount + 2, radar->desc.pulseBufferDepth );
-        pulse = RKGetPulseFromBuffer( radar->pulses, k0 );                            // The first pulse to inspect
-        p0 = pulse->header.i % radar->pulseEngine->filterGroupCount;       // Current designated filter to use
+        pulse = RKGetPulseFromBuffer( radar->pulses, k0 );                                   // The first pulse to inspect
+        p0 = pulse->header.i % radar->pulseEngine->filterGroupCount;                         // Current designated filter to use
 
         rhoMax = 0.0f;
         rhoIdx = -1;
@@ -604,13 +604,22 @@ void *boardMonitor ( void *input )
             {
                 pulse = RKGetPulseFromBuffer( radar->pulses, k );                            // The pulse to inspect
                 u = RKGetInt16CDataFromPulse( pulse, 0 );                                    // Only look at H channel, V is the same.
-                w = radar->pulseEngine->filters [ p ] [ 0 ];                      // Only use filter 0 of each group, no demultiplexing here.
+                w = radar->pulseEngine->filters [ p ] [ 0 ];                                 // Only use filter 0 of each group, no demultiplexing here.
                 for ( i = 0; i < radar->pulseEngine->filterAnchors [ p ] [ 0 ].length; i++ )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
-                    c.i += ( x.i * w->i - x.q * w->q );
-                    c.q += ( x.i * w->q + x.q * w->i );
+                    // Conjugate the filter coefficient, if UDC is used
+                    if ( MOD->systemPreferences->useDigitalUpConverter )
+                    {
+                        c.i += ( x.i * w->i - x.q * w->q );
+                        c.q += ( x.i * w->q + x.q * w->i );
+                    }
+                    else
+                    {
+                        c.i += ( x.i * w->i + x.q * w->q );
+                        c.q += ( x.i * w->q - x.q * w->i );
+                    }
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
