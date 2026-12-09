@@ -10,6 +10,7 @@ endif
 
 CFLAGS += -march=native -mfpmath=sse -Wall -Wno-unknown-pragmas
 CFLAGS += -I headers -I /usr/local/include -I /usr/include -fPIC
+CFLAGS += -DBETA_BRANCH
 
 LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lradarkit -lppc -lfftw3f -lnetcdf -lm -lssl -lpthread -lrt
 
