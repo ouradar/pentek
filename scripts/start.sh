@@ -51,4 +51,4 @@ fi
 
 echo "Starting trxd ..."
 
-trxd -Vvv -Vmm &
+trxd &
