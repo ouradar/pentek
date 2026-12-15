@@ -406,8 +406,10 @@ void *dataCollector ( void *input )
         xv = RKGetInt16CDataFromPulse ( pulse, 1 );
         rxh = MOD->rxDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf [ 1 ] [ dmaIndex ].usrBuf;
-        if ( stride > 1 )
+
+        if ( MOD->systemPreferences->useDigitalUpConverter )
         {
+            // Normal sampling (RaXPol)
             for ( k = 0; k < gateCount; k++ )
             {
                 *xh++ = *rxh;
@@ -418,8 +420,14 @@ void *dataCollector ( void *input )
         }
         else
         {
-            memcpy ( xh, rxh, MOD->rxGateCount * sizeof ( RKInt16C ) );
-            memcpy ( xv, rxv, MOD->rxGateCount * sizeof ( RKInt16C ) );
+            // Sampling at the first Nyquist zone (PX-1000)
+            for ( k = 0; k < gateCount; k++ )
+            {
+                *xh++ = *rxh;
+                *xv++ = -*rxv;
+                rxh += stride;
+                rxv += stride;
+            }
         }
         RKSetPulseHasData ( radar, pulse );
 
@@ -609,17 +617,22 @@ void *boardMonitor ( void *input )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
+
                     // Conjugate the filter coefficient, if UDC is used
-                    if ( MOD->systemPreferences->useDigitalUpConverter )
-                    {
-                        c.i += ( x.i * w->i - x.q * w->q );
-                        c.q += ( x.i * w->q + x.q * w->i );
-                    }
-                    else
-                    {
-                        c.i += ( x.i * w->i + x.q * w->q );
-                        c.q += ( x.i * w->q - x.q * w->i );
-                    }
+                    // if ( MOD->systemPreferences->useDigitalUpConverter )
+                    // {
+                    //     c.i += ( x.i * w->i - x.q * w->q );
+                    //     c.q += ( x.i * w->q + x.q * w->i );
+                    // }
+                    // else
+                    // {
+                    //     c.i += ( x.i * w->i + x.q * w->q );
+                    //     c.q += ( x.i * w->q - x.q * w->i );
+                    // }
+
+                    // Conjugation is no longer neccessary since I/Q is already conjugated in dataCollector
+                    c.i += ( x.i * w->i - x.q * w->q );
+                    c.q += ( x.i * w->q + x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
