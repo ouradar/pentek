@@ -15,6 +15,116 @@ RKRadar *myRadar = NULL;
 
 #pragma mark - RadarKit Parameters
 
+static void applyStandardProcessingMode(RKRadar *radar, const SystemPreferences *systemPreferences) {
+    if (radar == NULL || systemPreferences == NULL) {
+        return;
+    }
+
+    // Pulse compressor & calibrator (PPC or built-in)
+    if (systemPreferences->usePPC) {
+        RKSetUserModule(radar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+    } else {
+        RKUnsetUserModule(radar);
+    }
+
+    // Pulse ring filter
+    if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
+        RKSetPulseRingFilterByType(radar, RKFilterTypeElliptical1, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e2") || !strcasecmp(systemPreferences->ringFilter, "elliptical2")) {
+        RKSetPulseRingFilterByType(radar, RKFilterTypeElliptical2, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e3") || !strcasecmp(systemPreferences->ringFilter, "elliptical3")) {
+        RKSetPulseRingFilterByType(radar, RKFilterTypeElliptical3, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
+        RKSetPulseRingFilterByType(radar, RKFilterTypeElliptical4, 0);
+    } else if (!strcasecmp(systemPreferences->ringFilter, "impulse") || !strcasecmp(systemPreferences->ringFilter, "none") || !strcasecmp(systemPreferences->ringFilter, "off")) {
+        if (radar->pulseRingFilterEngine != NULL) {
+            RKPulseRingFilterEngineDisableFilter(radar->pulseRingFilterEngine);
+        }
+    }
+
+    // Moment methods
+    if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
+        int lagChoice = atoi(systemPreferences->momentMethod + 8);
+        RKSetMomentProcessorToMultiLag(radar, lagChoice);
+    } else if (!strcasecmp(systemPreferences->momentMethod, "pulsepair")) {
+        RKSetMomentProcessorToPulsePair(radar);
+    } else {
+        RKSetMomentProcessorToPulsePairHop(radar);
+    }
+}
+
+int applyWaveformProcessingMode(RKRadar *radar,
+                                const SystemPreferences *systemPreferences,
+                                const RKWaveform *waveform,
+                                const char *waveformName) {
+    if (radar == NULL || systemPreferences == NULL) {
+        return RKResultNullInput;
+    }
+
+    #if defined(TRXD_USE_OWM)
+    const char *effectiveName = (waveformName != NULL && waveformName[0] != '\0')
+                              ? waveformName
+                              : (waveform != NULL ? waveform->name : "");
+    bool isOWM = false;
+    char templatePath[RKMaximumPathLength] = "";
+
+    if (systemPreferences->useOWM && (waveform != NULL || effectiveName[0] != '\0')) {
+        // Leading "owm" keyword distinguishes OWM waveforms from o95/ofm/ofmd series
+        if (effectiveName[0] != '\0' && strncasecmp(effectiveName, "owm", 3) == 0) {
+            isOWM = true;
+        }
+        const char *searchDirs[] = {
+            systemPreferences->owmTemplateDir,
+            "templates",
+            "data/waveform",
+            "/usr/local/share/owm/templates"
+        };
+        for (size_t d = 0; d < sizeof(searchDirs) / sizeof(searchDirs[0]); d++) {
+            if (searchDirs[d] == NULL || searchDirs[d][0] == '\0') {
+                continue;
+            }
+            if (waveform != NULL && RKOWMIsWaveform(waveform, searchDirs[d], templatePath, sizeof(templatePath))) {
+                isOWM = true;
+            }
+            if (templatePath[0] == '\0' && effectiveName[0] != '\0') {
+                if (RKOWMResolveTemplatePath(effectiveName, searchDirs[d], templatePath, sizeof(templatePath))) {
+                    isOWM = true;
+                }
+            }
+            if (templatePath[0] != '\0') {
+                break;
+            }
+        }
+    }
+
+    if (isOWM) {
+        if (templatePath[0] == '\0' && (waveform == NULL || waveform->count < 2)) {
+            RKLog("Error. OWM waveform '%s' requires a .owm template in '%s' (or templates/, data/waveform/, /usr/local/share/owm/templates).\n",
+                  effectiveName, systemPreferences->owmTemplateDir);
+            return RKResultFailedToOpenFile;
+        }
+        RKOWMSetDefaultCompressionMode(systemPreferences->usePPC ? RKOWMCompressionModePPC : RKOWMCompressionModeFullFFT);
+        RKOWMSetDefaultTemplatePath(templatePath[0] != '\0' ? templatePath : NULL);
+        RKResult r = RKOWMAttachToRadar(radar, templatePath[0] != '\0' ? templatePath : NULL);
+        if (r != RKResultSuccess) {
+            RKLog("Error. RKOWMAttachToRadar failed for waveform '%s' (r = %d).\n", effectiveName, r);
+            return r;
+        }
+        RKLog("Waveform '%s' -> OWM mode (backend=%s, moment=RKPulsePairOWM, template='%s')\n",
+              effectiveName,
+              systemPreferences->usePPC ? "OWM-PPC" : "OWM-FullFFT",
+              templatePath[0] != '\0' ? templatePath : "<from-waveform>");
+        return RKResultSuccess;
+    }
+    #else
+    (void)waveform;
+    (void)waveformName;
+    #endif
+
+    applyStandardProcessingMode(radar, systemPreferences);
+    return RKResultSuccess;
+}
+
 void updateRadarParameters(SystemPreferences *systemPreferences) {
 
     int k;
@@ -54,24 +164,8 @@ void updateRadarParameters(SystemPreferences *systemPreferences) {
         }
     }
 
-    // Pulse ring filter
-    if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical1, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e2") || !strcasecmp(systemPreferences->ringFilter, "elliptical2")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical2, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e3") || !strcasecmp(systemPreferences->ringFilter, "elliptical3")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical3, 0);
-    } else if (!strcasecmp(systemPreferences->ringFilter, "e4") || !strcasecmp(systemPreferences->ringFilter, "elliptical4")) {
-        RKSetPulseRingFilterByType(myRadar, RKFilterTypeElliptical4, 0);
-    }
-
-    // Moment methods
-    if (!strncasecmp(systemPreferences->momentMethod, "multilag", 8)) {
-        int lagChoice = atoi(systemPreferences->momentMethod + 8);
-        RKSetMomentProcessorToMultiLag(myRadar, lagChoice);
-    } else {
-        RKSetMomentProcessorToPulsePairHop(myRadar);
-    }
+    // Configure processing mode (preserves OWM mode if an OWM waveform is currently active)
+    applyWaveformProcessingMode(myRadar, systemPreferences, myRadar->waveform, NULL);
 
     // Always refresh the controls
     RKClearControls(myRadar);
@@ -330,6 +424,11 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                         "             [WWW] is assumed 1 if not supplied.\n"
                         "        e.g.,\n"
                         "            s1 - 1-us pulse.\n"
+                        "\n"
+                        "    owm* - Orthogonal Waveform Multiplexing (loads data/waveform/<name>.rkwav\n"
+                        "           and matching .owm template; switches to OWM-PPC + RKPulsePairOWM).\n"
+                        "        e.g.,\n"
+                        "            owm95ecob - OWM 95-us waveform using templates/owm95b.owm.\n"
                         UNDERLINE("wf") " [WAVEFORM_FILENAME] - sets the waveform from FILENAME\n"
                         );
             break;
@@ -622,12 +721,16 @@ int pentekTransceiverExec(RKTransceiver transceiver, const char *input, char *fe
                 disableTransmitTriggers(MOD);
             }
             RKLog("%s Setting waveform to '%s' ...\n", MOD->name, input + (input[1] == ' ' ? 2 : 1));
+            int wfStatus = 0;
             if (input[1] == 'f') {
                 // Command 'wf FILENAME'
-                transmitWaveformFromFile(MOD, input + (input[2] == ' ' ? 3 : 2));
+                wfStatus = transmitWaveformFromFile(MOD, input + (input[2] == ' ' ? 3 : 2));
             } else {
                 // Command 'w WAVEFORM'
-                transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
+                wfStatus = transmitWaveform(MOD, input + (input[1] == ' ' ? 2 : 1));
+            }
+            if (wfStatus != 0) {
+                break;
             }
             if (m == k) {
                 // Wait for another chunk of pulses to come in

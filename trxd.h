@@ -4,6 +4,9 @@
 #include <ptk_osdep.h>                             // OS depedency. This should be included first
 #include <RadarKit.h>
 #include <ppc.h>
+#if defined(TRXD_USE_OWM)
+#include <owm.h>
+#endif
 #include "trxd_fn.h"
 
 #if !defined(__RKVersionNumber__) || (__RKVersionNumber__ < 60500)
@@ -18,6 +21,7 @@
 #define MAX_NOISE_POW 500.0f
 
 void updateRadarParameters(SystemPreferences *);
+int applyWaveformProcessingMode(RKRadar *, const SystemPreferences *, const RKWaveform *, const char *);
 
 RKTransceiver pentekTransceiverInit(RKRadar *, void *);
 int pentekTransceiverExec(RKTransceiver, const char *, char *);
