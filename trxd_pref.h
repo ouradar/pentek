@@ -21,6 +21,7 @@ typedef struct system_preferences {
     RKName                   ringFilter;
     RKName                   momentMethod;
     RKName                   defaultWaveform;
+    RKName                   owmTemplateDir;
     RKName                   defaultPedestalMode;
     RKName                   shellScriptAtEndOfSweep;
     bool                     shellScriptProducesZip;
@@ -76,6 +77,7 @@ typedef struct system_preferences {
     bool                     ignoreGPS;
     bool                     ignoreHeading;
     bool                     usePPC;
+    bool                     useOWM;
 } SystemPreferences;
 
 SystemPreferences *systemPreferencesInit(void);

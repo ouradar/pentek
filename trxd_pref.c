@@ -135,6 +135,8 @@ SystemPreferences *systemPreferencesInit(void) {
     systemPreferences->triggerDelay[TRIG_PORT_TX] = TRIG_DEFAULT_DELAY;
     systemPreferences->triggerDelay[TRIG_PORT_RX] = TRIG_DEFAULT_DELAY;
     sprintf(systemPreferences->defaultWaveform, "s01");
+    sprintf(systemPreferences->owmTemplateDir, "templates");
+    systemPreferences->useOWM = true;
     // k = sprintf(systemPreferences->defaultPedestalMode, "vol");
     // for (k = 0; k < 11; k++) {
     //     k += sprintf(systemPreferences->defaultPedestalMode + k, "p %d 20 180/", k * 2);
@@ -241,6 +243,8 @@ void updateSystemPreferencesFromControlFile(SystemPreferences *systemPreferences
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptProducesTarXz",  &systemPreferences->shellScriptProducesTarXz,     RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "ShellScriptRemovesNCFiles", &systemPreferences->shellScriptRemovesNCFiles,    RKParameterTypeBool, 1);
     RKPreferenceGetValueOfKeyword(filePreferences, verb, "UsePPC",                    &systemPreferences->usePPC,                       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "UseOWM",                    &systemPreferences->useOWM,                       RKParameterTypeBool, 1);
+    RKPreferenceGetValueOfKeyword(filePreferences, verb, "OWMTemplateDir",             systemPreferences->owmTemplateDir,               RKParameterTypeString, RKNameLength);
 
     // Consolidate the shell script properties
     systemPreferences->shellScriptProperties = RKScriptPropertyNull;

@@ -3,15 +3,43 @@ MACHINE := $(shell uname -m)
 KERNEL_VER := $(shell uname -v)
 GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 
+USE_OWM ?= 1
+
 CFLAGS = -std=gnu99 -O2
 ifeq ($(GIT_BRANCH), beta)
 	CFLAGS += -ggdb
 endif
 
 CFLAGS += -march=native -mfpmath=sse -Wall -Wno-unknown-pragmas
-CFLAGS += -I headers -I /usr/local/include -I /usr/include -fPIC
+CFLAGS += -I headers
 
-LDFLAGS = -L /usr/lib64 -L /usr/local/lib -lradarkit -lppc -lfftw3f -lnetcdf -lm -lssl -lpthread -lrt
+DEP_CFLAGS =
+DEP_LDFLAGS =
+ifeq ($(USE_OWM), 1)
+	DEP_CFLAGS += -DTRXD_USE_OWM
+	ifneq ($(OWM_DIR),)
+		DEP_CFLAGS += -I $(OWM_DIR)/headers
+		DEP_LDFLAGS += -L $(OWM_DIR) -Wl,-rpath,$(abspath $(OWM_DIR)) -lowm
+	else
+		DEP_LDFLAGS += -lowm
+	endif
+endif
+ifneq ($(PPC_DIR),)
+	DEP_CFLAGS += -I $(PPC_DIR)/headers
+	DEP_LDFLAGS += -L $(PPC_DIR) -Wl,-rpath,$(abspath $(PPC_DIR)) -lppc
+else
+	DEP_LDFLAGS += -lppc
+endif
+ifneq ($(RADARKIT_DIR),)
+	DEP_CFLAGS += -I $(RADARKIT_DIR)/headers
+	DEP_LDFLAGS += -L $(RADARKIT_DIR) -Wl,-rpath,$(abspath $(RADARKIT_DIR)) -lradarkit
+else
+	DEP_LDFLAGS += -lradarkit
+endif
+
+CFLAGS += $(DEP_CFLAGS) -I /usr/local/include -I /usr/include -fPIC
+
+LDFLAGS = $(DEP_LDFLAGS) -L /usr/lib64 -L /usr/local/lib -lfftw3f -lnetcdf -lm -lssl -lpthread -lrt
 
 ifdef READYFLOW_71620_LINUX
 	numeral := $(shell echo ${WD_BASEDIR} | awk -F'/' '{print $$NF}' |  sed -r 's/.+([0-9]{4}).+/\1/')
@@ -22,7 +50,7 @@ ifdef READYFLOW_71620_LINUX
 	ifeq ($(GIT_BRANCH), beta)
 		TRXD_CFLAGS += -DBETA_BRANCH
 	endif
-	TRXD_CFLAGS += -I $(READYFLOW_71620_LINUX)/x86_64/include -I $(READYFLOW_71620_LINUX)/include -I /usr/include -I /usr/local/include
+	TRXD_CFLAGS += $(DEP_CFLAGS) -I $(READYFLOW_71620_LINUX)/x86_64/include -I $(READYFLOW_71620_LINUX)/include -I /usr/include -I /usr/local/include
 	TRXD_LDFLAGS = $(READYFLOW_71620_LINUX)/x86_64/lib/716xrf.lib -L $(READYFLOW_71620_LINUX)/x86_64/lib -L $(WD_BASEDIR)/lib -L $(WD_BASEDIR)/kplugin -lptk716x -lwdapi$(numeral) $(LDFLAGS)
 endif
 
@@ -62,6 +90,7 @@ showinfo:
 	@echo $(ECHO_FLAG) "KERNEL = \033[38;5;15m$(KERNEL)\033[0m"
 	@echo $(ECHO_FLAG) "MACHINE = \033[38;5;220m$(MACHINE)\033[0m"
 	@echo $(ECHO_FLAG) "GIT_BRANCH = \033[38;5;46m$(GIT_BRANCH)\033[0m"
+	@echo $(ECHO_FLAG) "USE_OWM = \033[38;5;208m$(USE_OWM)\033[0m"
 
 clean:
 	rm -f *.o *.a

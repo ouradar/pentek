@@ -2963,6 +2963,7 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
         RKWaveformDownConvert ( waveform );
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
+    applyWaveformProcessingMode ( MOD->radar, MOD->systemPreferences, waveform, waveform->name );
     RKSetWaveform ( MOD->radar, waveform );
 
     RKWaveformFree ( waveform );
@@ -3019,6 +3020,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
         RKWaveformDownConvert ( waveform );
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
+    applyWaveformProcessingMode ( MOD->radar, MOD->systemPreferences, waveform, waveform->name );
     RKSetWaveform ( MOD->radar, waveform );
 
     RKWaveformFree ( waveform );
@@ -3059,6 +3061,7 @@ int makeWaveformX ( MODULE_RESRC *MOD )
         RKWaveformDownConvert ( waveform );
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
+    applyWaveformProcessingMode ( MOD->radar, MOD->systemPreferences, waveform, waveform->name );
     RKSetWaveform ( MOD->radar, waveform );
     RKWaveformFree ( waveform );
     return 0;
@@ -3211,46 +3214,57 @@ int transmitWaveform ( MODULE_RESRC *MOD, const char *name )
 
 //
 // Set the transceiver to transmit waveforms from a file
+// Leading "owm*" names (e.g. "owm95ecob") automatically activate OWM-PPC + RKPulsePairOWM
+// via applyWaveformProcessingMode(), while other file waveforms (e.g. "o95", "ofm") use
+// the standard configured compressor and moment processor.
 //
 int transmitWaveformFromFile ( MODULE_RESRC *MOD, const char *name )
 {
     int r;
     char file [ 256 ];
-    double bandwidth, pulsewidth;
+    double pulsewidth;
     sprintf( file, "data/waveform/%s.rkwav", name );
+
+    RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
+    if ( !fileWaveform )
+    {
+        RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
+        sprintf ( MOD->response, "NAK. Waveform '%s' not found." RKEOL, name );
+        return 1;
+    }
 
     if ( MOD->state & ModuleStateActive )
     {
         stopModule ( MOD );
     }
 
-    RKWaveform *fileWaveform = RKWaveformInitFromFile ( file );
-    if ( fileWaveform )
+    r = loadWaveform ( MOD, fileWaveform );
+    if ( r != 0 )
     {
-        r = loadWaveform ( MOD, fileWaveform );
-        if ( r != 0 )
-        {
-            RKLog ( "%s Waveform unchanged.\n", MOD->name );
-            sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
-            return 1;
-        }
-        if ( !MOD->systemPreferences->useDigitalUpConverter )
-        {
-            RKWaveformDownConvert ( fileWaveform );
-        }
-        RKWaveformDecimate ( fileWaveform, MOD->systemPreferences->ddcDecimation );
-        RKSetWaveform ( MOD->radar, fileWaveform );
-        pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
-        RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
-        sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+        RKLog ( "%s Waveform unchanged.\n", MOD->name );
+        sprintf ( MOD->response, "NAK. Waveform unchanged." RKEOL );
         RKWaveformFree ( fileWaveform );
+        return 1;
     }
-    else
+    if ( !MOD->systemPreferences->useDigitalUpConverter )
     {
-        RKLog ( "%s Waveform '%s' not found.\n", MOD->name, name );
-        sprintf ( MOD->response, "NAK. Waveform '%s' not found." RKEOL, name );
-        return 0;
+        RKWaveformDownConvert ( fileWaveform );
     }
+    RKWaveformDecimate ( fileWaveform, MOD->systemPreferences->ddcDecimation );
+    r = applyWaveformProcessingMode ( MOD->radar, MOD->systemPreferences, fileWaveform, name );
+    if ( r != RKResultSuccess )
+    {
+        RKLog ( "%s Waveform '%s' processing mode setup failed (r = %d).\n", MOD->name, name, r );
+        sprintf ( MOD->response, "NAK. Waveform '%s' processing mode failed." RKEOL, name );
+        RKWaveformFree ( fileWaveform );
+        return 1;
+    }
+    RKSetWaveform ( MOD->radar, fileWaveform );
+    pulsewidth = fileWaveform->depth / MOD->p716xGlobalParams.clockBFreq * MOD->systemPreferences->ddcDecimation * 1.0e6;
+    RKLog ( "%s Waveform '%s' --> %.1f us (%d)\n", MOD->name, name, pulsewidth, fileWaveform->depth );
+    sprintf ( MOD->response, "ACK. Waveform '%s' --> %.1f us." RKEOL, name, pulsewidth );
+    RKWaveformFree ( fileWaveform );
+
     txInitWithRetry ( MOD );
     rxInit ( MOD );
     startModule ( MOD );
