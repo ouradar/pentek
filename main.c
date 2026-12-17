@@ -441,10 +441,23 @@ int main(int argc, const char **argv) {
         }
     }
 
-    // Use custom pulse compressor and moment calibrator from the PWD library
+    // Register pulse compressor / calibrator module once before RKGoLive()
+    // When OWM is enabled, RKOWMResource acts as a unified module that handles both
+    // OWM waveforms and standard (PPC / built-in) waveforms without runtime RKSetUserModule() swaps.
+    #if defined(TRXD_USE_OWM)
+    if (systemPreferences->useOWM) {
+        RKOWMSetUnifiedMode(true, systemPreferences->usePPC);
+        if (myRadar->userModuleInit != &RKOWMResourceInit) {
+            RKSetUserModule(myRadar, &RKOWMResourceInit, &RKOWMResourceFree, &RKOWMCompressor, &RKOWMCalibrator);
+        }
+    } else if (systemPreferences->usePPC) {
+        RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+    }
+    #else
     if (systemPreferences->usePPC) {
         RKSetUserModule(myRadar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
     }
+    #endif
 
     k = RKGoLive(myRadar);
 

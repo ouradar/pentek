@@ -20,12 +20,30 @@ static void applyStandardProcessingMode(RKRadar *radar, const SystemPreferences 
         return;
     }
 
-    // Pulse compressor & calibrator (PPC or built-in)
-    if (systemPreferences->usePPC) {
-        RKSetUserModule(radar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
-    } else {
-        RKUnsetUserModule(radar);
+    // Pulse compressor & calibrator (unified RKOWMResource passthrough when OWM is enabled; never hot-swap RKSetUserModule live)
+    #if defined(TRXD_USE_OWM)
+    if (systemPreferences->useOWM) {
+        RKOWMSetUnifiedMode(true, systemPreferences->usePPC);
+        RKOWMSetNextWaveformMode(false, NULL, systemPreferences->usePPC);
+        if (radar->userModuleInit != &RKOWMResourceInit) {
+            RKSetUserModule(radar, &RKOWMResourceInit, &RKOWMResourceFree, &RKOWMCompressor, &RKOWMCalibrator);
+        }
+    } else if (!(radar->state & RKRadarStateLive)) {
+        if (systemPreferences->usePPC) {
+            RKSetUserModule(radar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+        } else {
+            RKUnsetUserModule(radar);
+        }
     }
+    #else
+    if (!(radar->state & RKRadarStateLive)) {
+        if (systemPreferences->usePPC) {
+            RKSetUserModule(radar, &PPCInit, &PPCFree, &PPCCompressor, &PPCCalibrator);
+        } else {
+            RKUnsetUserModule(radar);
+        }
+    }
+    #endif
 
     // Pulse ring filter
     if (!strcasecmp(systemPreferences->ringFilter, "e1") || !strcasecmp(systemPreferences->ringFilter, "elliptical1")) {
@@ -103,8 +121,8 @@ int applyWaveformProcessingMode(RKRadar *radar,
                   effectiveName, systemPreferences->owmTemplateDir);
             return RKResultFailedToOpenFile;
         }
-        RKOWMSetDefaultCompressionMode(systemPreferences->usePPC ? RKOWMCompressionModePPC : RKOWMCompressionModeFullFFT);
-        RKOWMSetDefaultTemplatePath(templatePath[0] != '\0' ? templatePath : NULL);
+        RKOWMSetUnifiedMode(true, systemPreferences->usePPC);
+        RKOWMSetNextWaveformMode(true, templatePath[0] != '\0' ? templatePath : NULL, systemPreferences->usePPC);
         RKResult r = RKOWMAttachToRadar(radar, templatePath[0] != '\0' ? templatePath : NULL);
         if (r != RKResultSuccess) {
             RKLog("Error. RKOWMAttachToRadar failed for waveform '%s' (r = %d).\n", effectiveName, r);
