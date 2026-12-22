@@ -423,8 +423,12 @@ void *dataCollector ( void *input )
             // Sampling at the first Nyquist zone (PX-1000)
             for ( k = 0; k < gateCount; k++ )
             {
-                *xh++ = *rxh;
-                *xv++ = -*rxv;
+                //*xh++ = *rxh;
+                //*xv++ = *rxv;
+                xh->i = rxh->i;
+                xh->q = -rxh++->q;
+                xv->i = rxv->i;
+                xv->q = -rxv++->q;
                 rxh += stride;
                 rxv += stride;
             }
@@ -633,6 +637,8 @@ void *boardMonitor ( void *input )
                     // Conjugation is no longer neccessary since I/Q is already conjugated in dataCollector
                     c.i += ( x.i * w->i - x.q * w->q );
                     c.q += ( x.i * w->q + x.q * w->i );
+                    //c.i += ( x.i * w->i + x.q * w->q );
+                    //c.q += ( x.i * w->q - x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
@@ -2931,15 +2937,15 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     {
         RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
 
-        for ( j = 0; j < waveform->count; j++ )
-        {
-            RKComplex *s = waveform->samples [ j ];
-            for ( k = 0; k < waveform->depth; k++ )
-            {
-                s->q = -s->q;
-                s++;
-            }
-        }
+//        for ( j = 0; j < waveform->count; j++ )
+//        {
+//            RKComplex *s = waveform->samples [ j ];
+//            for ( k = 0; k < waveform->depth; k++ )
+//            {
+//                s->q = -s->q;
+//                s++;
+//            }
+//        }
     }
     else
     {
