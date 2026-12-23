@@ -407,15 +407,22 @@ void *dataCollector ( void *input )
         rxh = MOD->rxDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf [ 1 ] [ dmaIndex ].usrBuf;
 
-        // Normal sampling (Testing on PX-1000)
-        for ( k = 0; k < gateCount; k++ )
+        if ( stride > 1 )
         {
-            *xh++ = *rxh;
-            *xv++ = *rxv;
-            rxh += stride;
-            rxv += stride;
+            for ( k = 0; k < gateCount; k++ )
+            {
+                *xh++ = *rxh;
+                *xv++ = *rxv;
+                rxh += stride;
+                rxv += stride;
+            }
         }
-       RKSetPulseHasData ( radar, pulse );
+        else
+        {
+            memcpy ( xh, rxh, MOD->rxGateCount * sizeof ( RKInt16C ) );
+            memcpy ( xv, rxv, MOD->rxGateCount * sizeof ( RKInt16C ) );
+        }
+        RKSetPulseHasData ( radar, pulse );
 
         if ( even )
         {
@@ -603,22 +610,6 @@ void *boardMonitor ( void *input )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
-
-                    // Conjugate the filter coefficient, if UDC is used
-                    // if ( MOD->systemPreferences->useDigitalUpConverter )
-                    // {
-                    //     c.i += ( x.i * w->i - x.q * w->q );
-                    //     c.q += ( x.i * w->q + x.q * w->i );
-                    // }
-                    // else
-                    // {
-                    //     c.i += ( x.i * w->i + x.q * w->q );
-                    //     c.q += ( x.i * w->q - x.q * w->i );
-                    // }
-
-                    // Conjugation is no longer neccessary since I/Q is already conjugated in dataCollector
-                    //c.i += ( x.i * w->i - x.q * w->q );
-                    //c.q += ( x.i * w->q + x.q * w->i );
                     c.i += ( x.i * w->i + x.q * w->q );
                     c.q += ( x.i * w->q - x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
@@ -2918,16 +2909,6 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
-
-//        for ( j = 0; j < waveform->count; j++ )
-//        {
-//            RKComplex *s = waveform->samples [ j ];
-//            for ( k = 0; k < waveform->depth; k++ )
-//            {
-//                s->q = -s->q;
-//                s++;
-//            }
-//        }
     }
     else
     {
@@ -2986,16 +2967,6 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
         RKLog( "%s LFM   fs = %.2f MHz   fc %.2f MHz   bw %.2f MHz   pw = %d -> %d\n", MOD->name,
             1.0e-6 * (float)MOD->p716xGlobalParams.clockAFreq, -0.5e-6 * (float)bandwidth, 1.0e-6 * (float)bandwidth, pwn, pwn / MOD->systemPreferences->ddcDecimation );
         RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
-        // RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.5 * bandwidth, -bandwidth );
-//        for ( j = 0; j < waveform->count; j++ )
-//        {
-//            RKComplex *s = waveform->samples [ j ];
-//            for ( k = 0; k < waveform->depth; k++ )
-//            {
-//                s->q = -s->q;
-//                s++;
-//            }
-//        }
     }
     else
     {
@@ -3017,7 +2988,6 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     if ( !MOD->systemPreferences->useDigitalUpConverter )
     {
         RKWaveformDownConvert ( waveform );
-        // RKWaveformConjugate ( waveform ); // may be needed
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
