@@ -407,33 +407,15 @@ void *dataCollector ( void *input )
         rxh = MOD->rxDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf [ 1 ] [ dmaIndex ].usrBuf;
 
-        if ( MOD->systemPreferences->useDigitalUpConverter )
+        // Normal sampling (Testing on PX-1000)
+        for ( k = 0; k < gateCount; k++ )
         {
-            // Normal sampling (RaXPol)
-            for ( k = 0; k < gateCount; k++ )
-            {
-                *xh++ = *rxh;
-                *xv++ = *rxv;
-                rxh += stride;
-                rxv += stride;
-            }
+            *xh++ = *rxh;
+            *xv++ = *rxv;
+            rxh += stride;
+            rxv += stride;
         }
-        else
-        {
-            // Sampling at the first Nyquist zone (PX-1000)
-            for ( k = 0; k < gateCount; k++ )
-            {
-                //*xh++ = *rxh;
-                //*xv++ = *rxv;
-                xh->i = rxh->i;
-                xh->q = -rxh++->q;
-                xv->i = rxv->i;
-                xv->q = -rxv++->q;
-                rxh += stride;
-                rxv += stride;
-            }
-        }
-        RKSetPulseHasData ( radar, pulse );
+       RKSetPulseHasData ( radar, pulse );
 
         if ( even )
         {
