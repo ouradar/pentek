@@ -398,7 +398,7 @@ void *dataCollector ( void *input )
         }
 
         pulse->header.n = MOD->triggerCounter;       // This is 0 for the very first time, != metaData->triggerNumber = 1
-        pulse->header.i = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
+        //pulse->header.i = MOD->sampleCounter;        // Another sample counter, should be the same as MOD->triggerCounter if everything works
         pulse->header.t = MOD->tic;                  // Time keeper as a function of PRT
 
         // Fill in the samples for RadarKit
