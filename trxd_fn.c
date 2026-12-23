@@ -406,6 +406,7 @@ void *dataCollector ( void *input )
         xv = RKGetInt16CDataFromPulse ( pulse, 1 );
         rxh = MOD->rxDmaBuf [ 0 ] [ dmaIndex ].usrBuf;
         rxv = MOD->rxDmaBuf [ 1 ] [ dmaIndex ].usrBuf;
+
         if ( stride > 1 )
         {
             for ( k = 0; k < gateCount; k++ )
@@ -609,17 +610,8 @@ void *boardMonitor ( void *input )
                 {
                     x.i = ( RKFloat ) u->i;
                     x.q = ( RKFloat ) u->q;
-                    // Conjugate the filter coefficient, if UDC is used
-                    if ( MOD->systemPreferences->useDigitalUpConverter )
-                    {
-                        c.i += ( x.i * w->i - x.q * w->q );
-                        c.q += ( x.i * w->q + x.q * w->i );
-                    }
-                    else
-                    {
-                        c.i += ( x.i * w->i + x.q * w->q );
-                        c.q += ( x.i * w->q - x.q * w->i );
-                    }
+                    c.i += ( x.i * w->i + x.q * w->q );
+                    c.q += ( x.i * w->q - x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
@@ -2917,16 +2909,6 @@ int makeHops ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidt
     if ( MOD->systemPreferences->useDigitalUpConverter )
     {
         RKWaveformFrequencyHops ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.0, bandwidth );
-
-        for ( j = 0; j < waveform->count; j++ )
-        {
-            RKComplex *s = waveform->samples [ j ];
-            for ( k = 0; k < waveform->depth; k++ )
-            {
-                s->q = -s->q;
-                s++;
-            }
-        }
     }
     else
     {
@@ -2984,18 +2966,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     {
         RKLog( "%s LFM   fs = %.2f MHz   fc %.2f MHz   bw %.2f MHz   pw = %d -> %d\n", MOD->name,
             1.0e-6 * (float)MOD->p716xGlobalParams.clockAFreq, -0.5e-6 * (float)bandwidth, 1.0e-6 * (float)bandwidth, pwn, pwn / MOD->systemPreferences->ddcDecimation );
-        // RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
-        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.5 * bandwidth, -bandwidth );
-
-        for ( j = 0; j < waveform->count; j++ )
-        {
-            RKComplex *s = waveform->samples [ j ];
-            for ( k = 0; k < waveform->depth; k++ )
-            {
-                s->q = -s->q;
-                s++;
-            }
-        }
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
     }
     else
     {
