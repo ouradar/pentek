@@ -635,10 +635,10 @@ void *boardMonitor ( void *input )
                     // }
 
                     // Conjugation is no longer neccessary since I/Q is already conjugated in dataCollector
-                    c.i += ( x.i * w->i - x.q * w->q );
-                    c.q += ( x.i * w->q + x.q * w->i );
-                    //c.i += ( x.i * w->i + x.q * w->q );
-                    //c.q += ( x.i * w->q - x.q * w->i );
+                    //c.i += ( x.i * w->i - x.q * w->q );
+                    //c.q += ( x.i * w->q + x.q * w->i );
+                    c.i += ( x.i * w->i + x.q * w->q );
+                    c.q += ( x.i * w->q - x.q * w->i );
                     normX += ( x.i * x.i + x.q * x.q );
                     normW += ( w->i * w->i + w->q * w->q );
                     #ifdef DEBUG_LEAP_EVAL
@@ -3003,18 +3003,17 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     {
         RKLog( "%s LFM   fs = %.2f MHz   fc %.2f MHz   bw %.2f MHz   pw = %d -> %d\n", MOD->name,
             1.0e-6 * (float)MOD->p716xGlobalParams.clockAFreq, -0.5e-6 * (float)bandwidth, 1.0e-6 * (float)bandwidth, pwn, pwn / MOD->systemPreferences->ddcDecimation );
-        // RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
-        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.5 * bandwidth, -bandwidth );
-
-        for ( j = 0; j < waveform->count; j++ )
-        {
-            RKComplex *s = waveform->samples [ j ];
-            for ( k = 0; k < waveform->depth; k++ )
-            {
-                s->q = -s->q;
-                s++;
-            }
-        }
+        RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, -0.5 * bandwidth, bandwidth );
+        // RKWaveformLinearFrequencyModulation ( waveform, MOD->p716xGlobalParams.clockAFreq, 0.5 * bandwidth, -bandwidth );
+//        for ( j = 0; j < waveform->count; j++ )
+//        {
+//            RKComplex *s = waveform->samples [ j ];
+//            for ( k = 0; k < waveform->depth; k++ )
+//            {
+//                s->q = -s->q;
+//                s++;
+//            }
+//        }
     }
     else
     {
@@ -3036,6 +3035,7 @@ int makeLFM ( MODULE_RESRC *MOD, const double bandwidth, const double pulsewidth
     if ( !MOD->systemPreferences->useDigitalUpConverter )
     {
         RKWaveformDownConvert ( waveform );
+        // RKWaveformConjugate ( waveform ); // may be needed
     }
     RKWaveformDecimate ( waveform, MOD->systemPreferences->ddcDecimation );
     RKSetWaveform ( MOD->radar, waveform );
